@@ -7,7 +7,7 @@ plugins {
 }
 
 android {
-    namespace = "io.github.contentsview08.bbsnative"
+    namespace = "io.github.contentsview08.obb"
     compileSdk = 37
     defaultConfig {
         // Tauri のスマホ版(io.github.contentsview08.bbs_browser)と別のアプリとして入れ、並べて比べられるようにする

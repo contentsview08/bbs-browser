@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "BBSN",
+  "productName": "OBB",
   "version": "../package.json",
-  "identifier": "io.github.contentsview08.bbs-browser",
+  "identifier": "io.github.contentsview08.obb",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "BBSN",
+        "title": "OBB",
         "width": 1280,
         "height": 800,
         "decorations": false,

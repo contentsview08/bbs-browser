@@ -161,6 +161,29 @@ fn apply_saved(window: &WebviewWindow) -> Option<Saved> {
     Some(Saved { maximized: saved.maximized, ..rect })
 }
 
+/// 出したあとに、中身(枠を除いた部分)の実際の位置と大きさを読んで、画面の使える範囲(タスクバーを除く)からはみ出していれば直す。
+/// 覚えた値は枠込みの位置 + 枠なしの大きさで、見えない枠が上下左右に何 px あるかは環境で違うので、戻した結果を見て合わせる。
+/// 下や右にはみ出していれば上・左へ寄せ、寄せても入らなければ縮める。上・左にはみ出していれば中へ
+fn fit_after_show(window: &WebviewWindow) {
+    let (Ok(pos), Ok(size), Ok(outer)) = (window.inner_position(), window.inner_size(), window.outer_position()) else { return };
+    let works = work_areas_of(window);
+    let Some(work) = area_at(pos.x + size.width as i32 / 2, pos.y + 20, &works).copied() else { return };
+    let visible = Saved { x: pos.x, y: pos.y, width: size.width, height: size.height, maximized: false };
+    let fitted = fit(visible, &work);
+    if fitted == visible {
+        return;
+    }
+    // 位置は枠込みの左上で当てるので、中身の動いた分だけ動かす
+    let dx = fitted.x - visible.x;
+    let dy = fitted.y - visible.y;
+    if fitted.width != visible.width || fitted.height != visible.height {
+        let _ = window.set_size(PhysicalSize::new(fitted.width, fitted.height));
+    }
+    if dx != 0 || dy != 0 {
+        let _ = window.set_position(PhysicalPosition::new(outer.x + dx, outer.y + dy));
+    }
+}
+
 /// 出したあとに最大化する。効いていなければ少し待ってやり直す(出した直後の maximize が効かないことがある)
 fn maximize_after_show(window: &WebviewWindow) {
     let _ = window.maximize();
@@ -234,6 +257,16 @@ pub fn setup(app: &tauri::AppHandle) {
     // 隠れている間の maximize は効かないことがあるので、出してから(効かなければやり直す)
     if restored.is_some_and(|s| s.maximized) {
         maximize_after_show(&window);
+    } else if restored.is_some() {
+        // 中身の実際の位置で、タスクバーの裏などにはみ出していないかを確かめて直す(出た直後と、画面の DPI が決まったあと)
+        fit_after_show(&window);
+        let w = window.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            if !w.is_maximized().unwrap_or(false) {
+                fit_after_show(&w);
+            }
+        });
     }
     let Some(path) = path_of(&window) else { return };
     // 最大化中の「元の大きさ」は、戻した値から始める(置き直した既定の大きさを含む。ファイルの古い値を引き継がない)

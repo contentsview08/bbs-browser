@@ -72,9 +72,9 @@ fn write(path: &Path, s: &Saved) {
 /// 最大化した窓の形か(どれかの画面の幅いっぱい。Windows の枠なし窓の最大化は、画面より 8px ずつ外にはみ出した大きさになる)。
 /// 最大化の途中は is_maximized がまだ false のまま、この形の Moved が先に届く。これを「元の大きさ」として覚えると、
 /// 次の起動で元の大きさが画面いっぱいになり、最大化を解いても戻れない・最大化が効かないように見えた
-/// 覚えの値だけで見るとき(どの画面か分からない): どれかの画面より 8px 以上広ければ最大化の形
+/// 覚えの値だけで見るとき(どの画面か分からない): どれかの画面の幅以上なら最大化の形(枠なしの大きさは画面と同じ幅、前の版の枠込みは +16)
 fn looks_maximized(width: u32, screens: &[Area]) -> bool {
-    screens.iter().any(|a| width >= a.width + 8)
+    screens.iter().any(|a| width >= a.width)
 }
 
 /// 今の窓の形が最大化の形か(窓のある画面と比べる)。左上が画面の端かその外にあり、幅が画面いっぱい。
@@ -93,6 +93,48 @@ fn screens_of(window: &WebviewWindow) -> Vec<Area> {
         .collect()
 }
 
+/// 画面の使える範囲(タスクバーなどを除いた work area)
+fn work_areas_of(window: &WebviewWindow) -> Vec<Area> {
+    window
+        .available_monitors()
+        .unwrap_or_default()
+        .iter()
+        .map(|m| {
+            let r = m.work_area();
+            Area { x: r.position.x, y: r.position.y, width: r.size.width, height: r.size.height }
+        })
+        .collect()
+}
+
+/// 窓の左上がある画面(なければ最初の画面)
+fn area_at<'a>(x: i32, y: i32, areas: &'a [Area]) -> Option<&'a Area> {
+    areas
+        .iter()
+        .find(|a| x >= a.x && x < a.x + a.width as i32 && y >= a.y && y < a.y + a.height as i32)
+        .or_else(|| areas.first())
+}
+
+/// 窓を画面の使える範囲に収める(タスクバーの裏に下の端が行かないように)。大きければ縮め、はみ出していれば中へ寄せる。
+/// 0.1.15 までは覚えるときに枠込みの大きさ(outer)を使い、戻すときに枠なしの大きさ(inner)として当てていたので、
+/// 起動のたびに 16px ずつ大きくなり、下の端(書き込み欄)がタスクバーの裏へ行っていた。その状態のファイルもここで直る
+fn fit(s: Saved, work: &Area) -> Saved {
+    let right = i64::from(work.x) + i64::from(work.width);
+    let bottom = i64::from(work.y) + i64::from(work.height);
+    let width = s.width.min(work.width);
+    let height = s.height.min(work.height);
+    let mut x = i64::from(s.x);
+    let mut y = i64::from(s.y);
+    if x + i64::from(width) > right {
+        x = right - i64::from(width);
+    }
+    if y + i64::from(height) > bottom {
+        y = bottom - i64::from(height);
+    }
+    x = x.max(i64::from(work.x));
+    y = y.max(i64::from(work.y));
+    Saved { x: x as i32, y: y as i32, width, height, maximized: s.maximized }
+}
+
 /// 覚えていた位置と大きさへ戻す(窓はまだ隠れている)。戻した値(元の大きさ。最大化していたなら maximized が true)を返す。
 /// 最大化していたときは、元の大きさが使えなくても(画面の外・最大化の形で覚わっていた)最大化は戻す(元の大きさは既定の大きさに置き直す)。
 /// 前は元の大きさの検査(usable)で先に抜けていたので、最大化の形(-8,-8。上の帯の見える幅が 40px に足りない)で覚わっていると
@@ -107,6 +149,13 @@ fn apply_saved(window: &WebviewWindow) -> Option<Saved> {
     } else {
         return None;
     };
+    // 画面の使える範囲(タスクバーを除く)に収める
+    let works = work_areas_of(window);
+    let rect = match area_at(rect.x, rect.y, &works) {
+        Some(w) => fit(rect, w),
+        None => rect,
+    };
+    // set_size は枠なしの大きさ(inner)を当てる。覚えるときも inner_size(capture)なので、起動のたびに大きくならない
     let _ = window.set_size(PhysicalSize::new(rect.width, rect.height));
     let _ = window.set_position(PhysicalPosition::new(rect.x, rect.y));
     Some(Saved { maximized: saved.maximized, ..rect })
@@ -162,7 +211,8 @@ fn capture(window: &WebviewWindow, current: &Mutex<Option<Saved>>, closing: bool
         s
     } else {
         let p = window.outer_position().ok()?;
-        let z = window.outer_size().ok()?;
+        // 大きさは枠なし(inner)で覚える。set_size が当てるのも inner なので、覚えた値をそのまま戻せる(outer で覚えると枠の分ずつ大きくなる)
+        let z = window.inner_size().ok()?;
         // 最大化の途中(形は最大化、印はまだ)は、元の大きさとして覚えない(窓のある画面と比べる)
         if !closing {
             let on_screen = window.current_monitor().ok().flatten().map(|m| Area { x: m.position().x, y: m.position().y, width: m.size().width, height: m.size().height });
@@ -275,6 +325,21 @@ mod tests {
         assert!(is_maximized_shape(-8, -8, 1936, &SCREEN));
         assert!(!is_maximized_shape(100, 60, 1700, &SCREEN));
         assert!(!is_maximized_shape(1920, 0, 1296, &SECOND) || is_maximized_shape(1912, -8, 1296, &SECOND));
+    }
+
+    #[test]
+    fn 画面の使える範囲に収める() {
+        // タスクバー 40px の画面(work area は 1440-40)。下にはみ出した窓は上へ寄せ、大きすぎれば縮める
+        let work = Area { x: 0, y: 0, width: 2560, height: 1400 };
+        let drifted = Saved { x: 100, y: 300, width: 1296, height: 1216, maximized: false };
+        assert_eq!(fit(drifted, &work), Saved { x: 100, y: 184, width: 1296, height: 1216, maximized: false });
+        let huge = Saved { x: -8, y: -8, width: 3000, height: 2000, maximized: false };
+        assert_eq!(fit(huge, &work), Saved { x: 0, y: 0, width: 2560, height: 1400, maximized: false });
+        let fine = saved(100, 100);
+        assert_eq!(fit(fine, &work), fine);
+        // 2 つ目の画面の窓は、その画面の範囲で見る
+        assert_eq!(area_at(2000, 50, &[SCREEN, SECOND]).map(|a| a.x), Some(1920));
+        assert_eq!(area_at(-5000, 50, &[SCREEN, SECOND]).map(|a| a.x), Some(0));
     }
 
     #[test]

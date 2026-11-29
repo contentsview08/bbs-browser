@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="../assets/icon.png">
+<title>OBB デザイナー</title>
+<style>
+  :root { --black: #000; --bg: #0b0b0d; --panel: #161618; --panel2: #1f1f23; --line: #2c2c30; --text: #f5f5f7; --muted: #9a9aa0; --link: #2997ff; --ease: cubic-bezier(.2,.7,.2,1); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; line-height: 1.5; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+  a { color: inherit; text-decoration: none; }
+  .nav { height: 48px; flex: 0 0 48px; background: rgba(0,0,0,.72); backdrop-filter: saturate(180%) blur(20px); border-bottom: 1px solid var(--line); }
+  .nav .in { height: 100%; display: flex; align-items: center; gap: 24px; padding: 0 22px; font-size: 13px; }
+  .nav b { font-size: 15px; letter-spacing: .02em; }
+  .nav a { opacity: .8; } .nav a:hover { opacity: 1; }
+  .nav .sp { flex: 1; }
+  .nav .get { background: var(--link); color: #fff; padding: 4px 11px; border-radius: 980px; opacity: 1; font-size: 12px; }
+
+  main { flex: 1; display: grid; grid-template-columns: 340px 1fr 340px; min-height: 0; }
+  aside { background: var(--panel); border-right: 1px solid var(--line); overflow-y: auto; padding: 18px 18px 40px; }
+  aside.right { border-right: 0; border-left: 1px solid var(--line); display: flex; flex-direction: column; }
+  h1 { font-size: 20px; margin: 0 0 4px; letter-spacing: -.01em; }
+  .lead { color: var(--muted); font-size: 13px; margin: 0 0 18px; }
+  h2 { font-size: 12px; color: var(--muted); letter-spacing: .08em; font-weight: 600; margin: 22px 0 8px; text-transform: uppercase; }
+  h2:first-of-type { margin-top: 6px; }
+
+  .schemes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .schemes button { border: 1px solid var(--line); background: var(--panel2); border-radius: 12px; padding: 8px 4px 6px; color: var(--text); font: inherit; font-size: 11px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 5px; transition: border-color .2s, transform .2s var(--ease); }
+  .schemes button:hover { transform: translateY(-1px); }
+  .schemes button[aria-pressed="true"] { border-color: var(--link); box-shadow: 0 0 0 1px var(--link) inset; }
+  .schemes i { width: 30px; height: 30px; border-radius: 50%; display: block; position: relative; border: 1px solid rgba(255,255,255,.1); overflow: hidden; }
+  .schemes i::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 9px; background: var(--bar); }
+  .schemes i::after { content: ""; position: absolute; left: 50%; bottom: 5px; width: 9px; height: 9px; border-radius: 50%; transform: translateX(-50%); background: var(--ac); }
+  .schemes span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+  .dots { display: flex; gap: 8px; flex-wrap: wrap; }
+  .dots button { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; background: var(--c); transition: transform .2s var(--ease); }
+  .dots button:hover { transform: scale(1.15); }
+  .dots button[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 2px var(--panel); }
+  .dots button.theme { background: var(--panel2); border: 1px dashed var(--muted); font-size: 10px; color: var(--muted); width: auto; padding: 0 8px; border-radius: 980px; }
+
+  .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+  .seg button { border: 1px solid var(--line); background: var(--panel2); color: var(--text); font: inherit; font-size: 13px; padding: 7px 12px; border-radius: 980px; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: #fff; color: #000; border-color: #fff; font-weight: 600; }
+
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .row:last-child { border-bottom: 0; }
+  .row select { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font: inherit; font-size: 13px; max-width: 170px; }
+  .sw { position: relative; width: 40px; height: 24px; border-radius: 980px; background: #3a3a3f; border: 0; cursor: pointer; flex: 0 0 40px; transition: background .2s; }
+  .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .2s var(--ease); }
+  .sw[aria-checked="true"] { background: #34c759; }
+  .sw[aria-checked="true"]::after { transform: translateX(16px); }
+
+  .presets { display: flex; flex-direction: column; gap: 8px; }
+  .presets button { text-align: left; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font: inherit; border-radius: 12px; padding: 10px 12px; cursor: pointer; }
+  .presets button[aria-pressed="true"] { border-color: var(--link); }
+  .presets b { display: block; font-size: 14px; }
+  .presets span { display: block; color: var(--muted); font-size: 12px; }
+
+  /* 見本 */
+  .stage { position: relative; display: flex; flex-direction: column; min-width: 0; }
+  .bar { display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+  .bar .seg button { padding: 5px 12px; font-size: 12px; }
+  .bar .status { margin-left: auto; }
+  .canvas { flex: 1; min-height: 0; overflow: auto; padding: 24px; display: flex; gap: 28px; align-items: flex-start; justify-content: center; }
+  .dev { position: relative; flex: 0 0 auto; }
+  .dev .scaler { transform-origin: 0 0; }
+  .laptop { }
+  .laptop .screen { border-radius: 18px 18px 0 0; background: #111; padding: 12px 12px 0; box-shadow: 0 40px 100px rgba(0,0,0,.6); }
+  .laptop .screen iframe { display: block; width: 1280px; height: 800px; border: 0; border-radius: 8px 8px 0 0; background: #000; }
+  .laptop .lip { height: 16px; background: linear-gradient(#2a2a2e, #141416); border-radius: 0 0 14px 14px; }
+  .phone { width: 410px; border-radius: 40px; background: #111; padding: 10px; box-shadow: 0 40px 100px rgba(0,0,0,.6); }
+  .phone iframe { display: block; width: 390px; height: 844px; border: 0; border-radius: 30px; background: #000; }
+  .hide { display: none !important; }
+
+  /* 書き出し */
+  textarea { flex: 1; min-height: 160px; width: 100%; resize: none; background: var(--panel2); color: #cfd3dc; border: 1px solid var(--line); border-radius: 10px; padding: 10px; font: 11.5px/1.5 ui-monospace, Menlo, Consolas, monospace; }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .btn { border: 1px solid var(--line); background: var(--panel2); color: var(--text); font: inherit; font-size: 13px; padding: 8px 14px; border-radius: 980px; cursor: pointer; }
+  .btn.p { background: var(--link); border-color: var(--link); color: #fff; font-weight: 600; }
+  .name { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .name input { flex: 1; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font: inherit; font-size: 13px; }
+  .help { color: var(--muted); font-size: 12px; margin: 10px 0 0; }
+  .help ol { padding-left: 1.3em; margin: 6px 0 0; }
+  .msg { color: #ff9f0a; font-size: 12px; min-height: 1.4em; margin-top: 6px; }
+
+  @media (max-width: 1100px) {
+    body { height: auto; overflow: auto; }
+    main { grid-template-columns: 1fr; }
+    aside { border: 0; border-bottom: 1px solid var(--line); }
+    .canvas { padding: 14px; }
+  }
+</style>
+</head>
+<body>
+<div class="nav">
+  <div class="in">
+    <b>OBB</b>
+    <a href="../">トップ</a>
+    <a href="../demo/boards/live" target="_blank">サンプル(ブラウザで試す)</a>
+    <span class="sp"></span>
+    <a href="https://github.com/contentsview08/bbs-browser">GitHub</a>
+    <a href="../#install" class="get">ダウンロード</a>
+  </div>
+</div>
+
+<main>
+  <aside>
+    <h1>デザイナー</h1>
+    <p class="lead">配色・レスの見た目・細かい表示・ボタンの配置を選ぶと、右の PC とスマホの画面がその場で変わります。できた見た目はスキン(JSON)として書き出し、アプリに取り込めます。</p>
+
+    <h2>配色</h2>
+    <div class="schemes" id="schemes"></div>
+
+    <h2>差し色</h2>
+    <div class="dots" id="accents"></div>
+
+    <h2>レスの見た目</h2>
+    <div class="seg" id="styles"></div>
+
+    <h2>細かい表示</h2>
+    <div id="toggles"></div>
+
+    <h2>ボタンの配置(PC)</h2>
+    <div class="presets" id="presets"></div>
+  </aside>
+
+  <div class="stage">
+    <div class="bar">
+      <div class="seg" id="view">
+        <button type="button" data-v="both" aria-pressed="true">両方</button>
+        <button type="button" data-v="pc" aria-pressed="false">PC</button>
+        <button type="button" data-v="phone" aria-pressed="false">スマホ</button>
+      </div>
+      <span class="status" id="status">画面を読み込んでいます…</span>
+    </div>
+    <div class="canvas" id="canvas">
+      <div class="dev" id="dev-pc">
+        <div class="scaler" id="sc-pc">
+          <div class="laptop">
+            <div class="screen"><iframe id="f-pc" title="PC の見本" src="../demo/boards/live/fb4a6727-dbc1-e3f5-6a7f-1dfba844e737"></iframe></div>
+            <div class="lip"></div>
+          </div>
+        </div>
+      </div>
+      <div class="dev" id="dev-phone">
+        <div class="scaler" id="sc-phone">
+          <div class="phone"><iframe id="f-phone" title="スマホの見本" src="../demo/boards/live/fb4a6727-dbc1-e3f5-6a7f-1dfba844e737?mobile=1"></iframe></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <aside class="right">
+    <h1>スキンとして書き出す</h1>
+    <p class="lead">いまの見た目を 1 つの JSON にします。アプリの 設定 → 表示(スマホは スキンと配色)→ スキン → 取り込む に貼るか、ファイルを読み込ませます。</p>
+    <div class="name"><input id="skin-name" type="text" placeholder="スキンの名前(例: 自分の夜用)"></div>
+    <textarea id="json" spellcheck="false" placeholder="画面を読み込むと、ここにスキンの JSON が出ます"></textarea>
+    <div class="btns">
+      <button type="button" class="btn p" id="copy">JSON をコピー</button>
+      <button type="button" class="btn" id="download">ファイルで保存</button>
+      <button type="button" class="btn" id="apply">貼った JSON を当てる</button>
+      <button type="button" class="btn" id="reset">最初の状態に戻す</button>
+    </div>
+    <p class="msg" id="msg"></p>
+    <div class="help">
+      <b>アプリに入れるには</b>
+      <ol>
+        <li>「JSON をコピー」を押す</li>
+        <li>PC: 設定 → 表示 → スキンを選ぶ → 取り込む。スマホ: 設定 → スキンと配色 → スキンを選ぶ → 取り込む</li>
+        <li>貼り付けて「取り込む」。同期をオンにしていれば、もう片方にも届きます</li>
+      </ol>
+      <p style="margin:10px 0 0">右の画面は読むだけの見本です。書き込み・ログインはできません。</p>
+    </div>
+  </aside>
+</main>
+
+<script>
+  // ── 選べるもの(アプリの ui/settings.ts と同じ並び・同じキー) ──
+  const SCHEMES = [
+    ['indigo', 'インディゴ', '#1b1e2b', '#242938', '#7566e6'], ['amber-teal', 'アンバー×ティール', '#1f2434', '#2a3247', '#e0993f'],
+    ['soft-dark', 'ダーク', '#2a2e36', '#343a44', '#8b93d9'], ['discord-dark', 'Discord ダーク', '#1e1f22', '#2b2d31', '#5865f2'],
+    ['line-light', 'LINE ライト', '#ffffff', '#f3f4f6', '#06c755'], ['oled', '真っ黒', '#000000', '#121212', '#7aa2ff'],
+    ['gray', 'グレー', '#1b1b1b', '#232323', '#dcdcdc'], ['light-gray', 'ライト', '#f4f4f5', '#ffffff', '#4e5a68'],
+    ['nord', 'Nord', '#2e3440', '#3b4252', '#88c0d0'], ['contrast', 'ハイコントラスト', '#000000', '#111111', '#ffd400'],
+    ['line-dark', 'LINE ダーク', '#1f2329', '#2a2f36', '#06c755'], ['x-dim', 'X ディム', '#15202b', '#1e2732', '#1d9bf0'],
+  ];
+  const ACCENTS = [['', 'テーマの色', ''], ['indigo', '藍', '#8f9bf5'], ['blue', '青', '#6aa9f0'], ['teal', '青緑', '#4fcdbe'], ['green', '緑', '#6ccb7a'], ['orange', '橙', '#f29a55'], ['red', '朱', '#f07b72'], ['pink', '桃', '#f08dba'], ['purple', '紫', '#b792f2']];
+  const STYLES = [['card', 'カード'], ['discord', 'Discord 風'], ['line', 'LINE 風'], ['classic', '専ブラ風'], ['matome', 'まとめ風']];
+  const TOGGLES = [
+    ['omitNoname', '名無しの名前を省く'], ['nameSubtle', '名前欄を薄く'], ['idShort', 'ID を短く'], ['highlightOp', 'スレ主の印'], ['urlShorten', 'URL を短く'], ['watchoiShort', 'ワッチョイを短く'], ['tidyBlankLines', '空行を整える'],
+  ];
+  const SELECTS = [
+    ['idStyle', 'ID の見せ方', [['none', 'なし'], ['color', '色'], ['icon', '模様']]],
+    ['idPosition', 'ID の位置', [['header', '日時の後ろ'], ['topRight', 'レスの右上'], ['bottomRight', 'レスの右下']]],
+    ['dateStyle', '日時の出し方', [['md_w_hms', '11/02(月) 19:01:15'], ['md_hm', '11/02 19:01'], ['full', '2026/11/02(月) 19:01:15.032']]],
+    ['heatStyle', '人気のレスの示し方', [['left', '左の帯'], ['right', '右の帯'], ['text', '本文の色']]],
+    ['ownStyle', '自分の書き込みの帯', [['right', '右の帯'], ['left', '左の帯']]],
+  ];
+  // ボタンの配置(PC)。アプリのクイックセットアップと同じ候補。書いていないボタンは既定のまま
+  const PRESETS = [
+    ['standard', '標準', 'ヘッダーの右に検索・お気に入り・書き込み欄・ログ削除・更新', {}, {}],
+    ['lean', 'すっきり', 'ヘッダーには検索と更新だけ。ほかは ︙ の中に', { favorite: 'menu', replyLayout: 'menu', delete: 'menu' }, { newThread: 'menu', style: 'menu' }],
+    ['rich', 'ボタンを多めに', '板に戻る・次スレ・画像一覧・実況もヘッダーに', { openBoard: 'header', findNext: 'header', gallery: 'header', autoScroll: 'header' }, { fontSize: 'header' }],
+    ['bottom', '下にまとめる', 'ヘッダーは題だけ。ボタンは全部フッターに', { search: 'footer', favorite: 'footer', replyToggle: 'footer', replyLayout: 'footer', delete: 'footer', refresh: 'footer' }, { search: 'footer', newThread: 'footer', favorite: 'footer', style: 'footer' }],
+  ];
+
+  const $ = (id) => document.getElementById(id);
+  const frames = () => [$('f-pc'), $('f-phone')].map((f) => f.contentWindow).filter(Boolean);
+  const send = (m) => frames().forEach((w) => w.postMessage(m, '*'));
+  const set = (key, value) => send({ type: 'obb:set', key, value });
+  let cur = {}; // PC の見本から届いたいまの設定
+  let baseline = null; // 最初に届いたスキン(戻す用)
+  let ready = 0;
+
+  // ── 操作の部品を作る ──
+  const schemesEl = $('schemes');
+  for (const [key, name, base, bar, ac] of SCHEMES) {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.key = key;
+    b.innerHTML = `<i style="background:${base};--bar:${bar};--ac:${ac}"></i><span>${name}</span>`;
+    b.addEventListener('click', () => { set('followOsTheme', false); set('scheme', key); set('lookThemeKey', ''); });
+    schemesEl.appendChild(b);
+  }
+  const accentsEl = $('accents');
+  for (const [key, name, c] of ACCENTS) {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.key = key; b.title = name;
+    if (!key) { b.className = 'theme'; b.textContent = name; } else b.style.setProperty('--c', c);
+    b.addEventListener('click', () => set('accent', key));
+    accentsEl.appendChild(b);
+  }
+  const stylesEl = $('styles');
+  for (const [key, name] of STYLES) {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.key = key; b.textContent = name;
+    b.addEventListener('click', () => set('postStyle', key));
+    stylesEl.appendChild(b);
+  }
+  const togglesEl = $('toggles');
+  for (const [key, name] of TOGGLES) {
+    const row = document.createElement('div'); row.className = 'row';
+    row.innerHTML = `<span>${name}</span><button type="button" class="sw" role="switch" aria-checked="false" data-key="${key}"></button>`;
+    row.querySelector('button').addEventListener('click', (e) => set(key, e.currentTarget.getAttribute('aria-checked') !== 'true'));
+    togglesEl.appendChild(row);
+  }
+  for (const [key, name, opts] of SELECTS) {
+    const row = document.createElement('div'); row.className = 'row';
+    const sel = document.createElement('select'); sel.dataset.key = key;
+    for (const [k, n] of opts) { const o = document.createElement('option'); o.value = k; o.textContent = n; sel.appendChild(o); }
+    sel.addEventListener('change', () => set(key, sel.value));
+    row.innerHTML = `<span>${name}</span>`; row.appendChild(sel);
+    togglesEl.appendChild(row);
+  }
+  const presetsEl = $('presets');
+  for (const [key, name, desc, thread, list] of PRESETS) {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.key = key;
+    b.innerHTML = `<b>${name}</b><span>${desc}</span>`;
+    b.addEventListener('click', () => { set('barLayout', { thread, list }); set('barOrder', {}); b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); });
+    presetsEl.appendChild(b);
+  }
+
+  // ── 届いた設定を操作に映す ──
+  function reflect(s) {
+    cur = s || cur;
+    const scheme = cur.followOsTheme ? (matchMedia('(prefers-color-scheme: dark)').matches ? cur.darkScheme : cur.lightScheme) : cur.scheme;
+    schemesEl.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.key === scheme)));
+    accentsEl.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.key === (cur.accent ?? ''))));
+    stylesEl.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.key === cur.postStyle)));
+    togglesEl.querySelectorAll('.sw').forEach((b) => b.setAttribute('aria-checked', String(!!cur[b.dataset.key])));
+    togglesEl.querySelectorAll('select').forEach((sel) => { if (cur[sel.dataset.key] != null) sel.value = String(cur[sel.dataset.key]); });
+  }
+  function showJson(skin) {
+    try {
+      const o = JSON.parse(skin);
+      o.name = $('skin-name').value.trim() || o.name || '';
+      $('json').value = JSON.stringify(o, null, 2);
+    } catch { $('json').value = skin; }
+  }
+  let lastSkin = '';
+  addEventListener('message', (e) => {
+    const m = e.data; if (!m || typeof m !== 'object') return;
+    const fromPc = e.source === $('f-pc').contentWindow;
+    if (m.type === 'obb:ready') { ready++; $('status').textContent = ready >= 2 ? '左で選ぶと、その場で変わります' : '画面を読み込んでいます…'; e.source.postMessage({ type: 'obb:get' }, '*'); }
+    if (m.type === 'obb:state' && fromPc) { reflect(m.settings); lastSkin = m.skin; if (!baseline) baseline = m.skin; showJson(m.skin); }
+    if (m.type === 'obb:error') $('msg').textContent = m.message;
+  });
+  $('skin-name').addEventListener('input', () => { if (lastSkin) showJson(lastSkin); });
+
+  // ── 書き出し・取り込み ──
+  const flash = (t) => { $('msg').textContent = t; setTimeout(() => { if ($('msg').textContent === t) $('msg').textContent = ''; }, 2500); };
+  $('copy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('json').value); flash('コピーしました。アプリの「取り込む」に貼ってください'); } catch { $('json').select(); flash('選んだので、Ctrl+C でコピーしてください'); } });
+  $('download').addEventListener('click', () => {
+    const name = ($('skin-name').value.trim() || 'obb-skin').replace(/[\\/:*?"<>|]/g, '_');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([$('json').value], { type: 'application/json' })); a.download = `${name}.json`; a.click(); URL.revokeObjectURL(a.href);
+  });
+  $('apply').addEventListener('click', () => { send({ type: 'obb:apply', json: $('json').value }); flash('当てました'); });
+  $('reset').addEventListener('click', () => { if (baseline) { send({ type: 'obb:apply', json: baseline }); flash('最初の状態に戻しました'); } });
+
+  // ── 見本の大きさ: 枠に合わせて縮める ──
+  const views = { both: ['dev-pc', 'dev-phone'], pc: ['dev-pc'], phone: ['dev-phone'] };
+  let view = 'both';
+  $('view').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+    view = b.dataset.v;
+    $('view').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    for (const id of ['dev-pc', 'dev-phone']) $(id).classList.toggle('hide', !views[view].includes(id));
+    fit();
+  }));
+  function fit() {
+    const c = $('canvas');
+    const w = c.clientWidth - 48, h = c.clientHeight - 48;
+    const phoneW = 410, phoneH = 864, pcW = 1304, pcH = 828;
+    let sp = Math.min(h / phoneH, 1), spc = Math.min(h / pcH, 1);
+    if (view === 'both') {
+      // 横に並べる。PC が主で、スマホはその右。幅に収まるように両方を同じ比で縮める
+      const s = Math.min(h / pcH, (w - 28) / (pcW + phoneW * 0.62), 1);
+      spc = s; sp = Math.min(s * 0.62 * (pcH / phoneH) * 1.0, h / phoneH);
+    } else if (view === 'pc') spc = Math.min(h / pcH, w / pcW, 1);
+    else sp = Math.min(h / phoneH, w / phoneW, 1);
+    const apply = (id, s, bw, bh) => { const el = $('sc-' + id); el.style.transform = `scale(${s})`; el.parentElement.style.width = bw * s + 'px'; el.parentElement.style.height = bh * s + 'px'; };
+    apply('pc', spc, pcW, pcH); apply('phone', sp, phoneW, phoneH);
+  }
+  addEventListener('resize', fit); fit();
+</script>
+</body>
+</html>

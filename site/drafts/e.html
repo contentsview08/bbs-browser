@@ -137,10 +137,10 @@
   .reveal { opacity: 0; transform: translateY(32px); transition: opacity 1s var(--ease), transform 1s var(--ease); transition-delay: var(--d, 0s); }
   .reveal.tilt { transform: translateY(60px) rotate(var(--r, 0deg)) scale(.94); }
   .reveal.zoom { transform: translateY(40px) scale(.9); }
-  .reveal.in { opacity: 1; transform: translateY(0) rotate(var(--r, 0deg)) scale(1); }
+  .reveal.shown { opacity: 1; transform: translateY(0) rotate(var(--r, 0deg)) scale(1); }
   /* 視差(JS が --py を px で入れる)。浮かび上がったあとは、視差と傾きだけ */
-  .px.in { transform: translateY(var(--py, 0px)) rotate(var(--r, 0deg)); transition: opacity 1s var(--ease), transform .2s linear; }
-  .px.in.float { animation: none; }
+  .px.shown { transform: translateY(var(--py, 0px)) rotate(var(--r, 0deg)); transition: opacity 1s var(--ease), transform .2s linear; }
+  .px.shown.float { animation: none; }
 
   @media (max-width: 960px) {
     section { padding-top: 64px; }
@@ -326,9 +326,9 @@
   // 画面に入ったら浮かび上がる(1 度だけ)
   (() => {
     const els = document.querySelectorAll('.reveal');
-    if (reduced || !('IntersectionObserver' in window)) { els.forEach((e) => e.classList.add('in')); return; }
+    if (reduced || !('IntersectionObserver' in window)) { els.forEach((e) => e.classList.add('shown')); return; }
     const io = new IntersectionObserver((entries) => {
-      for (const en of entries) if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); }
+      for (const en of entries) if (en.isIntersecting) { en.target.classList.add('shown'); io.unobserve(en.target); }
     }, { rootMargin: '0px 0px -10% 0px', threshold: 0.06 });
     els.forEach((e) => io.observe(e));
   })();

@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OBB — 案 C: 見た目から入る</title>
+<style>
+  :root { --base: #0f1115; --surface: #171a21; --surface2: #20242d; --border: #2a2f3a; --text: #eceef3; --muted: #9aa3b2; --accent: #7566e6; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--base); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif; line-height: 1.7; }
+  a { color: inherit; text-decoration: none; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
+  header .wrap { display: flex; align-items: center; gap: 12px; height: 64px; }
+  header img { width: 26px; height: 26px; border-radius: 7px; }
+  header b { font-size: 17px; }
+  header nav { margin-left: auto; display: flex; gap: 22px; font-size: 14px; color: var(--muted); }
+  .btn { display: inline-flex; align-items: center; padding: 11px 18px; border-radius: 10px; border: 1px solid var(--border); font-weight: 600; font-size: 15px; background: var(--surface); }
+  .btn.primary { background: var(--text); color: var(--base); border-color: var(--text); }
+
+  /* 最初の画面: 同じスレを 3 つの見た目で */
+  .hero { text-align: center; padding: 56px 0 24px; }
+  .hero h1 { font-size: clamp(32px, 5vw, 54px); margin: 0 0 14px; line-height: 1.2; font-weight: 800; letter-spacing: -.02em; }
+  .hero p { color: var(--muted); font-size: 18px; margin: 0 auto 26px; max-width: 640px; }
+  .hero .actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 40px 0 0; }
+  .trio figure { margin: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+  .trio img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; object-position: top left; }
+  .trio figcaption { padding: 10px 14px; font-size: 14px; color: var(--muted); display: flex; justify-content: space-between; }
+  .trio figcaption b { color: var(--text); font-weight: 600; }
+
+  /* 配色の帯 */
+  .schemes { margin: 40px 0 0; display: flex; gap: 10px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: none; }
+  .schemes::-webkit-scrollbar { display: none; }
+  .sw { flex: 0 0 150px; border-radius: 12px; border: 1px solid var(--border); overflow: hidden; background: var(--s-base); color: var(--s-text); font-size: 12px; }
+  .sw .bar { height: 22px; background: var(--s-bar); }
+  .sw .body { padding: 10px 10px 12px; }
+  .sw .line { height: 6px; border-radius: 3px; background: var(--s-text); opacity: .55; margin: 6px 0; }
+  .sw .line.s { width: 60%; }
+  .sw .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--s-accent); display: inline-block; vertical-align: middle; margin-right: 6px; }
+  .sw .name { display: flex; align-items: center; margin-top: 8px; font-weight: 600; }
+  .caption { text-align: center; color: var(--muted); font-size: 14px; margin: 10px 0 0; }
+
+  /* 3 つの段 */
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; padding: 72px 0; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 10px; }
+  .card h3 { margin: 0; font-size: 20px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; flex: 1; }
+  .card img { width: 100%; border-radius: 10px; border: 1px solid var(--border); margin-top: 6px; }
+  .card .phone { width: 56%; align-self: center; border-radius: 16px; }
+
+  /* 読む・書く */
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 0 0 72px; }
+  .two .card ul { margin: 0; padding-left: 1.1em; color: var(--muted); font-size: 15px; }
+  .two .card li { margin: 4px 0; }
+
+  .install { border-top: 1px solid var(--border); padding: 64px 0 88px; text-align: center; }
+  .install h2 { margin: 0 0 8px; font-size: 28px; }
+  .install p { color: var(--muted); margin: 0 0 24px; }
+  .install .actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  footer { border-top: 1px solid var(--border); padding: 26px 0; font-size: 13px; color: var(--muted); }
+  footer .wrap { display: flex; gap: 20px; flex-wrap: wrap; }
+
+  @media (max-width: 900px) {
+    .trio, .grid, .two { grid-template-columns: 1fr; }
+    header nav a:not(.keep) { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <img src="../assets/icon.png" alt=""><b>OBB</b>
+    <nav>
+      <a href="#look">見た目</a>
+      <a href="#use">読む・書く</a>
+      <a href="../demo/boards/live">さわってみる</a>
+      <a href="#install" class="keep">入れ方</a>
+      <a href="https://github.com/contentsview08/bbs-browser" class="keep">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero" id="look">
+    <h1>見た目は、自分で決める。</h1>
+    <p>掲示板の専用ブラウザ OBB。同じスレが、カードにも、Discord 風にも、LINE 風にもなります。PC・Android・Web で同じ設定。</p>
+    <div class="actions">
+      <a class="btn primary" href="https://github.com/contentsview08/bbs-browser/releases/latest">入れる</a>
+      <a class="btn" href="../demo/boards/live">ブラウザでさわる</a>
+    </div>
+    <div class="trio">
+      <figure><img src="../assets/pc-card.png" alt="カード"><figcaption><b>カード</b><span>いちばん読みやすい並び</span></figcaption></figure>
+      <figure><img src="../assets/pc-discord.png" alt="Discord 風"><figcaption><b>Discord 風</b><span>アイコンと名前の横に本文</span></figcaption></figure>
+      <figure><img src="../assets/pc-line.png" alt="LINE 風"><figcaption><b>LINE 風</b><span>自分の書き込みは右の吹き出し</span></figcaption></figure>
+    </div>
+    <div class="schemes" aria-label="配色">
+      <div class="sw" style="--s-base:#1b1e2b;--s-bar:#242938;--s-text:#e6e8f0;--s-accent:#7566e6"><div class="bar"></div><div class="body"><div class="line"></div><div class="line s"></div><div class="name"><span class="dot"></span>インディゴ</div></div></div>
+      <div class="sw" style="--s-base:#1f2434;--s-bar:#2a3247;--s-text:#eceae2;--s-accent:#e0993f"><div class="bar"></div><div class="body"><div class="line"></div><div class="line s"></div><div class="name"><span class="dot"></span>アンバー×ティール</div></div></div>
+      <div class="sw" style="--s-base:#2a2e36;--s-bar:#343a44;--s-text:#e4e6ea;--s-accent:#8b93d9"><div class="bar"></div><div class="body"><div class="line"></div><div class="line s"></div><div class="name"><span class="dot"></span>ダーク</div></div></div>
+      <div class="sw" style="--s-base:#1e1f22;--s-bar:#2b2d31;--s-text:#dbdee1;--s-accent:#5865f2"><div class="bar"></div><div class="body"><div class="line"></div><div class="line s"></div><div class="name"><span class="dot"></span>Discord ダーク</div></div></div>
+      <div class="sw" style="--s-base:#ffffff;--s-bar:#f3f4f6;--s-text:#1f2328;--s-accent:#06c755"><div class="bar"></div><div class="body"><div class="line"></div><div class="line s"></div><div class="name"><span class="dot"></span>LINE ライト</div></div></div>
+      <div class="sw" style="--s-base:#000000;--s-bar:#121212;--s-text:#e8e8e8;--s-accent:#7aa2ff"><div class="bar"></div><div class="body"><div class="line"></div><div class="line s"></div><div class="name"><span class="dot"></span>真っ黒</div></div></div>
+      <div class="sw" style="--s-base:#2e3440;--s-bar:#3b4252;--s-text:#eceff4;--s-accent:#88c0d0"><div class="bar"></div><div class="body"><div class="line"></div><div class="line s"></div><div class="name"><span class="dot"></span>Nord</div></div></div>
+      <div class="sw" style="--s-base:#fafafa;--s-bar:#ffffff;--s-text:#24292f;--s-accent:#0969da"><div class="bar"></div><div class="body"><div class="line"></div><div class="line s"></div><div class="name"><span class="dot"></span>ライト</div></div></div>
+      <div class="sw" style="--s-base:#000000;--s-bar:#111111;--s-text:#ffffff;--s-accent:#ffd60a"><div class="bar"></div><div class="body"><div class="line"></div><div class="line s"></div><div class="name"><span class="dot"></span>ハイコントラスト</div></div></div>
+    </div>
+    <p class="caption">同梱の配色。1 色ずつ直して、自分の配色も作れます。</p>
+  </section>
+
+  <section class="grid">
+    <div class="card">
+      <h3>最初に、順に選ぶ</h3>
+      <p>初めて開いたとき、配色・レスの見た目・細かい表示・ボタンの配置を、見本を見ながら順に選びます。あとから何度でも。</p>
+      <img class="phone" src="assets/android-setup.png" alt="クイックセットアップ">
+    </div>
+    <div class="card">
+      <h3>ボタンは、掴んで置く</h3>
+      <p>ヘッダーとフッターに出すボタンを、画面の見本に掴んで入れて並べます。スマホはスレ一覧のタブも同じ部品です。</p>
+      <img class="phone" src="assets/android-list.png" alt="スレ一覧">
+    </div>
+    <div class="card">
+      <h3>スキンにして、配る</h3>
+      <p>配色・見た目・ボタンの配置をまとめて JSON に書き出せます。ほかの端末に入れたり、人に渡したりできます。</p>
+      <img src="../assets/pc-light.png" alt="ライトの配色">
+    </div>
+  </section>
+
+  <section class="two" id="use">
+    <div class="card">
+      <h3>読む</h3>
+      <ul>
+        <li>お気に入りの板とスレの新着を数え、未読から開く。読み終えたら次の未読へ</li>
+        <li>PC はキーだけで。スマホはなぞる操作とクイックアクセス</li>
+        <li>NG と荒らしの自動判定。あぼーんは 1 行にまとめる</li>
+        <li>画像・動画・リンクのカードを本文の中に</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>書く</h3>
+      <ul>
+        <li>スマホはフッターのチャット欄。置かなければ広い書き込み画面</li>
+        <li>名前・メール・本文は欄ごとの履歴。コピーした ID や名前もそこから</li>
+        <li>画像はその場で上げて、リンクが本文に入る</li>
+        <li>自分の書き込みと、自分への返信は帯で分かる</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="install" id="install">
+    <h2>入れる</h2>
+    <p>無料・オープンソース。Windows はインストーラーか ZIP、Android は APK。Linux は試験的です。</p>
+    <div class="actions">
+      <a class="btn primary" href="https://github.com/contentsview08/bbs-browser/releases/latest">Windows</a>
+      <a class="btn" href="https://github.com/contentsview08/bbs-browser/releases/latest">Android(APK)</a>
+      <a class="btn" href="https://red-edge.net/">Web で使う</a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>OBB(Open BBS Browser)</span>
+    <a href="https://github.com/contentsview08/bbs-browser">GitHub</a>
+    <a href="https://github.com/contentsview08/bbs-browser/releases">変更履歴</a>
+    <a href="https://red-edge.net/boards/operation01">要望・不具合</a>
+    <a href="../privacy.html">プライバシー</a>
+  </div>
+</footer>
+</body>
+</html>

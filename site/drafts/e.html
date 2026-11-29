@@ -139,7 +139,7 @@
   </div>
   <div class="devices">
     <div class="laptop">
-      <div class="screen"><img src="../assets/pc-card.png" alt="Windows 版"></div>
+      <div class="screen"><img src="assets/pc-card.png" alt="Windows 版"></div>
       <div class="lip"></div><div class="foot"></div>
     </div>
     <div class="phone over"><img src="assets/android-thread.png" alt="Android 版"></div>
@@ -175,10 +175,7 @@
       <p>板の一覧から選んで開くだけ。お気に入りの板とスレの新着を数え、未読のスレを順に開けます。読み終えたら次の未読へ。</p>
       <p>初めて開いたとき、配色・レスの見た目・ボタンの配置を見本を見ながら順に選べます。飛ばしても、そのまま使えます。</p>
     </div>
-    <div class="pic">
-      <div class="phone back"><img src="assets/android-list.png" alt="スレ一覧"></div>
-      <div class="phone"><img src="assets/android-thread.png" alt="スレ"></div>
-    </div>
+    <div class="pic"><div class="frame"><img src="assets/pc-card.png" alt="PC 版"></div></div>
   </div>
   <div class="feat rev">
     <div>
@@ -186,7 +183,7 @@
       <p>書き込み欄は画面の下。チャットと同じように打って、送るだけ。なぞって戻る、長押しでメニュー、画像はその場で上げてリンクが入る。</p>
       <p>PC はタブでスレを開いたまま、キーだけで読み進められます。自分の書き込みと、自分への返信は帯で分かります。</p>
     </div>
-    <div class="pic"><div class="frame"><img src="../assets/pc-discord.png" alt="PC 版の書き込み欄"></div></div>
+    <div class="pic"><div class="phone back"><img src="assets/android-discord.png" alt="Android 版(Discord 風)"></div><div class="phone"><img src="assets/android-thread.png" alt="Android 版"></div></div>
   </div>
   <div class="feat">
     <div>
@@ -202,7 +199,7 @@
       <p>NG は名前・ID・本文・スレタイに対して、板ごと・期限つきで。荒らしの自動判定と、文で条件を書く AI NG。AI の判定も端末の中で行い、レスを外に送りません。</p>
       <p>配色も、NG も、お気に入りも、ボタンの配置も、自分の Google ドライブで PC とスマホの間で同期します。OBB が預かるサーバーはありません。</p>
     </div>
-    <div class="pic"><div class="frame"><img src="../assets/pc-light.png" alt="PC 版(ライトの配色)"></div></div>
+    <div class="pic"><div class="frame"><img src="assets/pc-light.png" alt="PC 版(ライトの配色)"></div></div>
   </div>
 </section>
 
@@ -210,15 +207,15 @@
   <p class="eyebrow">見た目</p>
   <h2>同じスレを、5 つの見た目で。</h2>
   <div class="switch" role="tablist" aria-label="レスの見た目">
-    <button type="button" role="tab" aria-pressed="true" data-img="../assets/pc-card.png" data-cap="カード。レスを札で区切る。既定の見た目">カード</button>
-    <button type="button" role="tab" aria-pressed="false" data-img="../assets/pc-discord.png" data-cap="Discord 風。アイコンと名前の横に本文。同じ人の連投はまとめ、返信元を上に出す">Discord 風</button>
-    <button type="button" role="tab" aria-pressed="false" data-img="../assets/pc-line.png" data-cap="LINE 風。吹き出しで並べ、自分の書き込みは右の緑">LINE 風</button>
-    <button type="button" role="tab" aria-pressed="false" data-img="../assets/pc-classic.png" data-cap="専ブラ風。「番号：名前：日付 ID」を 1 行にした、昔ながらの見た目">専ブラ風</button>
-    <button type="button" role="tab" aria-pressed="false" data-img="../assets/pc-light.png" data-cap="ライトの配色。配色は 13 種から選ぶか、1 色ずつ直して作る">ライト</button>
+    <button type="button" role="tab" aria-pressed="true" data-img="assets/pc-card.png" data-cap="カード。レスを札で区切る。既定の見た目">カード</button>
+    <button type="button" role="tab" aria-pressed="false" data-img="assets/pc-discord.png" data-cap="Discord 風。アイコンと名前の横に本文。同じ人の連投はまとめ、返信元を上に出す">Discord 風</button>
+    <button type="button" role="tab" aria-pressed="false" data-img="assets/pc-line.png" data-cap="LINE 風。吹き出しで並べ、自分の書き込みは右の緑">LINE 風</button>
+    <button type="button" role="tab" aria-pressed="false" data-img="assets/pc-classic.png" data-cap="専ブラ風。「番号：名前：日付 ID」を 1 行にした、昔ながらの見た目">専ブラ風</button>
+    <button type="button" role="tab" aria-pressed="false" data-img="assets/pc-light.png" data-cap="ライトの配色。配色は 13 種から選ぶか、1 色ずつ直して作る">ライト</button>
   </div>
   <div class="viewer">
     <div class="laptop">
-      <div class="screen"><img id="look-img" src="../assets/pc-card.png" alt="見た目の見本"></div>
+      <div class="screen"><img id="look-img" src="assets/pc-card.png" alt="見た目の見本"></div>
       <div class="lip"></div><div class="foot"></div>
     </div>
     <p class="cap" id="look-cap">カード。レスを札で区切る。既定の見た目</p>

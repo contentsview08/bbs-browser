@@ -113,6 +113,38 @@
     .switch { flex-wrap: wrap; border-radius: 16px; justify-content: center; }
   }
   @media (max-width: 520px) { .facts { grid-template-columns: 1fr; } }
+
+  /* ── 動き ── */
+  /* 画面に入ったら、下から浮かび上がる(--d で順にずらす) */
+  .reveal { opacity: 0; transform: translateY(28px); transition: opacity .9s cubic-bezier(.2,.7,.2,1), transform .9s cubic-bezier(.2,.7,.2,1); transition-delay: var(--d, 0s); }
+  .reveal.in { opacity: 1; transform: none; }
+  /* 最初の画面: 開いたときに、題 → 文 → 画面の順に出る。ノート PC は少し下から大きくなりながら、スマホは右下からすべり込む */
+  @keyframes rise { from { opacity: 0; transform: translateY(40px) scale(.96); } to { opacity: 1; transform: none; } }
+  @keyframes slide-in { from { opacity: 0; transform: translate(60px, 40px); } to { opacity: 1; transform: none; } }
+  .hero .eyebrow, .hero h1, .hero .sub, .hero .links { animation: rise .9s cubic-bezier(.2,.7,.2,1) both; }
+  .hero h1 { animation-delay: .1s; } .hero .sub { animation-delay: .22s; } .hero .links { animation-delay: .32s; }
+  .hero .laptop { animation: rise 1.1s cubic-bezier(.2,.7,.2,1) .35s both; }
+  .hero .phone.over { animation: slide-in 1s cubic-bezier(.2,.7,.2,1) .8s both; }
+  /* スクロールに合わせて、ノート PC とスマホが違う速さで動く(視差。JS が --p を 0〜1 で入れる) */
+  .devices .laptop { transform: translateY(calc(var(--p, 0) * -24px)); }
+  .devices .phone.over { animation-fill-mode: both; }
+  .devices.moving .phone.over { animation: none; opacity: 1; transform: translateY(calc(var(--p, 0) * -70px)); }
+  .devices.moving .laptop { animation: none; opacity: 1; }
+  /* スマホの画面は、枠の中でゆっくり上下にスクロールする(実際に使っているときの見え方) */
+  .phone .view { height: var(--h, 400px); overflow: hidden; border-radius: 26px; }
+  .phone .view img { border-radius: 0; animation: phone-scroll var(--t, 16s) ease-in-out infinite; animation-delay: var(--d, 0s); }
+  @keyframes phone-scroll { 0%, 14% { transform: translateY(0); } 46%, 58% { transform: translateY(calc(-100% + var(--h, 400px))); } 90%, 100% { transform: translateY(0); } }
+  /* ノート PC の画面も、見た目の段では切り替えのときに少し動く */
+  .viewer img { transition: opacity .35s ease, transform .35s ease; }
+  .viewer img.fade { opacity: 0; transform: scale(.985); }
+  /* 特徴の画面は、見出しより少し遅れて、少し大きくなりながら */
+  .feat .pic.reveal { transform: translateY(28px) scale(.97); }
+  .feat .pic.reveal.in { transform: none; }
+  /* 見出しの大きな文字は、行ごとに */
+  .lines span { display: block; }
+  @media (prefers-reduced-motion: reduce) {
+    .reveal, .hero *, .hero .laptop, .hero .phone.over, .phone .view img, .devices .laptop, .devices.moving .phone.over { animation: none !important; transition: none !important; opacity: 1 !important; transform: none !important; }
+  }
 </style>
 </head>
 <body>
@@ -142,23 +174,23 @@
       <div class="screen"><img src="assets/pc-card.png" alt="Windows 版"></div>
       <div class="lip"></div><div class="foot"></div>
     </div>
-    <div class="phone over"><img src="assets/android-thread.png" alt="Android 版"></div>
+    <div class="phone over"><div class="view" style="--h:300px"><img src="assets/android-thread.png" alt="Android 版"></div></div>
   </div>
 </section>
 
 <section class="light pad-b" id="why">
   <div class="in">
-    <p class="eyebrow">作った理由</p>
-    <h2>専ブラを、AI と一から作ってみた。</h2>
+    <p class="eyebrow reveal">作った理由</p>
+    <h2 class="reveal" style="--d:.1s">専ブラを、AI と一から作ってみた。</h2>
     <div class="story">
-      <p>AI でアプリを作るのが現実的になったので、専ブラを AI と一緒に一から作ることにしました。</p>
-      <p>いまの専ブラは完成度が高い一方で、初めて掲示板を見る人には分かりにくい。PC 版も、自分の欲しい形とは違っていました。</p>
-      <p>入れてすぐ使える。操作に迷わない。それでいて細かく変えられる。この 3 つを、スマホで慣れた UI と、Discord や LINE のような見方で作っています。</p>
+      <p class="reveal" style="--d:.2s">AI でアプリを作るのが現実的になったので、専ブラを AI と一緒に一から作ることにしました。</p>
+      <p class="reveal" style="--d:.3s">いまの専ブラは完成度が高い一方で、初めて掲示板を見る人には分かりにくい。PC 版も、自分の欲しい形とは違っていました。</p>
+      <p class="reveal" style="--d:.4s">入れてすぐ使える。操作に迷わない。それでいて細かく変えられる。この 3 つを、スマホで慣れた UI と、Discord や LINE のような見方で作っています。</p>
       <div class="facts">
-        <div><small>書き始め</small><b>2026-10-15</b><span>最初のコミット</span></div>
-        <div><small>最初の公開</small><b>2026-11-03</b><span>v0.1.0</span></div>
-        <div><small>いまの版</small><b>v0.1.15</b><span>2026-11-28。16 回目の公開</span></div>
-        <div><small>ライセンス</small><b>Apache-2.0</b><span>コミット 1,000 以上を GitHub で</span></div>
+        <div class="reveal" style="--d:0.2s"><small>書き始め</small><b>2026-10-15</b><span>最初のコミット</span></div>
+        <div class="reveal" style="--d:0.3s"><small>最初の公開</small><b>2026-11-03</b><span>v0.1.0</span></div>
+        <div class="reveal" style="--d:0.4s"><small>いまの版</small><b>v0.1.15</b><span>2026-11-28。16 回目の公開</span></div>
+        <div class="reveal" style="--d:0.5s"><small>ライセンス</small><b>Apache-2.0</b><span>コミット 1,000 以上を GitHub で</span></div>
       </div>
     </div>
   </div>
@@ -166,46 +198,46 @@
 
 <section class="dark pad-b" id="feat">
   <div class="in center">
-    <p class="eyebrow">特徴</p>
-    <h2>すぐ使えて、感覚で動かせて、細かく変えられる。</h2>
+    <p class="eyebrow reveal">特徴</p>
+    <h2 class="reveal" style="--d:.1s">すぐ使えて、感覚で動かせて、細かく変えられる。</h2>
   </div>
   <div class="feat">
-    <div>
+    <div class="reveal">
       <h3>入れて、すぐ読める。</h3>
       <p>板の一覧から選んで開くだけ。お気に入りの板とスレの新着を数え、未読のスレを順に開けます。読み終えたら次の未読へ。</p>
       <p>初めて開いたとき、配色・レスの見た目・ボタンの配置を見本を見ながら順に選べます。飛ばしても、そのまま使えます。</p>
     </div>
-    <div class="pic"><div class="frame"><img src="assets/pc-card.png" alt="PC 版"></div></div>
+    <div class="pic reveal" style="--d:.15s"><div class="frame"><img src="assets/pc-card.png" alt="PC 版"></div></div>
   </div>
   <div class="feat rev">
-    <div>
+    <div class="reveal">
       <h3>スマホで慣れた操作のまま。</h3>
       <p>書き込み欄は画面の下。チャットと同じように打って、送るだけ。なぞって戻る、長押しでメニュー、画像はその場で上げてリンクが入る。</p>
       <p>PC はタブでスレを開いたまま、キーだけで読み進められます。自分の書き込みと、自分への返信は帯で分かります。</p>
     </div>
-    <div class="pic"><div class="phone back"><img src="assets/android-discord.png" alt="Android 版(Discord 風)"></div><div class="phone"><img src="assets/android-thread.png" alt="Android 版"></div></div>
+    <div class="pic reveal" style="--d:.15s"><div class="phone back"><div class="view" style="--h:400px;--t:18s;--d:2s"><img src="assets/android-discord.png" alt="Android 版(Discord 風)"></div></div><div class="phone"><div class="view" style="--h:450px"><img src="assets/android-thread.png" alt="Android 版"></div></div></div>
   </div>
   <div class="feat">
-    <div>
+    <div class="reveal">
       <h3>掲示板を、いろんな見方で。</h3>
       <p>同じスレを、カードにも、Discord 風にも、LINE 風にもできます。配色は 13 種から選ぶか、1 色ずつ作る。</p>
       <p>ヘッダーとフッターのボタンは、画面の見本に掴んで入れて並べます。決めた見た目はスキンにまとめて書き出し、ほかの端末や人に渡せます。</p>
     </div>
-    <div class="pic"><div class="phone"><img src="assets/android-setup.png" alt="クイックセットアップ"></div></div>
+    <div class="pic reveal" style="--d:.15s"><div class="phone"><div class="view" style="--h:450px;--t:20s"><img src="assets/android-setup.png" alt="クイックセットアップ"></div></div></div>
   </div>
   <div class="feat rev">
-    <div>
+    <div class="reveal">
       <h3>直感的なまま、細かくも変えられる。</h3>
       <p>NG は名前・ID・本文・スレタイに対して、板ごと・期限つきで。荒らしの自動判定と、文で条件を書く AI NG。AI の判定も端末の中で行い、レスを外に送りません。</p>
       <p>配色も、NG も、お気に入りも、ボタンの配置も、自分の Google ドライブで PC とスマホの間で同期します。OBB が預かるサーバーはありません。</p>
     </div>
-    <div class="pic"><div class="frame"><img src="assets/pc-light.png" alt="PC 版(ライトの配色)"></div></div>
+    <div class="pic reveal" style="--d:.15s"><div class="frame"><img src="assets/pc-light.png" alt="PC 版(ライトの配色)"></div></div>
   </div>
 </section>
 
 <section class="light pad-b center" id="look">
-  <p class="eyebrow">見た目</p>
-  <h2>同じスレを、5 つの見た目で。</h2>
+  <p class="eyebrow reveal">見た目</p>
+  <h2 class="reveal" style="--d:.1s">同じスレを、5 つの見た目で。</h2>
   <div class="switch" role="tablist" aria-label="レスの見た目">
     <button type="button" role="tab" aria-pressed="true" data-img="assets/pc-card.png" data-cap="カード。レスを札で区切る。既定の見た目">カード</button>
     <button type="button" role="tab" aria-pressed="false" data-img="assets/pc-discord.png" data-cap="Discord 風。アイコンと名前の横に本文。同じ人の連投はまとめ、返信元を上に出す">Discord 風</button>
@@ -213,14 +245,14 @@
     <button type="button" role="tab" aria-pressed="false" data-img="assets/pc-classic.png" data-cap="専ブラ風。「番号：名前：日付 ID」を 1 行にした、昔ながらの見た目">専ブラ風</button>
     <button type="button" role="tab" aria-pressed="false" data-img="assets/pc-light.png" data-cap="ライトの配色。配色は 13 種から選ぶか、1 色ずつ直して作る">ライト</button>
   </div>
-  <div class="viewer">
+  <div class="viewer reveal" style="--d:.25s">
     <div class="laptop">
       <div class="screen"><img id="look-img" src="assets/pc-card.png" alt="見た目の見本"></div>
       <div class="lip"></div><div class="foot"></div>
     </div>
     <p class="cap" id="look-cap">カード。レスを札で区切る。既定の見た目</p>
   </div>
-  <div class="dots" aria-label="配色">
+  <div class="dots reveal" style="--d:.35s" aria-label="配色">
     <i style="background:#7566e6"></i><i style="background:#e0993f"></i><i style="background:#8b93d9"></i><i style="background:#5865f2"></i><i style="background:#06c755"></i><i style="background:#7aa2ff"></i><i style="background:#88c0d0"></i><i style="background:#0969da"></i><i style="background:#ffd60a"></i>
   </div>
   <p class="note">同梱の配色は 13 種。1 色ずつ直して、自分の配色も作れます。</p>
@@ -228,9 +260,9 @@
 
 <section class="light install center" id="install" style="padding-top:0">
   <div class="in" style="max-width:760px;border-top:1px solid var(--rule);padding-top:72px">
-    <h2>ダウンロード</h2>
-    <p class="sub">無料。広告なし。アカウント不要。</p>
-    <div class="btns">
+    <h2 class="reveal">ダウンロード</h2>
+    <p class="sub reveal" style="--d:.1s">無料。広告なし。アカウント不要。</p>
+    <div class="btns reveal" style="--d:.2s">
       <a class="btn" href="https://github.com/contentsview08/bbs-browser/releases/latest">Windows 版</a>
       <a class="btn o" href="https://github.com/contentsview08/bbs-browser/releases/latest">Android 版(APK)</a>
     </div>
@@ -254,6 +286,29 @@
 </footer>
 
 <script>
+  // 画面に入ったら浮かび上がる(1 度だけ)
+  (() => {
+    const els = document.querySelectorAll('.reveal');
+    if (!('IntersectionObserver' in window)) { els.forEach((e) => e.classList.add('in')); return; }
+    const io = new IntersectionObserver((entries) => {
+      for (const en of entries) if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); }
+    }, { rootMargin: '0px 0px -12% 0px', threshold: 0.08 });
+    els.forEach((e) => io.observe(e));
+  })();
+  // 最初の画面のノート PC とスマホは、スクロールに合わせて違う速さで動く(--p: 0〜1)
+  (() => {
+    const dev = document.querySelector('.hero .devices');
+    if (!dev || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let started = false;
+    const tick = () => {
+      const r = dev.getBoundingClientRect();
+      const p = Math.min(1, Math.max(0, -r.top / Math.max(1, r.height)));
+      if (p > 0 && !started) { started = true; dev.classList.add('moving'); }
+      dev.style.setProperty('--p', p.toFixed(3));
+    };
+    // 開いたときの動きが終わってから(1.9s)視差に切り替える
+    setTimeout(() => { addEventListener('scroll', tick, { passive: true }); tick(); }, 1900);
+  })();
   (() => {
     const img = document.getElementById('look-img');
     const cap = document.getElementById('look-cap');

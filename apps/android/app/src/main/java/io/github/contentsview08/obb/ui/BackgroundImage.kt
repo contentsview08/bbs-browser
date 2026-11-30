@@ -22,8 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,6 +33,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -50,13 +49,13 @@ import java.io.File
 
 /**
  * 背景画像(PC 版の「背景画像と透かし」のスマホ版)。
- * - 全体の設定(Prefs.bgImage・bgOpacity・bgPanelAlpha・bgOnList)の上に、板ごとの設定(BoardMeta.bgImage・bgOpacity・bgOnList)を重ねる。
+ * - 全体の設定(Prefs.bgImage・bgPanelAlpha・bgOnList)の上に、板ごとの設定(BoardMeta.bgImage・bgAlpha・bgOnList)を重ねる。
  *   板の bgImage が "none" なら、その板だけ背景を出さない
  * - 画像は filesDir/bg にコピーして持つ(選んだファイルが消えても困らないように)。スキン・同期には入れない(端末の中のファイルなので)
- * - 出し方: 画面の地(Palette.base / LINE 風の空色)の上に画像を「濃さ」で重ね、その上に地の色を「面の透け具合」の分だけ敷く。
+ * - 出し方: 画面の地(Palette.base / LINE 風の空色)の上に画像を重ね、その上に地の色を「透け具合」の分だけ敷く(値は 1 つ)。
  *   ヘッダー・フッターも同じ透け具合(LocalPanelAlpha)。LINE 風の吹き出しはそのまま(不透明)なので、吹き出しの裏に画像が見える
  */
-class BgSpec(val path: String, val opacity: Float, val panelAlpha: Float)
+class BgSpec(val path: String, val panelAlpha: Float)
 
 /** いま出している背景(なければ null)。スレ表示・スレ一覧の地を透明にするかの判断に */
 val LocalBackground = compositionLocalOf<BgSpec?> { null }
@@ -75,7 +74,7 @@ fun Prefs.backgroundFor(boardUrl: String?, list: Boolean): BgSpec? {
     if (path == BG_NONE) return null
     if (list && !(m?.bgOnList ?: bgOnList)) return null
     if (!File(path).exists()) return null
-    return BgSpec(path, m?.bgOpacity ?: bgOpacity, bgPanelAlpha)
+    return BgSpec(path, m?.bgAlpha ?: bgPanelAlpha)
 }
 
 object BackgroundStore {
@@ -130,24 +129,24 @@ fun WithBackground(spec: BgSpec?, wash: Color, content: @Composable () -> Unit) 
     val bmp = rememberBackgroundBitmap(spec.path)
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().background(wash))
-        if (bmp != null) Image(bmp, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = spec.opacity)
+        if (bmp != null) Image(bmp, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         Box(Modifier.fillMaxSize().background(wash.copy(alpha = spec.panelAlpha)))
         CompositionLocalProvider(LocalBackground provides spec, LocalPanelAlpha provides spec.panelAlpha, LocalBarAlpha provides 1f - (1f - spec.panelAlpha) / 2f) { content() }
     }
 }
 
 /**
- * 設定の「背景画像」の行(全体の設定と板ごとの設定で共通)。画像を選ぶ・外す、濃さ、面の透け具合(全体だけ)、スレ一覧にも出すか。
- * board なら「全体に合わせる / この板では出さない / 画像を選ぶ」の 3 択になり、濃さ・一覧の値は null = 全体に合わせる
+ * 設定の「背景画像」の行(全体の設定・板ごとの設定・表示スタイルの窓の「細かい表示」で共通)。
+ * 画像を選ぶ・外す、透け具合(1 本。SizeSlider なので、動かしている間はほかの行が消えて後ろの画面を見ながら合わせられる)、スレ一覧にも出すか。
+ * board なら「全体に合わせる / この板では出さない / 画像を選ぶ」の 3 択になり、透け具合・一覧の値は null = 全体に合わせる
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BackgroundRows(
-    vm: AppViewModel,
+    prefs: Prefs, notice: (String) -> Unit,
     path: String?, onPath: (String?) -> Unit,
-    opacity: Float?, onOpacity: (Float?) -> Unit,
+    alpha: Float?, onAlpha: (Float?) -> Unit,
     onList: Boolean?, onOnList: (Boolean?) -> Unit,
-    panelAlpha: Float? = null, onPanelAlpha: ((Float) -> Unit)? = null,
     boardUrl: String? = null,
 ) {
     val context = LocalContext.current
@@ -155,64 +154,52 @@ fun BackgroundRows(
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         val p = BackgroundStore.import(context, uri, key)
-        if (p == null) vm.toast = "画像として読めませんでした" else { BackgroundStore.delete(path); onPath(p) }
+        if (p == null) notice("画像として読めませんでした") else { BackgroundStore.delete(path); onPath(p) }
     }
     val board = boardUrl != null
     val shown = path?.takeIf { it != BG_NONE }
     val thumb = rememberBackgroundBitmap(shown, 256)
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.size(64.dp, 48.dp).clip(RoundedCornerShape(6.dp)).background(Palette.surface2).border(1.dp, Palette.border, RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
-            if (thumb != null) Image(thumb, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            else Icon(Icons.Filled.Image, null, tint = Palette.textMuted)
-        }
-        Column(Modifier.weight(1f)) {
-            Text(
-                when {
-                    path == BG_NONE -> "この板では出さない"
-                    shown != null -> if (board) "この板だけの画像" else "画像あり"
-                    board -> "全体の設定に合わせる"
-                    else -> "なし"
-                },
-                color = Palette.textStrong, fontSize = 14.sp,
-            )
-            // 板の設定の窓は狭いので、ボタンは折り返す
-            androidx.compose.foundation.layout.FlowRow {
-                TextButton(onClick = { pick.launch(arrayOf("image/*")) }) { Text(if (shown != null) "変える" else "画像を選ぶ", color = Palette.accent, fontSize = 13.sp) }
-                if (shown != null || path == BG_NONE) TextButton(onClick = { BackgroundStore.delete(path); onPath(null); onOpacity(null); onOnList(null) }) { Text(if (board) "全体に合わせる" else "外す", color = Palette.textMuted, fontSize = 13.sp) }
-                if (board && path != BG_NONE) TextButton(onClick = { BackgroundStore.delete(path); onPath(BG_NONE) }) { Text("この板では出さない", color = Palette.textMuted, fontSize = 13.sp) }
+    // 透け具合のスライダーを動かしている間は、ほかの行を消す(表示スタイルの窓の文字と余白と同じ)
+    val dragging = LocalSizeDrag.current?.active != null
+    val rowAlpha by androidx.compose.animation.core.animateFloatAsState(if (dragging) 0f else 1f, androidx.compose.animation.core.tween(150), label = "bgRows")
+    Column(Modifier.fillMaxWidth().alpha(rowAlpha)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(64.dp, 48.dp).clip(RoundedCornerShape(6.dp)).background(Palette.surface2).border(1.dp, Palette.border, RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
+                if (thumb != null) Image(thumb, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                else Icon(Icons.Filled.Image, null, tint = Palette.textMuted)
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    when {
+                        path == BG_NONE -> "この板では出さない"
+                        shown != null -> if (board) "この板だけの画像" else "画像あり"
+                        board -> if (prefs.bgImage.isEmpty()) "全体の設定に合わせる(なし)" else "全体の設定に合わせる"
+                        else -> "なし"
+                    },
+                    color = Palette.textStrong, fontSize = 14.sp,
+                )
+                // 板の設定の窓は狭いので、ボタンは折り返す
+                androidx.compose.foundation.layout.FlowRow {
+                    TextButton(onClick = { pick.launch(arrayOf("image/*")) }) { Text(if (shown != null) "変える" else "画像を選ぶ", color = Palette.accent, fontSize = 13.sp) }
+                    if (shown != null || path == BG_NONE) TextButton(onClick = { BackgroundStore.delete(path); onPath(null); onAlpha(null); onOnList(null) }) { Text(if (board) "全体に合わせる" else "外す", color = Palette.textMuted, fontSize = 13.sp) }
+                    if (board && path != BG_NONE) TextButton(onClick = { BackgroundStore.delete(path); onPath(BG_NONE) }) { Text("この板では出さない", color = Palette.textMuted, fontSize = 13.sp) }
+                }
             }
         }
     }
     if (shown == null) return
-    val sliderColors = SliderDefaults.colors(thumbColor = Palette.accent, activeTrackColor = Palette.accent)
-    @Composable fun SliderLine(title: String, value: Float, onChange: (Float) -> Unit) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, Modifier.weight(1f), color = Palette.textStrong, fontSize = 15.sp)
-                Text("${(value * 100).toInt()}%", color = Palette.accent, fontSize = 14.sp)
-            }
-            Slider(value, onChange, valueRange = 0f..1f, steps = 19, colors = sliderColors)
-        }
+    // 透け具合: 0% = 画像が見えない(面が不透明)、100% = 面を敷かない。値は面の不透明度(panelAlpha)で持つ
+    val pct = ((1f - (alpha ?: prefs.bgPanelAlpha)) * 100).toInt().toFloat()
+    Column(Modifier.padding(horizontal = 16.dp)) {
+        SizeSlider("透け具合", pct, 0f..100f, 19, "${pct.toInt()}%", 40f) { onAlpha(1f - (it / 5).toInt() * 5 / 100f) }
     }
-    SliderLine("画像の濃さ", opacity ?: vm.prefs.bgOpacity) { onOpacity((it * 20).toInt() / 20f) }
-    if (panelAlpha != null && onPanelAlpha != null) SliderLine("面の透け具合(レスの面・ヘッダー・フッター)", 1f - panelAlpha) { onPanelAlpha(1f - (it * 20).toInt() / 20f) }
-    // スレ一覧にも出すか(板は「全体に合わせる」もある)
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("スレ一覧にも出す", Modifier.weight(1f), color = Palette.textStrong, fontSize = 15.sp)
-        val options = if (board) listOf(null to "全体に合わせる", true to "出す", false to "出さない") else listOf(true to "出す", false to "出さない")
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            for ((v, label) in options) {
-                val on = onList == v
-                Text(
-                    label,
-                    Modifier.border(1.dp, if (on) Palette.accent else Palette.border, RoundedCornerShape(16.dp)).clickable { onOnList(v) }.padding(horizontal = 10.dp, vertical = 5.dp),
-                    color = if (on) Palette.accent else Palette.textBody, fontSize = 12.sp,
-                )
-            }
-        }
+    Column(Modifier.fillMaxWidth().alpha(rowAlpha)) {
+        if (board && alpha != null) TextButton(onClick = { onAlpha(null) }, Modifier.padding(start = 8.dp)) { Text("透け具合を全体に合わせる", color = Palette.textMuted, fontSize = 12.sp) }
+        SwitchRow("スレ一覧にも出す", onList ?: prefs.bgOnList) { onOnList(it) }
+        if (board && onList != null) TextButton(onClick = { onOnList(null) }, Modifier.padding(start = 8.dp)) { Text("一覧の出し方を全体に合わせる", color = Palette.textMuted, fontSize = 12.sp) }
+        Text(
+            "LINE 風では吹き出しはそのままで、吹き出しの裏に画像が見えます",
+            Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp), color = Palette.textMuted, fontSize = 12.sp,
+        )
     }
-    Text(
-        "LINE 風では吹き出しはそのままで、吹き出しの裏に画像が見えます",
-        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp), color = Palette.textMuted, fontSize = 12.sp,
-    )
 }

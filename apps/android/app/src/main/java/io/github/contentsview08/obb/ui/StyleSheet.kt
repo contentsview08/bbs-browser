@@ -75,7 +75,7 @@ import kotlin.math.roundToInt
  * thread: スレ表示から開いたか(スレ一覧はレスの細かい表示に関係しないので、「細かい表示」のタブを出さない)
  */
 @Composable
-fun StyleSheet(p: Prefs, thread: Boolean, onOpenSkins: (() -> Unit)? = null, onDismiss: () -> Unit) {
+fun StyleSheet(p: Prefs, thread: Boolean, onOpenSkins: (() -> Unit)? = null, /** 開いている板(細かい表示の「この板の背景画像」に) */ boardUrl: String? = null, onNotice: (String) -> Unit = {}, onDismiss: () -> Unit) {
     // 出入りの動き(0 = 隠れている、1 = 出ている)と、指で下へずらした量(px)
     val show = remember { androidx.compose.animation.core.Animatable(0f) }
     var drag by remember { mutableFloatStateOf(0f) }
@@ -172,7 +172,7 @@ fun StyleSheet(p: Prefs, thread: Boolean, onOpenSkins: (() -> Unit)? = null, onD
                                 BarSliders(p)
                             } }
                             }
-                            "post" -> PostDisplayTab(p)
+                            "post" -> androidx.compose.runtime.CompositionLocalProvider(LocalSizeDrag provides sizeDrag) { PostDisplayTab(p, boardUrl, onNotice) }
                             "style" -> {
                                 SheetLabel("レスの見た目")
                                 PostStyleRow(p)
@@ -228,7 +228,11 @@ private fun SheetTabs(tabs: List<Pair<String, String>>, current: String, modifie
  * 後ろの画面ですぐ確かめられるので、説明は省いて 1 行ずつに詰める
  */
 @Composable
-internal fun PostDisplayTab(p: Prefs) {
+internal fun PostDisplayTab(p: Prefs, boardUrl: String? = null, onNotice: (String) -> Unit = {}) {
+    // 背景画像の透け具合を動かしている間は、このタブのほかの行も消す(後ろのスレを見ながら合わせられるように)
+    val dragging = LocalSizeDrag.current?.active != null
+    val rowsAlpha by androidx.compose.animation.core.animateFloatAsState(if (dragging) 0f else 1f, androidx.compose.animation.core.tween(150), label = "postRows")
+    Column(Modifier.graphicsLayer { alpha = rowsAlpha }) {
     SheetSwitch("名無しの名前を省く", p.omitNoname) { p.omitNoname = it }
     SheetSwitch("名前欄を目立たなくする", p.nameSubtle) { p.nameSubtle = it }
     SheetSwitch("ID を短く出す", p.idShort) { p.idShort = it }
@@ -251,6 +255,20 @@ internal fun PostDisplayTab(p: Prefs) {
     SheetSwitch("URL を短く見せる", p.urlShorten) { p.urlShorten = it }
     SheetSwitch("スレの最後に次スレの候補を出す", p.showNextCandidatesAtEnd) { p.showNextCandidatesAtEnd = it }
     SheetSwitch("スレの最後に次の未読スレを出す", p.showNextUnreadAtEnd) { p.showNextUnreadAtEnd = it }
+    }
+    // 開いている板の背景画像(全体の設定は 設定 → スキンと配色)。透け具合のスライダーを動かす間は窓が消えて、後ろのスレを見ながら合わせられる
+    if (boardUrl != null) {
+        val m = p.boardMeta[boardUrl]
+        fun set(next: io.github.contentsview08.obb.data.BoardMeta) = p.setBoardMeta(boardUrl, next)
+        Box(Modifier.graphicsLayer { alpha = rowsAlpha }) { SheetLabel("この板の背景画像") }
+        BackgroundRows(
+            p, onNotice,
+            m?.bgImage, { set((p.boardMeta[boardUrl] ?: io.github.contentsview08.obb.data.BoardMeta()).copy(bgImage = it)) },
+            m?.bgAlpha, { v -> set((p.boardMeta[boardUrl] ?: io.github.contentsview08.obb.data.BoardMeta()).copy(bgAlpha = v)) },
+            m?.bgOnList, { v -> set((p.boardMeta[boardUrl] ?: io.github.contentsview08.obb.data.BoardMeta()).copy(bgOnList = v)) },
+            boardUrl = boardUrl,
+        )
+    }
 }
 
 /** 「スタイル」の切り替えの下: 選んでいる見た目だけの設定(見出しは「〇〇の設定」)。値は見た目ごとに別々に覚える */

@@ -193,7 +193,7 @@ class ConformanceTest {
         val posts = List(ps.length()) { k -> ps.getJSONArray(k).let { post(it.getInt(0), it.getString(1)) } }
         val ab = i.getJSONArray("aborn")
         val aborn = List(ab.length()) { ab.getInt(it) }.toSet()
-        val lines = threadTree(PostIndex.build(posts), aborn, i.getInt("maxDepth"))
+        val lines = threadTree(PostIndex.build(posts), aborn, i.getInt("maxDepth"), i.optInt("freshFrom", 0))
         // start があれば、そのレスのアンカーツリー(根の部分木)。last は false のときだけ、rails は空でないときだけ書いてある
         if (i.has("start")) anchorTreeOf(lines, i.getInt("start")).map { r ->
             buildMap<String, Any> {
@@ -204,7 +204,7 @@ class ConformanceTest {
             }
         }
         else lines.map { l ->
-            if (l.ghost) mapOf("no" to l.no, "depth" to l.depth, "ghost" to true) else mapOf("no" to l.no, "depth" to l.depth)
+            if (l.ghost) mapOf("no" to l.no, "depth" to l.depth, "ghost" to true) else if (l.quote) mapOf("no" to l.no, "depth" to l.depth, "quote" to true) else mapOf("no" to l.no, "depth" to l.depth)
         }
     }
 

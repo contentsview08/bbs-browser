@@ -296,6 +296,8 @@ class ThreadScroller(
     private val footer: () -> Float,
     private val bottomPx: Float,
     private val tree: () -> Boolean = { false },
+    /** ツリー表示の新着のまとまりの頭の行(なければ -1)。あれば未読の頭はそこ */
+    private val freshIndex: () -> Int = { -1 },
 ) {
     private fun indexOf(no: Int) = rowIndexOf(shown(), no)
 
@@ -308,7 +310,7 @@ class ThreadScroller(
 
     /** 未読の頭を、見えている範囲の上から 3 割の所に置く(上に既読が少し見え、その下の線から未読と分かるように) */
     suspend fun toUnreadNow(no: Int, animate: Boolean = false) {
-        val i = indexOf(no)
+        val i = (if (tree()) freshIndex().takeIf { it >= 0 } else null) ?: indexOf(no)
         if (i < 0) return toBottomNow(animate)
         val off = -(visibleHeight() * UNREAD_AT).toInt()
         if (animate) state.animateScrollToItem(i, off) else state.scrollToItem(i, off)
@@ -358,8 +360,9 @@ class ThreadScroller(
         val savedIdx = idx(saved)
         val closedIdx = idx(closed)
         val unreadFrom = page.unreadFrom
-        if (tree()) {
-            // ツリー表示: 未読は枝に散るので「未読の頭」を追わない。閉じたときの位置に戻すだけ(一番下で閉じたなら一番下、なければ先頭)。
+        if (tree() && freshIndex() < 0) {
+            // ツリー表示で新着のまとまりがないとき: 未読は枝に散るので「未読の頭」を追わない。閉じたときの位置に戻すだけ(一番下で閉じたなら一番下、なければ先頭)。
+            // 新着のまとまり(「ここから未読」の線)があれば、番号の順と同じ決まりで未読の頭(まとまりの頭)へ
             // 設定が先頭・一番下なら、そのとおり(PC 版と同じ)
             val pos = saved ?: closed
             val posIdx = if (saved != null) savedIdx else closedIdx
@@ -431,8 +434,8 @@ class ThreadScroller(
         val unreadFrom = page.unreadFrom
         when {
             ctl.keepJump -> {}
-            // ツリー表示では新着があちこちの枝に入るので、送らずに読んでいる位置を保つ(新着の印と札で知らせる)
-            tree() -> {}
+            // ツリー表示で新着のまとまりがないときは、新着があちこちの枝に入るので、送らずに読んでいる位置を保つ(新着の印と札で知らせる)
+            tree() && freshIndex() < 0 -> {}
             ctl.pendingUnread && posts.any { it.no == unreadFrom } -> toUnread(unreadFrom)
             opening -> if (read >= prevLastNo) toUnread(head)
             // 実況モードの間は、流す方が新着まで運ぶ(送る動きどうしがぶつからないように)
@@ -503,9 +506,9 @@ class ThreadScroller(
         // 実況モードでまだ出していないレスは読んでいない
         val top = minOf(lastNo, if (tree()) Int.MAX_VALUE else ctl.liveLimit)
         val from = maxOf(ctl.sent, page.readNo)
-        // ツリー表示: 新着は枝に散って下に足されるわけではないので、「下まで見たら既読」は成り立たない。
-        // 開いたとき手元にあるレスは全部読んだことにする(開いた直後でも。絞り込み中は別)
-        val last = if (tree() && !filtering) maxOf(from, lastNo) else if (ctl.counting()) readHead(from, top, ctl.seen, exists, atBottom = ctl.atBottom && !filtering) else from
+        // ツリー表示も番号の順と同じ決まり(今の既読から途切れずに見た所まで。一番下に着けば全部)。
+        // 新着は木の後ろの「新着のまとまり」に足されるので、「下まで見たら既読」が成り立つ(前は枝に散るので開いたとき全部既読にしていた。2026-11-30)
+        val last = if (ctl.counting()) readHead(from, top, ctl.seen, exists, atBottom = ctl.atBottom && !filtering) else from
         val first = items.firstOrNull { it.offset + it.size > 0 }
         return last to first?.let { ScrollPos(it.key as Int, it.offset, ctl.atBottom) }
     }

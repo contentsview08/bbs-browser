@@ -521,7 +521,8 @@ export function useThreadScroll(o: Options) {
       // その後ろで見えている最初のレスへ送る。なければ一番下に留まる。
       // ツリーは番号の順に並ばないので、これは「並んでいる順で最初の、番号が no 以上のレス」= ツリーでの未読の頭になる
       const frames = framesIn(listRef.current)
-      const target = frames.find((w) => !w.hidden && Number(w.dataset.post) >= no)
+      // ツリーの新着のまとまりの頭(「ここから未読」の線のある枠。前からのレスの引用元のこともある)があればそこへ
+      const target = (latest.current.tree ? listRef.current?.querySelector<HTMLElement>('[data-unread-line]') : null) ?? frames.find((w) => !w.hidden && Number(w.dataset.post) >= no)
       const ms = behavior === 'animate' ? JUMP_MS : 0
       if (!target) return animateScroll(root, () => root.scrollHeight, ms)
       // 「ここから未読」の線はレスの直前(枠の中)にあるので、枠ごとの位置で合わせる
@@ -723,8 +724,10 @@ export function useThreadScroll(o: Options) {
     const saved = latest.current.initialPosition
     const closed = closedPosition(latest.current.threadKey)
     const savedEl = (no?: number) => (no === undefined ? null : root.querySelector<HTMLElement>(`[data-post="${no}"]`))
-    if (latest.current.tree) {
-      // ツリー表示: 未読は枝に散るので「未読の頭」を追わない。閉じたときの位置に戻すだけ(一番下で閉じたなら一番下、なければ先頭)。
+    // ツリーの新着のまとまり(「ここから未読」の線)があれば、番号の順と同じ決まりで未読の頭へ送れる
+    const freshLine = () => !!listRef.current?.querySelector('[data-unread-line]')
+    if (latest.current.tree && !freshLine()) {
+      // ツリー表示で新着のまとまりがないとき: 未読は枝に散るので「未読の頭」を追わない。閉じたときの位置に戻すだけ(一番下で閉じたなら一番下、なければ先頭)。
       // 設定が先頭・一番下なら、そのとおり(スマホのアプリと同じ)
       const op = latest.current.openPosition
       const pos = saved ?? closed
@@ -907,8 +910,8 @@ export function useThreadScroll(o: Options) {
     // 既読より後のレスだけが新着。別の端末で読んだ分が同期で既読になっていれば、あとから届いても光らせない
     const read = Math.max(sent.current, log.readNo)
     const fresh = log.posts.filter((p) => p.no > prevLastNo && p.no > read).map((p) => p.no)
-    if (latest.current.tree) {
-      // ツリー: 新着は途中に入るので動かさない(読んでいるレスは位置の固定が同じ所に留める)。光らせるだけ
+    if (latest.current.tree && !listRef.current?.querySelector('[data-unread-line]')) {
+      // ツリーで新着のまとまりがないとき: 新着は途中に入るので動かさない(読んでいるレスは位置の固定が同じ所に留める)。光らせるだけ
       setFlashNos(staggerDelays(fresh, STAGGER_MS, STAGGER_TOTAL_MS))
       clearTimeout(flashTimer.current)
       flashTimer.current = setTimeout(() => setFlashNos(new Map()), FLASH_MS + STAGGER_TOTAL_MS)

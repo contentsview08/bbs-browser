@@ -408,6 +408,8 @@ class Prefs(context: Context) {
     var bgPanelAlpha by pref("bgPanelAlpha", 0.6f)
     /** スレ一覧の面の不透明度 */
     var bgListAlpha by pref("bgListAlpha", 0.6f)
+    /** ピンチ(2 本の指)で本文・スレ一覧の字の大きさを変えるか */
+    var pinchFont by pref("pinchFont", true)
     /** スレ一覧にも出すか(既定はスレ表示だけ) */
     var bgOnList by pref("bgOnList", false)
 

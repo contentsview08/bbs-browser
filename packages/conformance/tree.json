@@ -52,5 +52,11 @@
    "expected": [{"no": 1, "depth": 0}, {"no": 2, "depth": 1}, {"no": 3, "depth": 2, "last": false, "rails": [false]}, {"no": 4, "depth": 2, "last": false, "rails": [false]}, {"no": 5, "depth": 2, "last": false, "rails": [false]}, {"no": 7, "depth": 2, "rails": [false]}]},
   {"name": "アンカーツリー: つながるレスがなければ自分だけ(ポップアップは出さない)",
    "input": {"posts": [[1, "a"], [2, ">>3 未来"], [3, "c"]], "aborn": [], "maxDepth": 6, "start": 2},
-   "expected": [{"no": 2, "depth": 0}]}
+   "expected": [{"no": 2, "depth": 0}]},
+  {"name": "新着(freshFrom)は前からの木に入れず、後ろに新着のまとまり。前からのレスへの返信は引用元(quote)を薄く出してその下に 1 段。新着どうしの返信は木に",
+   "input": {"posts": [[1, "a"], [2, ">>1"], [3, "b"], [4, ">>1 新着"], [5, ">>4"], [6, "新着の根"], [7, ">>3"], [8, ">>1 もう 1 つ"]], "aborn": [], "maxDepth": 6, "freshFrom": 4},
+   "expected": [{"no": 1, "depth": 0}, {"no": 2, "depth": 1}, {"no": 3, "depth": 0}, {"no": 1, "depth": 0, "quote": true}, {"no": 4, "depth": 1}, {"no": 5, "depth": 2}, {"no": 8, "depth": 1}, {"no": 6, "depth": 0}, {"no": 3, "depth": 0, "quote": true}, {"no": 7, "depth": 1}]},
+  {"name": "新着の 2 つ目以降のアンカー先が前からのレスなら重ねない(引用元は増やさない)。新着どうしなら重ねる",
+   "input": {"posts": [[1, "a"], [2, "b"], [3, ">>1,2 新着"], [4, "c"], [5, ">>4,3"]], "aborn": [], "maxDepth": 6, "freshFrom": 3},
+   "expected": [{"no": 1, "depth": 0}, {"no": 2, "depth": 0}, {"no": 1, "depth": 0, "quote": true}, {"no": 3, "depth": 1}, {"no": 5, "depth": 2, "ghost": true}, {"no": 4, "depth": 0}, {"no": 5, "depth": 1}]}
 ]

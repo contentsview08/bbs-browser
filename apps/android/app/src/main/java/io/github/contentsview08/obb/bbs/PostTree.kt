@@ -5,9 +5,10 @@ package io.github.contentsview08.obb.bbs
 
 /**
  * ツリー表示の 1 行。depth は字下げの段(深さの上限で止めたもの)。parent はその行を置いた親(根は 0)。
- * ghost は 2 つ目・3 つ目のアンカー先の下に出す 2 回目以降の出現(薄く出し、子を付けず、押すとアンカーと同じポップアップでそのレスを出す)
+ * ghost は 2 つ目・3 つ目のアンカー先の下に出す 2 回目以降の出現(薄く出し、子を付けず、押すとアンカーと同じポップアップでそのレスを出す)。
+ * quote は新着のまとまりの中で、新着の返信先になった前からのレスを薄く出す引用元の行(子は付けず、既読・順にも数えない。その下に新着の返信が 1 段で並ぶ)
  */
-data class TreeLine(val no: Int, val depth: Int, val parent: Int = 0, val ghost: Boolean = false)
+data class TreeLine(val no: Int, val depth: Int, val parent: Int = 0, val ghost: Boolean = false, val quote: Boolean = false)
 
 /** 2 回目以降も出すアンカー先の数の上限。これより多くアンカーしたレスは、荒らし・まとめとみなして最初の親の下だけに出す */
 const val TREE_MAX_PARENTS = 3
@@ -19,27 +20,40 @@ val TREE_STYLES = setOf("card", "classic", "matome")
  * nos: スレのレス番号(番号の順)。anchorsOf: そのレスのアンカー先(本文に出てきた順。範囲・複数は広げたもの)。
  * aborn: NG であぼーんのレス(アンカー先としては、ないものとして扱う。自分の 2 回目以降の出現も出さない)。
  * maxDepth: 字下げの深さの上限(超えた分は上限の段のまま並べる)。
+ * freshFrom(2 以上): その番号からのレス(新着)は前からの木に入れず、木の後ろに新着のまとまりとして並べる。
+ *   新着どうしの返信はまとまりの中で木に。前からのレスへの返信は、その返信先を薄い引用元の行(quote)として出し、その下に 1 段で並べる
+ *   (同じ返信先への新着はその 1 つの引用元の下に。引用元の行は最初の返信が出てくる位置)。2 つ目以降のアンカー先が前からのレスなら重ねない。
+ *   次に組み直すとき(freshFrom が進む)に本来の位置へ入る。PC 版の buildPostTree と同じ
  * 親 → 子の表を 1 回で作り、手で積んだ山でたどる(1000 段のつながりでも呼び出しが深くならないように)
  */
-fun threadTree(nos: List<Int>, anchorsOf: (Int) -> List<Int>, aborn: Set<Int>, maxDepth: Int): List<TreeLine> {
+fun threadTree(nos: List<Int>, anchorsOf: (Int) -> List<Int>, aborn: Set<Int>, maxDepth: Int, freshFrom: Int = 0): List<TreeLine> {
     val exists = HashSet<Int>(nos.size * 2).apply { addAll(nos) }
+    val fresh0 = if (freshFrom > 1) freshFrom else Int.MAX_VALUE
     val kids = HashMap<Int, ArrayList<TreeLine>>()
     val roots = ArrayList<Int>()
+    // 新着のまとまりの根: そのままのレス番号(正)か、引用元(前からのレス番号を負にしたもの)。出てきた順
+    val freshRoots = ArrayList<Int>()
+    val quoted = HashMap<Int, ArrayList<TreeLine>>()
     for (no in nos) {
+        val fresh = no >= fresh0
         // 自分より後ろ・自分・スレの外・あぼーんのレスへのアンカーは、ないものとして扱う
         val targets = LinkedHashSet<Int>()
         for (t in anchorsOf(no)) if (t < no && t in exists && t !in aborn) targets += t
-        if (targets.isEmpty()) { roots += no; continue }
+        if (targets.isEmpty()) { (if (fresh) freshRoots else roots) += no; continue }
         val it = targets.iterator()
-        kids.getOrPut(it.next()) { ArrayList() } += TreeLine(no, 0, 0, false)
-        if (targets.size <= TREE_MAX_PARENTS && no !in aborn) while (it.hasNext()) kids.getOrPut(it.next()) { ArrayList() } += TreeLine(no, 0, 0, true)
+        val first = it.next()
+        if (fresh && first < fresh0) {
+            // 前からのレスへの新着の返信: 引用元の下に(引用元の行は最初の返信の位置に)
+            quoted.getOrPut(first) { freshRoots += -first; ArrayList() } += TreeLine(no, 0, 0, false)
+        } else kids.getOrPut(first) { ArrayList() } += TreeLine(no, 0, 0, false)
+        // あぼーんのレス自身は重ねて出さない。新着は、アンカー先が新着のものにだけ重ねる
+        if (targets.size <= TREE_MAX_PARENTS && no !in aborn) while (it.hasNext()) { val t = it.next(); if (!fresh || t >= fresh0) kids.getOrPut(t) { ArrayList() } += TreeLine(no, 0, 0, true) }
     }
     val cap = maxOf(0, maxDepth)
     val out = ArrayList<TreeLine>(nos.size + 16)
     // 番号の順に足したので、親の子はもう番号の順に並んでいる
     val stack = ArrayDeque<TreeLine>()
-    for (r in roots) {
-        stack.addLast(TreeLine(r, 0, 0, false))
+    fun walk() {
         while (stack.isNotEmpty()) {
             val cur = stack.removeLast()
             out += cur
@@ -50,8 +64,22 @@ fun threadTree(nos: List<Int>, anchorsOf: (Int) -> List<Int>, aborn: Set<Int>, m
             for (i in ks.indices.reversed()) stack.addLast(ks[i].copy(depth = d, parent = cur.no))
         }
     }
+    for (r in roots) { stack.addLast(TreeLine(r, 0, 0, false)); walk() }
+    for (r in freshRoots) {
+        if (r > 0) stack.addLast(TreeLine(r, 0, 0, false))
+        else {
+            out += TreeLine(-r, 0, 0, false, quote = true)
+            val ks = quoted[-r]!!
+            for (i in ks.indices.reversed()) stack.addLast(ks[i].copy(depth = minOf(1, cap), parent = -r))
+        }
+        walk()
+    }
     return out
 }
+
+/** 新着のまとまりが始まる行の位置(なければ -1)。「ここから未読」の線と、開いたときに送る先に使う */
+fun freshRowAt(lines: List<TreeLine>, freshFrom: Int): Int =
+    if (freshFrom <= 1) -1 else lines.indexOfFirst { it.quote || (!it.ghost && it.no >= freshFrom) }
 
 /**
  * アンカーツリー(レスのポップアップ)の 1 行。ツリー表示の行(TreeLine)に、罫線を引くための印を足したもの。
@@ -68,7 +96,7 @@ fun anchorTreeOf(lines: List<TreeLine>, start: Int): List<TreeRow> {
     val at = lines.indexOfFirst { !it.ghost && it.no == start }
     if (at < 0) return emptyList()
     // 根(親のない 1 回目の出現)から、次の根の手前まで
-    fun isRoot(l: TreeLine) = !l.ghost && l.parent == 0
+    fun isRoot(l: TreeLine) = !l.ghost && !l.quote && l.parent == 0
     var from = at
     while (!isRoot(lines[from])) from--
     var to = from + 1
@@ -91,8 +119,8 @@ fun anchorTreeOf(lines: List<TreeLine>, start: Int): List<TreeRow> {
 fun anchorTree(index: PostIndex, start: Int, aborn: Set<Int>, maxDepth: Int): List<TreeRow> = anchorTreeOf(threadTree(index, aborn, maxDepth), start)
 
 /** PostIndex から組む。アンカー先は本文に出てきた順(同じ先は 1 つに) */
-fun threadTree(index: PostIndex, aborn: Set<Int>, maxDepth: Int): List<TreeLine> =
-    threadTree(index.posts.map { it.no }, { no -> anchorsInOrder(index.info[no]) }, aborn, maxDepth)
+fun threadTree(index: PostIndex, aborn: Set<Int>, maxDepth: Int, freshFrom: Int = 0): List<TreeLine> =
+    threadTree(index.posts.map { it.no }, { no -> anchorsInOrder(index.info[no]) }, aborn, maxDepth, freshFrom)
 
 /** 本文のアンカー先を、出てきた順に */
 fun anchorsInOrder(info: PostInfo?): List<Int> {

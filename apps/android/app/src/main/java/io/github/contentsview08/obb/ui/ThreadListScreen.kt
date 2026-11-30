@@ -366,8 +366,9 @@ fun ThreadListScreen(vm: AppViewModel, page: Page.Threads, modifier: Modifier = 
     LaunchedEffect(pinchLabel) { if (pinchLabel != null) { kotlinx.coroutines.delay(900); pinchLabel = null } }
     Box(
         modifier.fillMaxSize().background(if (LocalBackground.current != null) Color.Transparent else Palette.base).clipToBounds().nestedScroll(bars.connection).nestedScroll(listPull).swipeGestures(swipe, gestures, sensitivity = prefs.gestureSensitivity)
-            // 1 本指の操作には触らない。2 本指になってからは指を全部離すまで受け、残った指でスクロールや行の押下にならないようにする
-            .pointerInput(Unit) {
+            // 1 本指の操作には触らない。2 本指になってからは指を全部離すまで受け、残った指でスクロールや行の押下にならないようにする(設定 → 文字 で切れる)
+            .pointerInput(vm.prefs.pinchFont) {
+                if (!vm.prefs.pinchFont) return@pointerInput
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     var zoom = 1f

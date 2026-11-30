@@ -365,7 +365,7 @@ fun ThreadListScreen(vm: AppViewModel, page: Page.Threads, modifier: Modifier = 
     var pinchLabel by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(pinchLabel) { if (pinchLabel != null) { kotlinx.coroutines.delay(900); pinchLabel = null } }
     Box(
-        modifier.fillMaxSize().background(Palette.base).clipToBounds().nestedScroll(bars.connection).nestedScroll(listPull).swipeGestures(swipe, gestures, sensitivity = prefs.gestureSensitivity)
+        modifier.fillMaxSize().background(if (LocalBackground.current != null) Color.Transparent else Palette.base).clipToBounds().nestedScroll(bars.connection).nestedScroll(listPull).swipeGestures(swipe, gestures, sensitivity = prefs.gestureSensitivity)
             // 1 本指の操作には触らない。2 本指になってからは指を全部離すまで受け、残った指でスクロールや行の押下にならないようにする
             .pointerInput(Unit) {
                 awaitEachGesture {
@@ -486,7 +486,7 @@ fun ThreadListScreen(vm: AppViewModel, page: Page.Threads, modifier: Modifier = 
                 .graphicsLayer { translationY = bars.footerHidden * bars.bottomHeight },
         ) {
             HorizontalDivider(color = Palette.border)
-            Row(Modifier.fillMaxWidth().background(Palette.bar).navigationBarsPadding().heightIn(min = vm.prefs.footerHeight.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().background(Palette.bar.copy(alpha = LocalBarAlpha.current)).navigationBarsPadding().heightIn(min = vm.prefs.footerHeight.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 // 設定「ボタンの配置」のフッターの並び。タブもボタンも同じ部品として、並びの順に描く。
                 // 「空き」(spacer)より左の部品は左に、右の部品は右に寄せる。タブは名前の長さに合わせて幅を分け合い、ボタンはアイコンの幅
                 val shownIds = listToolbar.footer.let { ids ->
@@ -771,7 +771,7 @@ fun SearchBar(value: String, onChange: (String) -> Unit, placeholder: String, on
     LaunchedEffect(Unit) { focus.requestFocus() }
     var focused by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().background(Palette.bar).heightIn(min = LocalPrefs.current.headerHeight.dp).padding(start = 4.dp, end = 12.dp),
+        Modifier.fillMaxWidth().background(Palette.bar.copy(alpha = LocalBarAlpha.current)).heightIn(min = LocalPrefs.current.headerHeight.dp).padding(start = 4.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BarIcon(Icons.AutoMirrored.Filled.ArrowBack, "閉じる", onClick = onClose)

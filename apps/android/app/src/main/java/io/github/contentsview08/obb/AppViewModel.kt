@@ -2398,6 +2398,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // hono-bbs のアカウント(保存してあれば、書き込みのときにログインして使う)
         if (prefs.honoUser.isNotEmpty()) HonoBbs.account = HonoBbs.Account(prefs.honoUser, prefs.honoPassword)
         io.github.contentsview08.obb.data.ImageStore.init(app)
+        // 画像を同時に読む枚数: 設定(1・2・4)か、自動(Wi-Fi 4・モバイル 2)
+        io.github.contentsview08.obb.data.ImageStore.limitSource = {
+            when (prefs.imageParallel) { "1" -> 1; "2" -> 2; "4" -> 4; else -> if (io.github.contentsview08.obb.ui.isWifi(app)) 4 else 2 }
+        }
         io.github.contentsview08.obb.data.VideoThumbs.init(app)
         io.github.contentsview08.obb.data.Favicons.db = db
         // 起動したら、前回の板のスレ一覧(初めてならエッヂ)

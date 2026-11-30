@@ -402,6 +402,15 @@ class Prefs(context: Context) {
     var showLinkPreview by pref("showLinkPreview", true)
     var openLinksInApp by pref("openLinksInApp", true)
 
+    // ── 背景画像(ui/BackgroundImage.kt)。画像は filesDir/bg のパス。スキン・同期には入れない ──
+    var bgImage by pref("bgImage", "")
+    /** 画像の濃さ(0〜1) */
+    var bgOpacity by pref("bgOpacity", 1f)
+    /** 帯と面の不透明度(0〜1。小さいほど画像が透ける) */
+    var bgPanelAlpha by pref("bgPanelAlpha", 0.6f)
+    /** スレ一覧にも出すか(既定はスレ表示だけ) */
+    var bgOnList by pref("bgOnList", false)
+
     // ── 画像と動画 ──
     private var thumbLoad by pref("thumbLoad", ThumbMode.WIFI.key)
     var thumbMode: ThumbMode
@@ -409,6 +418,8 @@ class Prefs(context: Context) {
         set(v) { thumbLoad = v.key }
     /** サムネイルの大きさ(px) */
     var postThumbSize by pref("postThumbSize", 96)
+    /** 画像を同時に読む枚数: auto(Wi-Fi 4・モバイル 2)/ 1 / 2 / 4。細い回線で何枚も同時に取ると全部が遅くなるので */
+    var imageParallel by pref("imageParallel", "auto")
     var blurGross by pref("blurGross", true)
     /** グロ注意とみなす言葉(改行区切り) */
     var grossWords by wordsPref("grossWords", listOf("グロ"), "\n")

@@ -173,10 +173,16 @@ fun StyleSheet(p: Prefs, thread: Boolean, onOpenSkins: (() -> Unit)? = null, /**
                             } }
                             }
                             "post" -> androidx.compose.runtime.CompositionLocalProvider(LocalSizeDrag provides sizeDrag) { PostDisplayTab(p, boardUrl, onNotice) }
-                            "style" -> {
-                                SheetLabel("レスの見た目")
-                                PostStyleRow(p)
-                                StyleOptionsSection(p)
+                            "style" -> androidx.compose.runtime.CompositionLocalProvider(LocalSizeDrag provides sizeDrag) {
+                                // スレ一覧から開いたときは、ここに板の背景画像(透け具合を動かす間はほかの行を消す)
+                                val sliding = sizeDrag.active != null
+                                val rowsA by androidx.compose.animation.core.animateFloatAsState(if (sliding) 0f else 1f, androidx.compose.animation.core.tween(150), label = "styleRows")
+                                Column(Modifier.graphicsLayer { alpha = rowsA }) {
+                                    SheetLabel("レスの見た目")
+                                    PostStyleRow(p)
+                                    StyleOptionsSection(p)
+                                }
+                                if (!thread && boardUrl != null) ListBackgroundSection(p, boardUrl, onNotice)
                             }
                             else -> {
                                 SheetLabel("配色")
@@ -266,9 +272,27 @@ internal fun PostDisplayTab(p: Prefs, boardUrl: String? = null, onNotice: (Strin
             m?.bgImage, { set((p.boardMeta[boardUrl] ?: io.github.contentsview08.obb.data.BoardMeta()).copy(bgImage = it)) },
             m?.bgAlpha, { v -> set((p.boardMeta[boardUrl] ?: io.github.contentsview08.obb.data.BoardMeta()).copy(bgAlpha = v)) },
             m?.bgOnList, { v -> set((p.boardMeta[boardUrl] ?: io.github.contentsview08.obb.data.BoardMeta()).copy(bgOnList = v)) },
-            boardUrl = boardUrl,
+            boardUrl = boardUrl, showList = false,
         )
     }
+}
+
+/** スレ一覧の表示スタイルの「スタイル」のタブに出す、開いている板の背景画像(一覧の透け具合だけ) */
+@Composable
+private fun ListBackgroundSection(p: Prefs, boardUrl: String, onNotice: (String) -> Unit) {
+    val dragging = LocalSizeDrag.current?.active != null
+    val a by androidx.compose.animation.core.animateFloatAsState(if (dragging) 0f else 1f, androidx.compose.animation.core.tween(150), label = "listBgLabel")
+    val m = p.boardMeta[boardUrl]
+    fun cur() = p.boardMeta[boardUrl] ?: io.github.contentsview08.obb.data.BoardMeta()
+    Box(Modifier.graphicsLayer { alpha = a }) { SheetLabel("この板の背景画像") }
+    BackgroundRows(
+        p, onNotice,
+        m?.bgImage, { p.setBoardMeta(boardUrl, cur().copy(bgImage = it)) },
+        m?.bgAlpha, { v -> p.setBoardMeta(boardUrl, cur().copy(bgAlpha = v)) },
+        m?.bgOnList, { v -> p.setBoardMeta(boardUrl, cur().copy(bgOnList = v)) },
+        listAlpha = m?.bgListAlpha, onListAlpha = { v -> p.setBoardMeta(boardUrl, cur().copy(bgListAlpha = v)) },
+        boardUrl = boardUrl, showThread = false,
+    )
 }
 
 /** 「スタイル」の切り替えの下: 選んでいる見た目だけの設定(見出しは「〇〇の設定」)。値は見た目ごとに別々に覚える */

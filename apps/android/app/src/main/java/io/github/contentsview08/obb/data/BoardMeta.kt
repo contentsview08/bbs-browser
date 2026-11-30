@@ -22,9 +22,10 @@ data class BoardMeta(
     /** この板だけの背景画像(filesDir/bg のパス。"none" ならこの板では出さない)。透け具合(面の不透明度)・スレ一覧に出すかは null で全体に合わせる。同期しない */
     val bgImage: String? = null,
     val bgAlpha: Float? = null,
+    val bgListAlpha: Float? = null,
     val bgOnList: Boolean? = null,
 ) {
-    val isEmpty get() = icon == null && alias == null && defaultName == null && defaultMail == null && omitNoname == null && nonames.isEmpty() && bgImage == null && bgAlpha == null && bgOnList == null
+    val isEmpty get() = icon == null && alias == null && defaultName == null && defaultMail == null && omitNoname == null && nonames.isEmpty() && bgImage == null && bgAlpha == null && bgListAlpha == null && bgOnList == null
 
     /** 同期する項目。名前欄・メール欄の既定値とファビコンは手元に残す */
     fun syncFields(): Map<String, Any?> = buildMap {
@@ -49,6 +50,7 @@ data class BoardMeta(
         if (nonames.isNotEmpty()) put("nonames", JSONArray(nonames))
         bgImage?.let { put("bgImage", it) }
         bgAlpha?.let { put("bgAlpha", it.toDouble()) }
+        bgListAlpha?.let { put("bgListAlpha", it.toDouble()) }
         bgOnList?.let { put("bgOnList", it) }
     }
 
@@ -62,6 +64,7 @@ data class BoardMeta(
             o.optString("icon").ifEmpty { null },
             o.optString("bgImage").ifEmpty { null },
             if (o.has("bgAlpha")) o.optDouble("bgAlpha").toFloat() else null,
+            if (o.has("bgListAlpha")) o.optDouble("bgListAlpha").toFloat() else null,
             if (o.has("bgOnList")) o.optBoolean("bgOnList") else null,
         )
     }

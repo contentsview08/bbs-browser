@@ -239,6 +239,7 @@ fun BoardMetaSheet(vm: AppViewModel, url: String, name: String, onDismiss: () ->
                     m.bgImage, { set(vm.prefs.boardMeta[url]?.copy(bgImage = it) ?: BoardMeta(bgImage = it)) },
                     m.bgAlpha, { v -> set((vm.prefs.boardMeta[url] ?: BoardMeta()).copy(bgAlpha = v)) },
                     m.bgOnList, { v -> set((vm.prefs.boardMeta[url] ?: BoardMeta()).copy(bgOnList = v)) },
+                    listAlpha = m.bgListAlpha, onListAlpha = { v -> set((vm.prefs.boardMeta[url] ?: BoardMeta()).copy(bgListAlpha = v)) },
                     boardUrl = url,
                 )
                 Head("板の既定の名前のほかに、名無しとみなす名前")

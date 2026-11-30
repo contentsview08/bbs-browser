@@ -238,12 +238,25 @@ export interface BoardMeta {
   defaultMail?: string
   /** 名無しの名前を省くか。なければ全体の設定(レス表示の「名無しの名前を省く」)に合わせる */
   omitNoname?: boolean
+  /** この板だけの背景画像(コピーしたファイルのパス。'none' ならこの板では出さない)。透け具合(パネルの不透明度)・スレ一覧に出すかは、なければ全体に合わせる。同期しない */
+  bgImage?: string
+  bgAlpha?: number
+  bgListAlpha?: number
+  bgOnList?: boolean
   /** 板の既定の名前のほかに、名無しとみなす名前(「風吹けば名無し」など、名前を変えた名無し) */
   nonames?: string[]
 }
 
-/** 背景色を透かすパネルの変数(app.css)。どのパネルも同じ不透明度(panelOpacity)にする */
-export const PANEL_ALPHA_VARS = ['--alpha-address-bar', '--alpha-sidebar', '--alpha-tabs', '--alpha-thread-list', '--alpha-thread-header', '--alpha-thread-view', '--alpha-reply-form']
+/** 背景色を透かすパネルの変数(app.css)。スレ表示の側(panelOpacity)と、スレ一覧・サイドバーの側(backgroundListOpacity)で別の不透明度 */
+export const THREAD_ALPHA_VARS = ['--alpha-thread-header', '--alpha-thread-view', '--alpha-reply-form']
+export const LIST_ALPHA_VARS = ['--alpha-address-bar', '--alpha-sidebar', '--alpha-tabs', '--alpha-thread-list']
+export const PANEL_ALPHA_VARS = [...LIST_ALPHA_VARS, ...THREAD_ALPHA_VARS]
+
+/** この画面に効く背景(全体の設定の上に、板ごとの設定を重ねたもの)。image が空なら背景なし */
+export function effectiveBackground(s: AppSettings, meta?: BoardMeta): { image: string; threadAlpha: number; listAlpha: number; onList: boolean } {
+  const image = meta?.bgImage === 'none' ? '' : (meta?.bgImage ?? s.backgroundImage)
+  return { image, threadAlpha: meta?.bgAlpha ?? s.panelOpacity, listAlpha: meta?.bgListAlpha ?? s.backgroundListOpacity, onList: meta?.bgOnList ?? s.backgroundOnList }
+}
 /** パネルの不透明度の既定(背景画像があるとき) */
 const PANEL_OPACITY_DEFAULT = 0.8
 
@@ -325,6 +338,10 @@ export interface AppSettings {
   backgroundOpacity: number
   /** パネルの不透明度(0〜1)。背景画像があるときだけ効く(ないときは 1)。どのパネルも同じ値で、背景色だけを透かす */
   panelOpacity: number
+  /** スレ一覧・サイドバーのパネルの不透明度(背景画像があるとき) */
+  backgroundListOpacity: number
+  /** スレ一覧・サイドバーの側にも背景を見せるか(オフならその側のパネルは透かさない) */
+  backgroundOnList: boolean
   /** サイドバーをしまって、アイコンだけの細い帯にする */
   sidebarCollapsed: boolean
   replyLayout: ReplyLayout
@@ -673,6 +690,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   backgroundImage: '',
   backgroundOpacity: 1,
   panelOpacity: PANEL_OPACITY_DEFAULT,
+  backgroundListOpacity: PANEL_OPACITY_DEFAULT,
+  backgroundOnList: true,
   sidebarCollapsed: false,
   replyLayout: 'bottom',
   replyHeight: 170,
@@ -1156,8 +1175,8 @@ function apply(s: AppSettings, o: { font?: boolean } = {}) {
         : preset.css
   root.style.setProperty('--app-font', css)
   // 背景画像がないときは透かさない(透かしても後ろは地の色なので、薄く見えるだけ)
-  const alpha = s.backgroundImage ? s.panelOpacity : 1
-  for (const v of PANEL_ALPHA_VARS) root.style.setProperty(v, String(alpha))
+  for (const v of THREAD_ALPHA_VARS) root.style.setProperty(v, String(s.backgroundImage ? s.panelOpacity : 1))
+  for (const v of LIST_ALPHA_VARS) root.style.setProperty(v, String(s.backgroundImage && s.backgroundOnList ? s.backgroundListOpacity : 1))
   root.style.setProperty('--bg-image-opacity', String(s.backgroundOpacity))
   root.style.setProperty('--post-thumb-size', `${s.postThumbSize}px`)
   root.style.setProperty('--list-thumb-scale', String(s.listThumbScale))

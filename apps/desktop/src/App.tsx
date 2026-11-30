@@ -79,7 +79,7 @@ import { canCheckUpdate, compareVersions, fetchLatestRelease, runAutoUpdate, typ
 import { MouseGesturePieOverlay } from './components/MouseGesturePie'
 import UrlPrompt from './components/UrlPrompt'
 import { gestureActionName, mouseActionName } from './utils/gestures'
-import { HISTORY_LIST_TABS, NOTIFICATION_LOG_MAX, NOTIFY_KIND_BY_ICON, COLOR_SCHEMES, FONT_PX_KEY, SCREEN_PX_RANGE, POST_STYLES, effectivePostStyle, baseVariant, baseFontPx, pickSchemeNow, useSettings, type AppSettings, type ListFilter, type ListTabKey, type ReplyLayout, type SavedTab, type StoredNotification, type UpdateSetting } from './ui/settings'
+import { HISTORY_LIST_TABS, NOTIFICATION_LOG_MAX, NOTIFY_KIND_BY_ICON, COLOR_SCHEMES, FONT_PX_KEY, SCREEN_PX_RANGE, POST_STYLES, effectivePostStyle, baseVariant, baseFontPx, pickSchemeNow, useSettings, type AppSettings, type ListFilter, type ListTabKey, type ReplyLayout, type SavedTab, type StoredNotification, type UpdateSetting, effectiveBackground, THREAD_ALPHA_VARS, LIST_ALPHA_VARS } from './ui/settings'
 import type { PaletteItem } from './components/CommandPalette'
 import { useNarrow } from './hooks/useNarrow'
 import { useEvent } from './hooks/useEvent'
@@ -3171,17 +3171,26 @@ export default function App() {
   const currentUrl = activeTab
     ? connectorOf(activeTab.thread.connectorId).threadWebUrl(activeTab.thread)
     : (board?.url ?? '')
+  // 背景画像: スレ表示の側は開いているスレの板、スレ一覧の側は開いている板の設定を、全体の設定の上に重ねる(ui/settings.ts の effectiveBackground)
+  const bgThread = effectiveBackground(settings, activeTab ? settings.boardMeta[activeTab.thread.boardUrl] : undefined)
+  const bgList = effectiveBackground(settings, board ? settings.boardMeta[board.url] : undefined)
+  const bg = activeTab ? bgThread : bgList
+  useEffect(() => {
+    const root = document.documentElement
+    for (const v of THREAD_ALPHA_VARS) root.style.setProperty(v, String(bgThread.image ? bgThread.threadAlpha : 1))
+    for (const v of LIST_ALPHA_VARS) root.style.setProperty(v, String(bgList.image && bgList.onList ? bgList.listAlpha : 1))
+  }, [settings, bgThread.image, bgThread.threadAlpha, bgList.image, bgList.onList, bgList.listAlpha])
 
   return (
     // isolate: 背景画像(-z-10)を、この枠の背景の上・パネルの下に置くため
     // 一番上にアドレスバーの帯をウィンドウの幅いっぱいに置き、その下にサイドバーと本体を並べる
     <div className="relative isolate flex flex-col h-full w-full overflow-hidden bg-c-base text-c-text-body">
       {/* 背景画像。パネルの後ろに置き、パネルを透かしたところに見える */}
-      {settings.backgroundImage && settings.backgroundOpacity > 0 && (
+      {bg.image && settings.backgroundOpacity > 0 && (
         <div
           className="absolute inset-0 -z-10 pointer-events-none bg-cover bg-center"
           style={{
-            backgroundImage: `url("${backgroundImageUrl(settings.backgroundImage)}")`,
+            backgroundImage: `url("${backgroundImageUrl(bg.image)}")`,
             opacity: 'var(--bg-image-opacity, 1)',
           }}
         />

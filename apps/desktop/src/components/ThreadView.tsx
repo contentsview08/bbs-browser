@@ -2887,6 +2887,7 @@ export default function ThreadView(props: Props) {
           settings={settings}
           update={props.onUpdateSetting}
           from="thread"
+          boardUrl={props.boardUrl}
           onClose={() => setStyleOpen(false)}
           sliders={
             <>

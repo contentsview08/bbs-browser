@@ -74,7 +74,7 @@ fun Prefs.backgroundFor(boardUrl: String?, list: Boolean): BgSpec? {
     if (path == BG_NONE) return null
     if (list && !(m?.bgOnList ?: bgOnList)) return null
     if (!File(path).exists()) return null
-    return BgSpec(path, m?.bgAlpha ?: bgPanelAlpha)
+    return BgSpec(path, if (list) m?.bgListAlpha ?: bgListAlpha else m?.bgAlpha ?: bgPanelAlpha)
 }
 
 object BackgroundStore {
@@ -147,7 +147,10 @@ fun BackgroundRows(
     path: String?, onPath: (String?) -> Unit,
     alpha: Float?, onAlpha: (Float?) -> Unit,
     onList: Boolean?, onOnList: (Boolean?) -> Unit,
+    listAlpha: Float? = null, onListAlpha: (Float?) -> Unit = {},
     boardUrl: String? = null,
+    /** 出すスライダー(スレ表示から開いたらスレ表示の分だけ、スレ一覧からなら一覧の分だけ) */
+    showThread: Boolean = true, showList: Boolean = true,
 ) {
     val context = LocalContext.current
     val key = boardUrl?.let { BackgroundStore.keyOf(it) } ?: "global"
@@ -188,14 +191,21 @@ fun BackgroundRows(
         }
     }
     if (shown == null) return
-    // 透け具合: 0% = 画像が見えない(面が不透明)、100% = 面を敷かない。値は面の不透明度(panelAlpha)で持つ
-    val pct = ((1f - (alpha ?: prefs.bgPanelAlpha)) * 100).toInt().toFloat()
+    // 透け具合: 0% = 画像が見えない(面が不透明)、100% = 面を敷かない(LINE 風なら吹き出しが画像の上に載る)。値は面の不透明度で持つ。スレ表示とスレ一覧で別
+    val listOn = onList ?: prefs.bgOnList
     Column(Modifier.padding(horizontal = 16.dp)) {
-        SizeSlider("透け具合", pct, 0f..100f, 19, "${pct.toInt()}%", 40f) { onAlpha(1f - (it / 5).toInt() * 5 / 100f) }
+        if (showThread) {
+            val pct = ((1f - (alpha ?: prefs.bgPanelAlpha)) * 100).toInt().toFloat()
+            SizeSlider(if (showList) "透け具合(スレ表示)" else "透け具合", pct, 0f..100f, 19, "${pct.toInt()}%", 40f) { onAlpha(1f - (it / 5).toInt() * 5 / 100f) }
+        }
+        if (showList && listOn) {
+            val pct = ((1f - (listAlpha ?: prefs.bgListAlpha)) * 100).toInt().toFloat()
+            SizeSlider(if (showThread) "透け具合(スレ一覧)" else "透け具合", pct, 0f..100f, 19, "${pct.toInt()}%", 40f) { onListAlpha(1f - (it / 5).toInt() * 5 / 100f) }
+        }
     }
     Column(Modifier.fillMaxWidth().alpha(rowAlpha)) {
-        if (board && alpha != null) TextButton(onClick = { onAlpha(null) }, Modifier.padding(start = 8.dp)) { Text("透け具合を全体に合わせる", color = Palette.textMuted, fontSize = 12.sp) }
-        SwitchRow("スレ一覧にも出す", onList ?: prefs.bgOnList) { onOnList(it) }
+        if (board && (alpha != null || listAlpha != null)) TextButton(onClick = { onAlpha(null); onListAlpha(null) }, Modifier.padding(start = 8.dp)) { Text("透け具合を全体に合わせる", color = Palette.textMuted, fontSize = 12.sp) }
+        SwitchRow("スレ一覧にも出す", listOn) { onOnList(it) }
         if (board && onList != null) TextButton(onClick = { onOnList(null) }, Modifier.padding(start = 8.dp)) { Text("一覧の出し方を全体に合わせる", color = Palette.textMuted, fontSize = 12.sp) }
         Text(
             "LINE 風では吹き出しはそのままで、吹き出しの裏に画像が見えます",

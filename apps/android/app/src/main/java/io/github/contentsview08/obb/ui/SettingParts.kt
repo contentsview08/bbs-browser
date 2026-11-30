@@ -235,8 +235,9 @@ fun BoardMetaSheet(vm: AppViewModel, url: String, name: String, onDismiss: () ->
                 }
                 Head("背景画像")
                 BackgroundRows(
-                    vm, m.bgImage, { set(vm.prefs.boardMeta[url]?.copy(bgImage = it) ?: BoardMeta(bgImage = it)) },
-                    m.bgOpacity, { v -> set((vm.prefs.boardMeta[url] ?: BoardMeta()).copy(bgOpacity = v)) },
+                    vm.prefs, { vm.toast = it },
+                    m.bgImage, { set(vm.prefs.boardMeta[url]?.copy(bgImage = it) ?: BoardMeta(bgImage = it)) },
+                    m.bgAlpha, { v -> set((vm.prefs.boardMeta[url] ?: BoardMeta()).copy(bgAlpha = v)) },
                     m.bgOnList, { v -> set((vm.prefs.boardMeta[url] ?: BoardMeta()).copy(bgOnList = v)) },
                     boardUrl = url,
                 )

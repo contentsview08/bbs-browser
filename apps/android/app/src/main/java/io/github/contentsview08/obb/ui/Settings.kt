@@ -350,10 +350,10 @@ private fun ThemePage(vm: AppViewModel, open: (String) -> Unit) {
     }
     Group("背景画像", note = "画面の地に画像を敷き、レスの面とヘッダー・フッターを透かします。板ごとに別の画像にするには、掲示板ごとの設定で") {
         BackgroundRows(
-            vm, p.bgImage.ifEmpty { null }, { p.bgImage = it ?: "" },
-            p.bgOpacity, { p.bgOpacity = it ?: 1f },
+            p, { vm.toast = it },
+            p.bgImage.ifEmpty { null }, { p.bgImage = it ?: "" },
+            p.bgPanelAlpha, { p.bgPanelAlpha = it ?: 0.6f },
             p.bgOnList, { p.bgOnList = it ?: false },
-            panelAlpha = p.bgPanelAlpha, onPanelAlpha = { p.bgPanelAlpha = it },
         )
     }
     Group("スタイル") {

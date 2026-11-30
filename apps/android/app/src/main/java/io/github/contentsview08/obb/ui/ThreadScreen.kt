@@ -985,7 +985,7 @@ fun ThreadScreen(vm: AppViewModel, page: Page.Thread, modifier: Modifier = Modif
         ) { menu = false }
     }
     aaZoom?.let { n -> page.rendered[n]?.let { AaZoom(it) { aaZoom = null } } }
-    if (styleSheet) StyleSheet(vm.prefs, thread = true, onOpenSkins = { vm.openSkins() }) { styleSheet = false }
+    if (styleSheet) StyleSheet(vm.prefs, thread = true, onOpenSkins = { vm.openSkins() }, boardUrl = page.summary.boardUrl, onNotice = { vm.toast = it }) { styleSheet = false }
 
     if (ngEditing != null) {
         val r = ngEditing!!

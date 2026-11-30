@@ -404,9 +404,7 @@ class Prefs(context: Context) {
 
     // ── 背景画像(ui/BackgroundImage.kt)。画像は filesDir/bg のパス。スキン・同期には入れない ──
     var bgImage by pref("bgImage", "")
-    /** 画像の濃さ(0〜1) */
-    var bgOpacity by pref("bgOpacity", 1f)
-    /** 帯と面の不透明度(0〜1。小さいほど画像が透ける) */
+    /** 面の不透明度(0〜1。小さいほど画像が透ける。帯はこれより少し濃い) */
     var bgPanelAlpha by pref("bgPanelAlpha", 0.6f)
     /** スレ一覧にも出すか(既定はスレ表示だけ) */
     var bgOnList by pref("bgOnList", false)

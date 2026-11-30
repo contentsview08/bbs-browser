@@ -635,7 +635,7 @@ fun ThreadListScreen(vm: AppViewModel, page: Page.Threads, modifier: Modifier = 
             header = { MenuInfo(page.board.name, "${page.threads.size}スレ") },
         ) { menu = false }
     }
-    if (styleSheet) StyleSheet(vm.prefs, thread = false, onOpenSkins = { vm.openSkins() }) { styleSheet = false }
+    if (styleSheet) StyleSheet(vm.prefs, thread = false, onOpenSkins = { vm.openSkins() }, boardUrl = page.board.url, onNotice = { vm.toast = it }) { styleSheet = false }
     NewThreadSheet(vm, page)
 }
 

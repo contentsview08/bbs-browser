@@ -40,7 +40,7 @@ export const COMMON_KEYS = [
   'mobileFontPx', 'listFontPx', 'postBodyPx', 'postHeadPx', 'listPadPx', 'postPadPx', 'postLineHeight', 'headerPx', 'footerPx',
 ] as const satisfies readonly (keyof AppSettings)[]
 /** PC 版だけの項目(JSON の pc) */
-export const PC_KEYS = ['fontFamily', 'styleOptions', 'fontPx', 'contentBasePx', 'replyFontPx', 'barFontPx', 'panelOpacity', 'backgroundOpacity', 'listThumbScale', 'anchorPopup', 'barLayout', 'barOrder', 'mobileBarLayout', 'mobileBarOrder', 'postToolbar2', 'threadToolbar'] as const satisfies readonly (keyof AppSettings)[]
+export const PC_KEYS = ['fontFamily', 'styleOptions', 'fontPx', 'contentBasePx', 'replyFontPx', 'barFontPx', 'panelOpacity', 'backgroundOpacity', 'backgroundListOpacity', 'backgroundOnList', 'listThumbScale', 'anchorPopup', 'barLayout', 'barOrder', 'mobileBarLayout', 'mobileBarOrder', 'postToolbar2', 'threadToolbar'] as const satisfies readonly (keyof AppSettings)[]
 const KEYS = new Set<string>([...COMMON_KEYS, ...PC_KEYS])
 
 export interface LookTheme {

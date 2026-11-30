@@ -10,6 +10,8 @@ import { isMobile } from '../../utils/platform'
 import { ChipDock } from './ChipDock'
 import { ListEditor, SamplePosts, TextSetting } from '../SettingParts'
 import { INPUT } from '../DialogParts'
+import { backgroundImageUrl, backgroundKeyOf, importBackgroundImage } from '../../host/backgroundImage'
+import { pickOpenPath } from '../../host/dialog'
 
 export interface SettingsProps {
   settings: AppSettings
@@ -270,6 +272,31 @@ export function BoardMetaEditor({ board, meta, onChange }: { board: Board; meta:
         ]}
         onChange={(v) => onChange({ ...meta, omitNoname: v === 'global' ? undefined : v === 'omit' })}
       />
+      <p className="text-[11px] font-bold text-c-text-muted">背景画像</p>
+      <div className="flex items-center gap-3">
+        <div
+          className="w-16 h-12 flex-shrink-0 rounded border border-c-border bg-c-surface bg-cover bg-center"
+          style={meta.bgImage && meta.bgImage !== 'none' ? { backgroundImage: `url("${backgroundImageUrl(meta.bgImage)}")` } : undefined}
+        />
+        <div className="flex-1 min-w-0 text-sm">
+          <p className="text-c-text-strong">{meta.bgImage === 'none' ? 'この板では出さない' : meta.bgImage ? 'この板だけの画像' : '全体の設定に合わせる'}</p>
+          <div className="flex flex-wrap gap-x-3">
+            <button
+              type="button"
+              className="text-c-accent hover:underline"
+              onClick={async () => {
+                const file = await pickOpenPath('画像', ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'])
+                if (file) onChange({ ...meta, bgImage: await importBackgroundImage(file, backgroundKeyOf(board.url)) })
+              }}
+            >
+              {meta.bgImage && meta.bgImage !== 'none' ? '変える' : '画像を選ぶ'}
+            </button>
+            {meta.bgImage !== 'none' && <button type="button" className="text-c-text-muted hover:underline" onClick={() => onChange({ ...meta, bgImage: 'none' })}>この板では出さない</button>}
+            {meta.bgImage && <button type="button" className="text-c-text-muted hover:underline" onClick={() => onChange({ ...meta, bgImage: undefined, bgAlpha: undefined, bgListAlpha: undefined, bgOnList: undefined })}>全体に合わせる</button>}
+          </div>
+          <p className="text-[10px] text-c-text-muted mt-0.5">透け具合とスレ一覧に出すかは、その板を開いて 表示スタイル の「この板の背景画像」で</p>
+        </div>
+      </div>
       <div>
         <span className="block text-xs text-c-text-muted mb-1">板の既定の名前のほかに、名無しとみなす名前(名前を変えた名無し・ワッチョイの頭など)</span>
         <ListEditor noun="名無しとみなす名前" items={meta.nonames ?? []} onChange={(v) => onChange({ ...meta, nonames: v.length ? v : undefined })} placeholder="例: 風吹けば名無し" />

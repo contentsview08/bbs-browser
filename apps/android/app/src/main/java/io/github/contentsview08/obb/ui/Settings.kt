@@ -354,6 +354,7 @@ private fun ThemePage(vm: AppViewModel, open: (String) -> Unit) {
             p.bgImage.ifEmpty { null }, { p.bgImage = it ?: "" },
             p.bgPanelAlpha, { p.bgPanelAlpha = it ?: 0.6f },
             p.bgOnList, { p.bgOnList = it ?: false },
+            listAlpha = p.bgListAlpha, onListAlpha = { p.bgListAlpha = it ?: 0.6f },
         )
     }
     Group("スタイル") {

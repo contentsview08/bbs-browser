@@ -1400,7 +1400,7 @@ export default function ThreadListPanel(props: Props) {
         </div>
       )}
       {styleOpen && props.style && (
-        <StyleDialog initialTab={typeof styleOpen === 'string' ? styleOpen : undefined} settings={props.style.settings} update={props.style.update} from="list" sliders={props.fontSize} onClose={() => setStyleOpen(false)} />
+        <StyleDialog initialTab={typeof styleOpen === 'string' ? styleOpen : undefined} settings={props.style.settings} update={props.style.update} from="list" boardUrl={props.boardUrl} sliders={props.fontSize} onClose={() => setStyleOpen(false)} />
       )}
       {titleSheet && (
         <ActionSheet

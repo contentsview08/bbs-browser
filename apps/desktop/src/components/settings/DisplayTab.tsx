@@ -157,20 +157,22 @@ function BackgroundDialog({ settings: s, update, onClose }: Pick<SettingsProps, 
           <NumberField value={pct(s.backgroundOpacity)} min={0} max={100} unit="%" presets={[100, 70, 40, 20]} onChange={(v) => update('backgroundOpacity', v / 100)} />
         </div>
         <div>
-          <p className="text-sm text-c-text-body mb-0.5">パネルの不透明度</p>
+          <p className="text-sm text-c-text-body mb-0.5">スレ表示のパネルの不透明度</p>
           <p className="text-xs text-c-text-muted mb-2">
-            {s.backgroundImage ? 'どのパネルも同じ割合で、背景色だけを透かします(文字は透けません)。100 で透かさない' : '画像を選ぶと効きます(画像がないときは透かしません)'}
+            {s.backgroundImage ? 'スレ表示・スレのヘッダー・書き込み欄。背景色だけを透かします(文字は透けません)。0 で透かしきる(LINE 風なら吹き出しが画像の上に載る)、100 で透かさない' : '画像を選ぶと効きます'}
           </p>
-          <NumberField
-            value={pct(s.panelOpacity)}
-            min={0}
-            max={100}
-            unit="%"
-            presets={[100, 80, 60, 40]}
-            disabled={!s.backgroundImage}
-            onChange={(v) => update('panelOpacity', v / 100)}
-          />
+          <NumberField value={pct(s.panelOpacity)} min={0} max={100} unit="%" presets={[100, 80, 60, 40, 0]} disabled={!s.backgroundImage} onChange={(v) => update('panelOpacity', v / 100)} />
         </div>
+        <div>
+          <Toggle checked={s.backgroundOnList} onChange={(v) => update('backgroundOnList', v)} label="スレ一覧・サイドバーの側にも見せる" note="オフにすると、その側のパネルは透かしません(スレ表示だけ背景が見えます)" />
+        </div>
+        {s.backgroundOnList && (
+          <div>
+            <p className="text-sm text-c-text-body mb-0.5">スレ一覧・サイドバーのパネルの不透明度</p>
+            <NumberField value={pct(s.backgroundListOpacity)} min={0} max={100} unit="%" presets={[100, 80, 60, 40, 0]} disabled={!s.backgroundImage} onChange={(v) => update('backgroundListOpacity', v / 100)} />
+          </div>
+        )}
+        <p className="text-xs text-c-text-muted">板ごとに別の画像にするには、掲示板ごとの設定か、その板を開いて 表示スタイル → 細かい表示(スレ一覧からは スタイル)の「この板の背景画像」で</p>
       </div>
     </ManagerDialog>
   )

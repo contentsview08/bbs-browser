@@ -14,6 +14,9 @@ import FontSizeSlider, { SliderDragScope, useSliderDragScope } from './FontSizeS
 import { DialogHeader } from './DialogParts'
 import { Segmented } from './Segmented'
 import { Toggle } from './SettingParts'
+import { withBoardMeta } from './settings/common'
+import { backgroundImageUrl, backgroundKeyOf, importBackgroundImage } from '../host/backgroundImage'
+import { pickOpenPath } from '../host/dialog'
 import {
   COLOR_SCHEMES,
   ACCENTS,
@@ -36,6 +39,11 @@ import {
   type AppSettings,
   type PostStyle,
   type UpdateSetting,
+  effectiveBackground,
+  THREAD_ALPHA_VARS,
+  LIST_ALPHA_VARS,
+  applyCssVar,
+  type BoardMeta,
 } from '../ui/settings'
 
 const LABEL = isMobile ? 'px-[16px] pt-[10px] pb-[6px] text-[12px] font-bold text-c-text-muted' : 'px-4 pt-3 pb-1.5 text-[11px] font-bold text-c-text-muted tracking-wide'
@@ -256,6 +264,66 @@ export function PostDisplayItems({ settings: s, update }: { settings: AppSetting
 }
 
 /**
+ * 開いている板の背景画像(表示スタイルの窓の「細かい表示」(スレ表示)と「スタイル」(スレ一覧)の最後)。
+ * 画像を選ぶ・この板では出さない・全体に合わせる、透け具合(スレ表示の側か一覧の側。動かしている間は窓が消えて後ろを見ながら合わせられる)、スレ一覧にも出すか
+ */
+export function BackgroundItems({ settings: s, update, boardUrl, side }: { settings: AppSettings; update: UpdateSetting; boardUrl: string; side: 'thread' | 'list' }) {
+  const meta = s.boardMeta[boardUrl] ?? {}
+  const set = (m: BoardMeta) => update('boardMeta', withBoardMeta(s.boardMeta, boardUrl, m))
+  const eff = effectiveBackground(s, meta)
+  const pad = isMobile ? 'px-[16px]' : 'px-4'
+  const pick = async () => {
+    const file = await pickOpenPath('画像', ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'])
+    if (file) set({ ...meta, bgImage: await importBackgroundImage(file, backgroundKeyOf(boardUrl)) })
+  }
+  const alphaKey = side === 'thread' ? 'bgAlpha' : 'bgListAlpha'
+  const globalAlpha = side === 'thread' ? s.panelOpacity : s.backgroundListOpacity
+  const vars = side === 'thread' ? THREAD_ALPHA_VARS : LIST_ALPHA_VARS
+  const state = meta.bgImage === 'none' ? 'この板では出さない' : meta.bgImage ? 'この板だけの画像' : s.backgroundImage ? '全体の設定に合わせる' : '全体の設定に合わせる(なし)'
+  return (
+    <>
+      <p className={LABEL}>この板の背景画像</p>
+      <div className={`${pad} flex items-center gap-3`}>
+        <div
+          className="w-16 h-12 flex-shrink-0 rounded border border-c-border bg-c-surface2 bg-cover bg-center"
+          style={eff.image ? { backgroundImage: `url("${backgroundImageUrl(eff.image)}")` } : undefined}
+        />
+        <div className="flex-1 min-w-0">
+          <p className="text-sm text-c-text-strong">{state}</p>
+          <div className="flex flex-wrap gap-x-3 text-sm">
+            <button type="button" className="text-c-accent hover:underline" onClick={() => void pick()}>{meta.bgImage && meta.bgImage !== 'none' ? '変える' : '画像を選ぶ'}</button>
+            {meta.bgImage !== 'none' && <button type="button" className="text-c-text-muted hover:underline" onClick={() => set({ ...meta, bgImage: 'none' })}>この板では出さない</button>}
+            {meta.bgImage && <button type="button" className="text-c-text-muted hover:underline" onClick={() => set({ ...meta, bgImage: undefined, bgAlpha: undefined, bgListAlpha: undefined, bgOnList: undefined })}>全体に合わせる</button>}
+          </div>
+        </div>
+      </div>
+      {eff.image && (side === 'thread' || eff.onList) && (
+        <div className={`${pad} pt-1`}>
+          <FontSizeSlider
+            label="透け具合"
+            value={meta[alphaKey] === undefined ? -1 : Math.round((1 - meta[alphaKey]!) * 100)}
+            base={Math.round((1 - globalAlpha) * 100)}
+            unset={-1}
+            min={0}
+            max={100}
+            step={5}
+            icons={['opacity', 'blur_on']}
+            format={(v) => `${v}%`}
+            preview={(v) => { for (const n of vars) applyCssVar(n, String(1 - v / 100)) }}
+            onCommit={(v) => set({ ...meta, [alphaKey]: v < 0 ? undefined : 1 - v / 100 })}
+          />
+        </div>
+      )}
+      {eff.image && (
+        <div className={pad}>
+          <Toggle checked={eff.onList} onChange={(v) => set({ ...meta, bgOnList: v })} label="スレ一覧にも出す" />
+        </div>
+      )}
+    </>
+  )
+}
+
+/**
  * 表示スタイルの画面。上のタブで 配色(テーマ・差し色)・スタイル(レスの見た目と、その見た目だけの設定)・文字と余白(sliders)・細かい表示 を切り替える。
  * sliders は「文字と余白」の中身(スレ表示ならレスの、スレ一覧なら一覧のスライダー)。
  * from: どこから開いたか。スレ一覧からは、スレ表示だけのタブ(細かい表示)を出さない。
@@ -266,6 +334,8 @@ export function StyleDialog(props: {
   update: UpdateSetting
   sliders: ReactNode
   from: 'list' | 'thread'
+  /** 開いている板(「この板の背景画像」に)。なければその段は出さない */
+  boardUrl?: string
   /** 開くタブ。入口が決まっているとき(帯の「文字の大きさ・余白」→ 文字と余白)。なければ最後に開いたタブ */
   initialTab?: StyleTab
   onClose: () => void
@@ -335,11 +405,15 @@ export function StyleDialog(props: {
         <p className={LABEL}>レスの見た目</p>
         <PostStyleChips settings={settings} update={update} />
         <StyleOptionItems settings={settings} update={update} />
+        {props.from === 'list' && props.boardUrl && <BackgroundItems settings={settings} update={update} boardUrl={props.boardUrl} side="list" />}
       </>
     ) : shown === 'size' ? (
       <div className={isMobile ? 'pt-[4px]' : 'pt-1'}>{props.sliders}</div>
     ) : (
-      <PostDisplayItems settings={settings} update={update} />
+      <>
+        <PostDisplayItems settings={settings} update={update} />
+        {props.boardUrl && <BackgroundItems settings={settings} update={update} boardUrl={props.boardUrl} side="thread" />}
+      </>
     )
   return createPortal(
     <SliderDragScope scope={scope}>

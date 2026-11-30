@@ -2830,6 +2830,7 @@ export default function App() {
       onRefreshAll={() => void refreshAll()}
       wheelSwitch={settings.tabWheelSwitch}
       fixedWidth={settings.tabFixedWidth}
+      wrap={settings.tabWrap}
       vertical={settings.tabLayout === 'side'}
       sideWidth={settings.tabSideWidth}
       onResize={(w) => updateSetting('tabSideWidth', w)}

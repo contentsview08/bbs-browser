@@ -401,6 +401,8 @@ export interface AppSettings {
   tabWheelSwitch: boolean
   /** タブの幅を固定して潰さない。はみ出した分は帯を横にスクロールして見る(オフは幅に合わせて縮める) */
   tabFixedWidth: boolean
+  /** PC: 固定幅のタブを折り返して何段にも並べる(多段タブ)。tabFixedWidth のときだけ */
+  tabWrap: boolean
   /** PC: 画像ビューワーを閉じるマウスのボタン */
   lightboxCloseClick: LightboxCloseClick
   openTabs: SavedTab[]
@@ -716,6 +718,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   openInNewTab: true,
   tabWheelSwitch: false,
   tabFixedWidth: false,
+  tabWrap: false,
   lightboxCloseClick: 'right',
   openTabs: [],
   activeTab: '',

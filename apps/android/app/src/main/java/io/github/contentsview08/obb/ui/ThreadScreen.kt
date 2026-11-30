@@ -773,10 +773,9 @@ fun ThreadScreen(vm: AppViewModel, page: Page.Thread, modifier: Modifier = Modif
                             treeLines, key = { _, l -> if (l.ghost) "g${l.parent}-${l.no}" else if (l.quote) "q${l.no}" else l.no }, contentType = { _, l -> if (l.ghost || l.quote) 2 else if (l.no in page.ngNos) 1 else 0 },
                         ) { i, l ->
                             val p = byNo[l.no] ?: return@itemsIndexed
-                            // 新着のまとまりの頭に「ここから未読」の線。新着(開いたときは既読より後、更新では届いた分)には新着の印
+                            // 新着のまとまりの頭に「ここから未読」の線(新着は下にまとまるので、レスごとの印は付けない)
                             if (i == treeFreshAt) UnreadDivider()
-                            val fresh = !l.ghost && !l.quote && page.freshFrom > 1 && l.no >= page.freshFrom
-                            TreeRowFrame(l, fresh, divider, onGhost = { openAnchor(l.no) }) { postRow(p, null, !l.ghost && !l.quote) }
+                            TreeRowFrame(l, divider, onGhost = { openAnchor(l.no) }) { postRow(p, null, !l.ghost && !l.quote) }
                         }
                         else itemsIndexed(shown, key = { _, it -> it.no }, contentType = { _, it -> if (it.no in page.ngNos) 1 else 0 }) { i, p ->
                             if (filter == null && query.isBlank() && p.no == page.unreadFrom) UnreadDivider()
@@ -844,14 +843,15 @@ fun ThreadScreen(vm: AppViewModel, page: Page.Thread, modifier: Modifier = Modif
                 val mapPosts = remember(treeLines, shown, byNo) { treeLines?.mapNotNull { byNo[it.no] } ?: shown }
                 val mapSkip = remember(treeLines) { treeLines?.withIndex()?.filter { it.value.ghost || it.value.quote }?.map { it.index }?.toSet() ?: emptySet() }
                 Minimap(
-                    mapPosts, index, own, toOwn, if (filter == null && query.isBlank() && treeLines == null) page.unreadFrom else null, listState,
+                    // 「ここから未読」の線: 番号の順は既読の次、ツリーは新着のまとまりの頭(freshFrom)
+                    mapPosts, index, own, toOwn, if (filter != null || query.isNotBlank()) null else if (treeLines == null) page.unreadFrom else page.freshFrom.takeIf { it > 1 }, listState,
                     // フッターが隠れても伸ばさない。伸び縮みすると縮図が動いて見にくい
                     Modifier.align(Alignment.TopEnd).barPadding(top = { bars.topHeight * (1f - bars.hidden) + 4.dp.toPx() }, bottom = { footerH + 4.dp.toPx() }).padding(end = 2.dp)
                         .graphicsLayer { alpha = if (ctl.positioned) 1f else 0f },
                     onJump = { no, flash -> scroller.jumpTo(no, flash); bars.show(); if (ctl.liveOn && ctl.livePhase == LivePhase.LIVE) ctl.leaveLive() },
                     onDragEnd = { scroller.flashCenter() },
                     readNo = if (treeLines == null) page.readNo else 0,
-                    skip = mapSkip, freshFrom = if (treeLines != null && page.freshFrom > 1) page.freshFrom else null,
+                    skip = mapSkip,
                 )
             } else if (rowCount > 1) {
                 val progress by remember(rowCount) {
@@ -1177,20 +1177,17 @@ private fun Tab(modifier: Modifier, active: Boolean, onClick: () -> Unit, wash: 
 }
 
 /**
- * ツリー表示の 1 行: 段の分だけ字下げし(1 段 8dp)、字下げの左に段ごとの細い縦線。新着は左端に未読の色の帯と淡い面。
+ * ツリー表示の 1 行: 段の分だけ字下げし(1 段 14dp)、字下げの左に段ごとの細い縦線。
  * 2 回目以降の出現と、新着のまとまりの引用元(前からのレス)は薄く出し、押すとアンカー(>>n)と同じポップアップでそのレスを出す(中のリンクや長押しは受けない)
  */
 @Composable
-private fun TreeRowFrame(line: io.github.contentsview08.obb.bbs.TreeLine, fresh: Boolean, divider: Color?, onGhost: () -> Unit, content: @Composable () -> Unit) {
-    val step = 8.dp
+private fun TreeRowFrame(line: io.github.contentsview08.obb.bbs.TreeLine, divider: Color?, onGhost: () -> Unit, content: @Composable () -> Unit) {
+    val step = TREE_STEP
     val rule = Palette.textMuted.copy(alpha = 0.35f)
-    val unread = Palette.unread
     Box(
         Modifier.fillMaxWidth().drawBehind {
-            if (fresh) drawRect(unread.copy(alpha = 0.07f))
             val s = step.toPx()
             for (k in 0 until line.depth) drawRect(rule, androidx.compose.ui.geometry.Offset(s * k + s / 2, 0f), androidx.compose.ui.geometry.Size(1.dp.toPx(), size.height))
-            if (fresh) drawRect(unread, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height))
         }.padding(start = step * line.depth),
     ) {
         val dim = line.ghost || line.quote
@@ -1201,6 +1198,9 @@ private fun TreeRowFrame(line: io.github.contentsview08.obb.bbs.TreeLine, fresh:
         if (dim) Box(Modifier.matchParentSize().clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onClick = onGhost))
     }
 }
+
+/** ツリー表示の字下げ 1 段(PC 版の TREE_INDENT 24px に合わせた比率。アンカーツリーのポップアップも同じ) */
+val TREE_STEP = 14.dp
 
 @Composable
 private fun UnreadDivider() {

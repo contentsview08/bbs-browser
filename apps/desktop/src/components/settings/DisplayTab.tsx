@@ -330,7 +330,15 @@ export function DisplayTab({ settings: s, update, onOpenCustomScheme }: Pick<Set
             checked={s.tabFixedWidth}
             onChange={(v) => update('tabFixedWidth', v)}
             label="タブの幅を固定する"
-            note="たくさん開いてもタブを縮めず、はみ出した分は帯の上でホイールを回して横に送ります(オフは幅に合わせて縮めます)"
+            note="たくさん開いてもタブを縮めません。はみ出した分は、帯の上でホイールを回して横に送るか、下の「折り返す」で段を増やします(オフは幅に合わせて縮めます)"
+          />
+        )}
+        {s.tabsEnabled && s.tabLayout === 'top' && s.tabFixedWidth && (
+          <Toggle
+            checked={s.tabWrap}
+            onChange={(v) => update('tabWrap', v)}
+            label="タブを折り返す(多段タブ)"
+            note="帯に入りきらないタブを次の段に送ります。段はいくつでも増え、その分スレ表示が狭くなります"
           />
         )}
         {s.tabsEnabled && (

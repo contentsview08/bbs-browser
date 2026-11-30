@@ -765,6 +765,9 @@ private fun TextPage(vm: AppViewModel) {
         ActionRow(if (f.FILE in downloaded) "別のフォントのファイルを選ぶ…" else "フォントのファイルから選ぶ…") { pickFont.launch(arrayOf("font/*", "application/x-font-ttf", "application/x-font-otf", "font/collection", "application/octet-stream")) }
         if ((f.CHOICES.any { it.key != p.fontFamily && it.key in downloaded }) || (p.fontFamily != f.FILE && f.FILE in downloaded)) ActionRow("使っていない字を消す") { f.deleteUnused(context, p.fontFamily); fontsDeleted++ }
     }
+    Group("大きさの変え方") {
+        SwitchRow("ピンチで字の大きさを変える", p.pinchFont, desc = "スレ表示・スレ一覧で 2 本の指を広げる・つまむと、本文・一覧の字の大きさが変わります。切ると、字の大きさは 表示スタイル → 文字と余白 からだけ") { p.pinchFont = it }
+    }
     Group("見本") { SamplePosts(vm) }
 }
 

@@ -163,7 +163,7 @@ export function targetsOfPost(p: Post, resolve: AnchorResolver = sameNo, quotes?
  * スレのツリー(ツリー表示とアンカーツリーで共通の組み立て。決まりは utils/postTree.ts の buildPostTree)。
  * アンカー先は本文に出てきた順(文章の引用の元はその後ろ)
  */
-export function postTreeOf(posts: Post[], resolve: AnchorResolver = sameNo, quotes: QuoteLinks | undefined, o: { maxDepth: number; isGone?: (no: number) => boolean }): PostTree {
+export function postTreeOf(posts: Post[], resolve: AnchorResolver = sameNo, quotes: QuoteLinks | undefined, o: { maxDepth: number; isGone?: (no: number) => boolean; freshFrom?: number }): PostTree {
   const byNo = new Map(posts.map((p) => [p.no, p]))
   return buildPostTree(
     posts.map((p) => p.no),

@@ -263,13 +263,16 @@ fun ThreadScreen(vm: AppViewModel, page: Page.Thread, modifier: Modifier = Modif
     val treeAborn = remember(page.ngNos, page.aiNg) { page.ngNos + page.aiNg.filterValues { it.rule.show != "mark" }.keys }
     // 組み立ては画面とは別のスレッドで。組み終わるまでは前の並びを出しておく(新着で組み直しても、行のキーで読んでいる位置が残る)
     var treeMemo by remember { mutableStateOf<Pair<List<Any>, List<io.github.contentsview08.obb.bbs.TreeLine>>?>(null) }
-    if (treeWanted) LaunchedEffect(index, treeAborn, styleOpts.treeDepth) {
-        val key = listOf(index, treeAborn, styleOpts.treeDepth)
+    // 新着(開いたときは既読より後、更新では届いた分)は木に入れず、後ろに新着のまとまりとして並べる(bbs/PostTree.kt)
+    if (treeWanted) LaunchedEffect(index, treeAborn, styleOpts.treeDepth, page.freshFrom) {
+        val key = listOf(index, treeAborn, styleOpts.treeDepth, page.freshFrom)
         if (treeMemo?.first == key) return@LaunchedEffect
-        val lines = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { io.github.contentsview08.obb.bbs.threadTree(index, treeAborn, styleOpts.treeDepth) }
+        val lines = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { io.github.contentsview08.obb.bbs.threadTree(index, treeAborn, styleOpts.treeDepth, page.freshFrom) }
         treeMemo = key to lines
     }
     val treeLines = if (treeWanted) treeMemo?.second else null
+    /** 新着のまとまりの頭の行(「ここから未読」の線を出し、開いたときに送る先)。なければ -1 */
+    val treeFreshAt = remember(treeLines, page.freshFrom) { treeLines?.let { io.github.contentsview08.obb.bbs.freshRowAt(it, page.freshFrom) } ?: -1 }
     val byNo = remember(index) { index.posts.associateBy { it.no } }
     /** アンカーツリー: ツリー表示と同じ組み立て(あぼーん・深さの上限も同じ)から、そのレスを含む根の部分木 */
     fun anchorTreeOf(no: Int) = io.github.contentsview08.obb.bbs.anchorTree(index, no, treeAborn, styleOpts.treeDepth)
@@ -284,7 +287,7 @@ fun ThreadScreen(vm: AppViewModel, page: Page.Thread, modifier: Modifier = Modif
         openPopup(listOf(p))
     }
     /** 並んでいる行のレス番号(2 回目以降の出現は 0)。スクロールの覚えとミニマップが使う */
-    val rowNos = remember(treeLines, shown) { treeLines?.map { if (it.ghost) 0 else it.no } ?: shown.map { it.no } }
+    val rowNos = remember(treeLines, shown) { treeLines?.map { if (it.ghost || it.quote) 0 else it.no } ?: shown.map { it.no } }
     val rowCount = rowNos.size
     // 続けて並んだあぼーんのまとまり。絞り込み・検索の間はまとめない。薄く表示の NG は読めるのでまとめない。
     // ツリー表示では番号の順に並ばないのでまとめない
@@ -315,8 +318,9 @@ fun ThreadScreen(vm: AppViewModel, page: Page.Thread, modifier: Modifier = Modif
     val shownNow = androidx.compose.runtime.rememberUpdatedState(rowNos)
     val treeNow = androidx.compose.runtime.rememberUpdatedState(treeLines != null)
     val treeWantedNow = androidx.compose.runtime.rememberUpdatedState(treeWanted)
+    val treeFreshAtNow = androidx.compose.runtime.rememberUpdatedState(treeFreshAt)
     val scroller = remember(page, listState) {
-        ThreadScroller(ctl, listState, scope, { shownNow.value }, { footerH }, with(density) { 80.dp.toPx() }, { treeNow.value })
+        ThreadScroller(ctl, listState, scope, { shownNow.value }, { footerH }, with(density) { 80.dp.toPx() }, { treeNow.value }, { treeFreshAtNow.value })
     }
     // 更新の前に既読を知らせる。「ここから未読」を古い位置で引き直さないように
     fun refresh(): kotlinx.coroutines.Job? {
@@ -723,8 +727,9 @@ fun ThreadScreen(vm: AppViewModel, page: Page.Thread, modifier: Modifier = Modif
         modifier.fillMaxSize().background(if (LocalBackground.current != null) Color.Transparent else Palette.threadBg(vm.prefs.postStyle)).imePadding()
             .swipeGestures(swipe, gestures, onEdgeRight = if (prefs.gesturesEnabled && popups.isEmpty()) ({ vm.drawerOpen = true }) else null, sensitivity = prefs.gestureSensitivity)
             .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).position.let { downY = it.y; downX = it.x } } }
-            // ピンチで本文の字の大きさを変える(設定に入る)。1 本指の操作には触らない
-            .pointerInput(Unit) {
+            // ピンチで本文の字の大きさを変える(設定に入る。設定 → 文字 で切れる)。1 本指の操作には触らない
+            .pointerInput(prefs.pinchFont) {
+                if (!prefs.pinchFont) return@pointerInput
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     var acc = 1f
@@ -765,12 +770,13 @@ fun ThreadScreen(vm: AppViewModel, page: Page.Thread, modifier: Modifier = Modif
                             else -> Palette.border
                         }
                         if (treeLines != null) itemsIndexed(
-                            treeLines, key = { _, l -> if (l.ghost) "g${l.parent}-${l.no}" else l.no }, contentType = { _, l -> if (l.ghost) 2 else if (l.no in page.ngNos) 1 else 0 },
-                        ) { _, l ->
+                            treeLines, key = { _, l -> if (l.ghost) "g${l.parent}-${l.no}" else if (l.quote) "q${l.no}" else l.no }, contentType = { _, l -> if (l.ghost || l.quote) 2 else if (l.no in page.ngNos) 1 else 0 },
+                        ) { i, l ->
                             val p = byNo[l.no] ?: return@itemsIndexed
-                            // 新着(開いたときは既読より後、更新では届いた分)には新着の印。「ここから未読」の線はツリーでは出さない
-                            val fresh = !l.ghost && page.freshFrom > 1 && l.no >= page.freshFrom
-                            TreeRowFrame(l, fresh, divider, onGhost = { openAnchor(l.no) }) { postRow(p, null, !l.ghost) }
+                            // 新着のまとまりの頭に「ここから未読」の線。新着(開いたときは既読より後、更新では届いた分)には新着の印
+                            if (i == treeFreshAt) UnreadDivider()
+                            val fresh = !l.ghost && !l.quote && page.freshFrom > 1 && l.no >= page.freshFrom
+                            TreeRowFrame(l, fresh, divider, onGhost = { openAnchor(l.no) }) { postRow(p, null, !l.ghost && !l.quote) }
                         }
                         else itemsIndexed(shown, key = { _, it -> it.no }, contentType = { _, it -> if (it.no in page.ngNos) 1 else 0 }) { i, p ->
                             if (filter == null && query.isBlank() && p.no == page.unreadFrom) UnreadDivider()
@@ -836,7 +842,7 @@ fun ThreadScreen(vm: AppViewModel, page: Page.Thread, modifier: Modifier = Modif
 
             if (vm.prefs.showMinimap && rowCount > 1) {
                 val mapPosts = remember(treeLines, shown, byNo) { treeLines?.mapNotNull { byNo[it.no] } ?: shown }
-                val mapSkip = remember(treeLines) { treeLines?.withIndex()?.filter { it.value.ghost }?.map { it.index }?.toSet() ?: emptySet() }
+                val mapSkip = remember(treeLines) { treeLines?.withIndex()?.filter { it.value.ghost || it.value.quote }?.map { it.index }?.toSet() ?: emptySet() }
                 Minimap(
                     mapPosts, index, own, toOwn, if (filter == null && query.isBlank() && treeLines == null) page.unreadFrom else null, listState,
                     // フッターが隠れても伸ばさない。伸び縮みすると縮図が動いて見にくい
@@ -1172,7 +1178,7 @@ private fun Tab(modifier: Modifier, active: Boolean, onClick: () -> Unit, wash: 
 
 /**
  * ツリー表示の 1 行: 段の分だけ字下げし(1 段 8dp)、字下げの左に段ごとの細い縦線。新着は左端に未読の色の帯と淡い面。
- * 2 回目以降の出現は薄く出し、押すとアンカー(>>n)と同じポップアップでそのレスを出す(中のリンクや長押しは受けない)
+ * 2 回目以降の出現と、新着のまとまりの引用元(前からのレス)は薄く出し、押すとアンカー(>>n)と同じポップアップでそのレスを出す(中のリンクや長押しは受けない)
  */
 @Composable
 private fun TreeRowFrame(line: io.github.contentsview08.obb.bbs.TreeLine, fresh: Boolean, divider: Color?, onGhost: () -> Unit, content: @Composable () -> Unit) {
@@ -1187,11 +1193,12 @@ private fun TreeRowFrame(line: io.github.contentsview08.obb.bbs.TreeLine, fresh:
             if (fresh) drawRect(unread, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height))
         }.padding(start = step * line.depth),
     ) {
-        Column(Modifier.fillMaxWidth().then(if (line.ghost) Modifier.graphicsLayer { alpha = 0.5f } else Modifier)) {
+        val dim = line.ghost || line.quote
+        Column(Modifier.fillMaxWidth().then(if (dim) Modifier.graphicsLayer { alpha = 0.5f } else Modifier)) {
             content()
             divider?.let { HorizontalDivider(color = it) }
         }
-        if (line.ghost) Box(Modifier.matchParentSize().clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onClick = onGhost))
+        if (dim) Box(Modifier.matchParentSize().clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onClick = onGhost))
     }
 }
 

@@ -112,22 +112,22 @@ describe('fav-new.json', () => {
 })
 
 describe('tree.json(ツリー表示の並べ方)', () => {
-  type Row = { no: number; depth: number; ghost?: boolean; last?: boolean; rails?: boolean[] }
-  for (const c of load<{ posts: [number, string][]; aborn: number[]; maxDepth: number; start?: number }, Row[]>('tree.json')) {
+  type Row = { no: number; depth: number; ghost?: boolean; quote?: boolean; last?: boolean; rails?: boolean[] }
+  for (const c of load<{ posts: [number, string][]; aborn: number[]; maxDepth: number; start?: number; freshFrom?: number }, Row[]>('tree.json')) {
     it(c.name, () => {
       const bodies = new Map(c.input.posts)
       const aborn = new Set(c.input.aborn)
       const t = buildPostTree(
         c.input.posts.map(([no]) => no),
         (no) => anchorTargets(bodies.get(no) ?? ''),
-        { maxDepth: c.input.maxDepth, isGone: (no) => aborn.has(no) },
+        { maxDepth: c.input.maxDepth, isGone: (no) => aborn.has(no), freshFrom: c.input.freshFrom },
       )
       // start があれば、そのレスのアンカーツリー(根の部分木)。last は false のときだけ、rails は空でないときだけ書いてある
       if (c.input.start !== undefined)
         expect(
           anchorTreeOf(t, c.input.start).map((r) => ({ no: r.no, depth: r.depth, ...(r.dup && { ghost: true }), ...(!r.last && { last: false }), ...(r.rails.length > 0 && { rails: r.rails }) })),
         ).toEqual(expectedOf(c))
-      else expect(t.rows.map((r) => ({ no: r.no, depth: r.depth, ...(r.dup && { ghost: true }) }))).toEqual(expectedOf(c))
+      else expect(t.rows.map((r) => ({ no: r.no, depth: r.depth, ...(r.dup && { ghost: true }), ...(r.quote && { quote: true }) }))).toEqual(expectedOf(c))
     })
   }
 })

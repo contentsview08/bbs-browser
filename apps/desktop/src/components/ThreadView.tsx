@@ -71,7 +71,7 @@ import {
   youtubeLinksIn, mostCommonName, looksLikeAA,
   displayBody,
 } from '../utils/postBody'
-import { anchorTreeOf, type AnchorTreeRow } from '../utils/postTree'
+import { anchorTreeOf, freshRowAt, type AnchorTreeRow } from '../utils/postTree'
 import type { NgRule, NgTarget } from '../utils/ng'
 import { ngHitsOf } from '../utils/ng'
 import { isCustomDark, parseCustom } from '../ui/customScheme'
@@ -535,6 +535,7 @@ const PostFrame = memo(function PostFrame(props: {
       data-post={dup ? undefined : p.no}
       data-dup={dup ? p.no : undefined}
       data-placeholder={rendered ? undefined : ''}
+      data-unread-line={props.unreadLine ? '' : undefined}
       hidden={props.frameHidden}>
       {/* ツリーの字下げの段ごとの細い縦線(段の真ん中。要素を増やさないよう、1 つの帯の背景で描く) */}
       {depth !== undefined && depth > 0 && (
@@ -1093,9 +1094,11 @@ export default function ThreadView(props: Props) {
   const treeOn = styleOpts.tree && !liveMode && visibleNos === undefined
   /** スレのツリーを組む(ツリー表示とアンカーツリーで同じ組み立て) */
   const buildTree = useCallback(
-    () =>
+    (fresh?: number) =>
       postTreeOf(log.posts, resolveAnchor, quoteLinks, {
         maxDepth: styleOpts.treeDepth,
+        // 新着(開いたときは既読より後、更新では届いた分)は木に入れず、後ろに新着のまとまりとして並べる(utils/postTree.ts)
+        freshFrom: fresh,
         // NG であぼーんのレスへのアンカーは、ないものとして扱う
         isGone: (no) => {
           const p = byNo.get(no)
@@ -1104,12 +1107,14 @@ export default function ThreadView(props: Props) {
       }),
     [log.posts, byNo, resolveAnchor, quoteLinks, styleOpts.treeDepth, isNg],
   )
-  const tree = useMemo(() => (treeOn ? buildTree() : undefined), [treeOn, buildTree])
+  const tree = useMemo(() => (treeOn ? buildTree(freshFrom) : undefined), [treeOn, buildTree, freshFrom])
+  /** 新着のまとまりを本来の位置に入れた、全部の木(アンカーツリーのポップアップはこちら。新着のまとまりがなければ画面の木と同じ) */
+  const fullTree = useMemo(() => (treeOn && freshFrom > 1 ? buildTree() : undefined), [treeOn, buildTree, freshFrom])
   /**
    * アンカーツリー(ポップアップ): ツリー表示と同じ組み立て(あぼーん・深さの上限も同じ)から、そのレスを含む根の部分木。
    * ツリー表示中は組んであるものを使う
    */
-  const anchorRowsOf = useCallback((no: number): AnchorTreeRow[] => anchorTreeOf(tree ?? buildTree(), no), [tree, buildTree])
+  const anchorRowsOf = useCallback((no: number): AnchorTreeRow[] => anchorTreeOf(fullTree ?? tree ?? buildTree(), no), [fullTree, tree, buildTree])
   /** 画面に並ぶ順のレス(ツリーなら 1 回目の出現の順。番号の順なら log.posts)。中身を作る範囲・ミニマップはこの順で数える */
   const orderedPosts = useMemo(() => (tree ? tree.order.map((no) => byNo.get(no)!) : log.posts), [tree, byNo, log.posts])
   // ── 中身を作るレスの範囲(開く位置の前後から、少しずつ広げる) ──
@@ -2462,8 +2467,8 @@ export default function ThreadView(props: Props) {
    */
   const postFrames = useMemo(() => {
     /** 1 回目の出現の枠。win は中身を作る範囲の位置(orderedPosts の何番目か) */
-    const frame = (p: Post, win: number, depth?: number) => {
-      // ツリーには「ここから未読」の線を出さず、新着の印を付ける
+    const frame = (p: Post, win: number, depth?: number, freshHead = false) => {
+      // ツリーでは、新着のまとまりの頭(freshHead)に「ここから未読」の線を出し、新着のレスに印を付ける
       const firstUnread = !tree && p.no === unreadFrom && unreadFrom > 1
       // 続けて並んだあぼーん: まとめているあいだは、先頭に 1 行だけ出し、ほかは隠す
       const runFirst = ngRuns.firstOf.get(p.no)
@@ -2480,7 +2485,7 @@ export default function ThreadView(props: Props) {
           rendered={rendered}
           height={intrinsicHeight(p)}
           firstUnread={firstUnread}
-          unreadLine={firstUnread && !visibleNos}
+          unreadLine={(firstUnread && !visibleNos) || freshHead}
           enterDelay={flashNos.get(p.no)}
           jumpFlash={jumpFlash?.no === p.no ? jumpFlash.seq : undefined}
           // スマホには「選んでいるレス」がない(押したレスに印を付けない)
@@ -2497,21 +2502,22 @@ export default function ThreadView(props: Props) {
     }
     if (!tree) return log.posts.map((p, i) => frame(p, i))
     let win = -1
-    return tree.rows.map((row) => {
+    const freshAt = freshRowAt(tree, freshFrom)
+    return tree.rows.map((row, idx) => {
       const p = byNo.get(row.no)!
-      if (!row.dup) return frame(p, ++win, row.depth)
-      // 重ねて出した分は、直前の 1 回目の出現と同じ範囲で作る
-      const rendered = isRendered(Math.max(0, win))
+      if (!row.dup && !row.quote) return frame(p, ++win, row.depth, idx === freshAt)
+      // 重ねて出した分は、直前の 1 回目の出現と同じ範囲で作る。引用元(新着のまとまりの中の前からのレス)は、すぐ下の返信と同じ範囲
+      const rendered = isRendered(row.quote ? Math.min(orderedPosts.length - 1, win + 1) : Math.max(0, win))
       return (
         <PostFrame
-          key={`dup-${row.parent}-${row.no}`}
+          key={row.quote ? `q-${row.no}` : `dup-${row.parent}-${row.no}`}
           post={p}
           index={indexOfNo.get(p.no) ?? 0}
           shared={frameShared}
           rendered={rendered}
           height={intrinsicHeight(p)}
           firstUnread={false}
-          unreadLine={false}
+          unreadLine={idx === freshAt}
           cursorMark={false}
           sameIdTint={false}
           frameHidden={false}
@@ -2522,7 +2528,7 @@ export default function ThreadView(props: Props) {
         />
       )
     })
-  }, [log.posts, tree, byNo, indexOfNo, unreadFrom, freshFrom, flashNos, jumpFlash, ngRuns, openRuns, isRendered, intrinsicHeight, visibleNos, cursorId, cursorNo, cursorHidden, keysOn, frameShared])
+  }, [log.posts, tree, orderedPosts, byNo, indexOfNo, unreadFrom, freshFrom, flashNos, jumpFlash, ngRuns, openRuns, isRendered, intrinsicHeight, visibleNos, cursorId, cursorNo, cursorHidden, keysOn, frameShared])
 
   /** 書き込み欄の中身(スマホのフッターと PC の欄で共通)。書けない掲示板は undefined */
   const replyFormProps = props.onSubmitPost && {

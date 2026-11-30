@@ -1,5 +1,7 @@
 # OBB の PC・スマホ同期 端末側の設計
 
+> **2026-11-30**: 自前の同期サーバーは消した(`docs/sync-security.md` も)。置き場は Google ドライブ(`docs/sync-drive.md`)。「サーバーとの形」「許可証」「PoW」の節は過去の記録。
+
 2026-11-07 時点の案。全体の設計は `docs/sync-design.md`、サーバーの安全性は `docs/sync-security.md`。ここは端末の中の作りだけを書く。
 
 ## 前提

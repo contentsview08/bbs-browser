@@ -427,7 +427,6 @@ export interface AppSettings {
   grossWords: string[]
   /** 画像でも動画でもないリンクに、埋め込みのカード(タイトル・説明・画像)を出す */
   showLinkPreview: boolean
-  /** 掲示板でないリンク(ウェブページ・画像・動画)を、アプリの中で開く(リーダー表示。ReaderView)。スマホの既定 */
   /** リンクをアプリの中で開く。スマホは Chrome のカスタムタブ(既定オン)、PC はアプリのブラウザのウィンドウ(既定オフ)。オフなら OS のブラウザ */
   openLinksInApp: boolean
   /** 名前が板の既定の名前(名無し)なら省く */

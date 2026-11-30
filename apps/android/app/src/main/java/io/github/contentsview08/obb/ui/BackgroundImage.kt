@@ -53,7 +53,7 @@ import java.io.File
  *   板の bgImage が "none" なら、その板だけ背景を出さない
  * - 画像は filesDir/bg にコピーして持つ(選んだファイルが消えても困らないように)。スキン・同期には入れない(端末の中のファイルなので)
  * - 出し方: 画面の地(Palette.base / LINE 風の空色)の上に画像を重ね、その上に地の色を「透け具合」の分だけ敷く(値は 1 つ)。
- *   ヘッダー・フッターも同じ透け具合(LocalPanelAlpha)。LINE 風の吹き出しはそのまま(不透明)なので、吹き出しの裏に画像が見える
+ *   ヘッダー・フッターは透かさない。LINE 風の吹き出しはそのまま(不透明)なので、吹き出しの裏に画像が見える
  */
 class BgSpec(val path: String, val panelAlpha: Float)
 
@@ -61,7 +61,7 @@ class BgSpec(val path: String, val panelAlpha: Float)
 val LocalBackground = compositionLocalOf<BgSpec?> { null }
 /** 面の不透明度。背景画像がないときは 1 */
 val LocalPanelAlpha = compositionLocalOf { 1f }
-/** 帯(ヘッダー・フッター)の不透明度。字が下の本文と重ならないよう、面より濃くする(透け具合の半分だけ透かす) */
+/** 帯(ヘッダー・フッター)の不透明度。本人の方針で帯は透かさない(いつも 1。将来透かすならここだけ) */
 val LocalBarAlpha = compositionLocalOf { 1f }
 
 /** 板の bgImage に入れると「この板では背景を出さない」 */
@@ -131,7 +131,7 @@ fun WithBackground(spec: BgSpec?, wash: Color, content: @Composable () -> Unit) 
         Box(Modifier.fillMaxSize().background(wash))
         if (bmp != null) Image(bmp, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         Box(Modifier.fillMaxSize().background(wash.copy(alpha = spec.panelAlpha)))
-        CompositionLocalProvider(LocalBackground provides spec, LocalPanelAlpha provides spec.panelAlpha, LocalBarAlpha provides 1f - (1f - spec.panelAlpha) / 2f) { content() }
+        CompositionLocalProvider(LocalBackground provides spec, LocalPanelAlpha provides spec.panelAlpha, LocalBarAlpha provides 1f) { content() }
     }
 }
 
@@ -198,9 +198,10 @@ fun BackgroundRows(
             val pct = ((1f - (alpha ?: prefs.bgPanelAlpha)) * 100).toInt().toFloat()
             SizeSlider(if (showList) "透け具合(スレ表示)" else "透け具合", pct, 0f..100f, 19, "${pct.toInt()}%", 40f) { onAlpha(1f - (it / 5).toInt() * 5 / 100f) }
         }
-        if (showList && listOn) {
+        // 一覧の分は、スレ一覧から開いたとき(showThread = false)はいつも出す。動かしたら一覧に出す
+        if (showList && (listOn || !showThread)) {
             val pct = ((1f - (listAlpha ?: prefs.bgListAlpha)) * 100).toInt().toFloat()
-            SizeSlider(if (showThread) "透け具合(スレ一覧)" else "透け具合", pct, 0f..100f, 19, "${pct.toInt()}%", 40f) { onListAlpha(1f - (it / 5).toInt() * 5 / 100f) }
+            SizeSlider(if (showThread) "透け具合(スレ一覧)" else "透け具合", pct, 0f..100f, 19, "${pct.toInt()}%", 40f) { onListAlpha(1f - (it / 5).toInt() * 5 / 100f); if (!listOn) onOnList(true) }
         }
     }
     Column(Modifier.fillMaxWidth().alpha(rowAlpha)) {

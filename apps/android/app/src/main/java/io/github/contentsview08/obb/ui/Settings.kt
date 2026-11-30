@@ -348,7 +348,7 @@ private fun ThemePage(vm: AppViewModel, open: (String) -> Unit) {
     Group("差し色", note = "ボタン・選んだ印・タブの下線などの色。どのテーマの上でも読める濃さにしてあります") {
         ChoiceRow("差し色", p.accent, listOf("" to "テーマの色") + ACCENTS.map { it.key to it.name }) { p.accent = it }
     }
-    Group("背景画像", note = "画面の地に画像を敷き、レスの面とヘッダー・フッターを透かします。板ごとに別の画像にするには、掲示板ごとの設定で") {
+    Group("背景画像", note = "画面の地に画像を敷き、レスの面を透かします。板ごとに別の画像にするには、掲示板ごとの設定で") {
         BackgroundRows(
             p, { vm.toast = it },
             p.bgImage.ifEmpty { null }, { p.bgImage = it ?: "" },

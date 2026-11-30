@@ -165,7 +165,7 @@ fun HeaderBar(
 ) {
     val prefs = LocalPrefs.current
     Row(
-        Modifier.fillMaxWidth().background(Palette.bar).heightIn(min = prefs.headerHeight.dp).padding(start = 4.dp, end = 8.dp),
+        Modifier.fillMaxWidth().background(Palette.bar.copy(alpha = LocalBarAlpha.current)).heightIn(min = prefs.headerHeight.dp).padding(start = 4.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // 長押しで、たどってきた画面の一覧(戻る先を選べる)

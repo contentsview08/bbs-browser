@@ -10,6 +10,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -49,6 +50,21 @@ internal class DownloadLanes<T>(private val scope: CoroutineScope, thumbs: Int, 
     private val thumbSlots = Semaphore(thumbs)
     private val viewerSlots = Semaphore(viewers)
     private val entries = HashMap<String, Entry<T>>()
+    private val maxThumbs = thumbs
+    /** 同時数を減らす分は、枠を自分で取って持っておく(取れるのは今の仕事が終わってから) */
+    private var reserved = 0
+    private val reserveLock = kotlinx.coroutines.sync.Mutex()
+
+    /** サムネイルの同時数を n(1〜最大)にする。増やすときはすぐ、減らすときは今の仕事が終わり次第 */
+    fun setThumbLimit(n: Int) {
+        val target = (maxThumbs - n).coerceIn(0, maxThumbs - 1)
+        scope.launch {
+            reserveLock.withLock {
+                while (reserved > target) { thumbSlots.release(); reserved-- }
+                while (reserved < target) { thumbSlots.acquire(); reserved++ }
+            }
+        }
+    }
 
     fun isRunning(key: String) = synchronized(entries) { key in entries }
 
@@ -129,6 +145,20 @@ object ImageStore {
         scope.launch { trim() }
     }
 
+    /** いまの同時数を決めるもの(設定と回線)。MainActivity が入れる */
+    @Volatile var limitSource: (() -> Int)? = null
+    private var lastLimit = 4
+    @Volatile private var lastLimitAt = 0L
+
+    /** 同時数を設定と回線から決め直す(頼むたびに呼ばれるので 1 秒に 1 回まで。force で即) */
+    fun refreshLimit(force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastLimitAt < 1000) return
+        lastLimitAt = now
+        val n = (limitSource?.invoke() ?: 4).coerceIn(1, 4)
+        if (n != lastLimit) { lastLimit = n; lanes.setThumbLimit(n) }
+    }
+
     /** URL → 置き場のファイル。画面を作るたびに呼ばれるので、ハッシュの計算を覚えておく */
     private val files = object : LinkedHashMap<String, File>(256, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, File>?) = size > 2000
@@ -156,6 +186,7 @@ object ImageStore {
      */
     fun request(url: String, viewer: Boolean = false, retry: Boolean = false) {
         cached(url)?.let { f -> if (stateOf(url) !is State.Done) cell(url).value = State.Done(f); return }
+        refreshLimit()
         val s = stateOf(url)
         if (!isAutoLoadable(url) && !viewer && !retry) {
             if (s == null) cell(url).value = State.Canceled

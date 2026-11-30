@@ -143,7 +143,7 @@ fun ThreadFooter(
     val canSend = !r.sending && r.body.isNotBlank() && disabled == null
     val shape = RoundedCornerShape(10.dp)
     // キーボードの分はスレ表示ごと持ち上げる(ThreadScreen の imePadding)。ここはナビゲーションバーの分だけ
-    Column(Modifier.fillMaxWidth().background(Palette.bar).navigationBarsPadding()) {
+    Column(Modifier.fillMaxWidth().background(Palette.bar.copy(alpha = LocalBarAlpha.current)).navigationBarsPadding()) {
         HorizontalDivider(color = Palette.border)
         if (showField && r.uploading) {
             val batch = r.uploads.filter { it.inBatch }

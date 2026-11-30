@@ -233,6 +233,13 @@ fun BoardMetaSheet(vm: AppViewModel, url: String, name: String, onDismiss: () ->
                         )
                     }
                 }
+                Head("背景画像")
+                BackgroundRows(
+                    vm, m.bgImage, { set(vm.prefs.boardMeta[url]?.copy(bgImage = it) ?: BoardMeta(bgImage = it)) },
+                    m.bgOpacity, { v -> set((vm.prefs.boardMeta[url] ?: BoardMeta()).copy(bgOpacity = v)) },
+                    m.bgOnList, { v -> set((vm.prefs.boardMeta[url] ?: BoardMeta()).copy(bgOnList = v)) },
+                    boardUrl = url,
+                )
                 Head("板の既定の名前のほかに、名無しとみなす名前")
                 EditableWordList(m.nonames.joinToString("\n"), "名無しとみなす名前", "例: 風吹けば名無し", "ありません") { v ->
                     set(m.copy(nonames = v.lines().map { it.trim() }.filter { it.isNotEmpty() }))

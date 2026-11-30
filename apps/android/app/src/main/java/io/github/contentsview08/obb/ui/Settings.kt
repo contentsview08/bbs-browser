@@ -348,6 +348,14 @@ private fun ThemePage(vm: AppViewModel, open: (String) -> Unit) {
     Group("差し色", note = "ボタン・選んだ印・タブの下線などの色。どのテーマの上でも読める濃さにしてあります") {
         ChoiceRow("差し色", p.accent, listOf("" to "テーマの色") + ACCENTS.map { it.key to it.name }) { p.accent = it }
     }
+    Group("背景画像", note = "画面の地に画像を敷き、レスの面とヘッダー・フッターを透かします。板ごとに別の画像にするには、掲示板ごとの設定で") {
+        BackgroundRows(
+            vm, p.bgImage.ifEmpty { null }, { p.bgImage = it ?: "" },
+            p.bgOpacity, { p.bgOpacity = it ?: 1f },
+            p.bgOnList, { p.bgOnList = it ?: false },
+            panelAlpha = p.bgPanelAlpha, onPanelAlpha = { p.bgPanelAlpha = it },
+        )
+    }
     Group("スタイル") {
         SegmentRow("レスの見た目", p.postStyle, pickablePostStyles(p.postStyle)) { p.postStyle = it }
     }
@@ -863,6 +871,7 @@ private fun MediaPage(vm: AppViewModel) {
     val p = vm.prefs
     Group("サムネイル") {
         ChoiceRow("サムネイルを読み込む", p.thumbMode.name, ThumbMode.entries.map { it.name to it.label }) { p.thumbMode = ThumbMode.valueOf(it) }
+        ChoiceRow("同時に読む枚数", p.imageParallel, listOf("auto" to "自動(Wi-Fi 4・モバイル 2)", "1" to "1 枚ずつ", "2" to "2 枚", "4" to "4 枚")) { p.imageParallel = it }
         // 大きさは 8dp ずつ。動かすと下の枠がその大きさになる
         SliderRow("大きさ", p.postThumbSize.toFloat(), 56f..200f, steps = 17, label = "${p.postThumbSize}dp") { p.postThumbSize = snapInt(it, 8).coerceIn(56, 200) }
         ThumbSample(p.postThumbSize)
@@ -1290,6 +1299,7 @@ private fun boardMetaSummary(m: BoardMeta?): String = listOfNotNull(
     m?.defaultMail?.let { "メール「$it」" },
     m?.omitNoname?.let { if (it) "名無しを省く" else "名無しを省かない" },
     m?.nonames?.takeIf { it.isNotEmpty() }?.let { "名無し扱い ${it.size} 件" },
+    m?.bgImage?.let { if (it == BG_NONE) "背景なし" else "背景画像" },
 ).joinToString("・")
 
 /** 板の 1 行: 名前と設定の中身。押すと板の設定を開く */

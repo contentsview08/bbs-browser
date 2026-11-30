@@ -720,7 +720,7 @@ fun ThreadScreen(vm: AppViewModel, page: Page.Thread, modifier: Modifier = Modif
         }
     }
     Box(
-        modifier.fillMaxSize().background(Palette.threadBg(vm.prefs.postStyle)).imePadding()
+        modifier.fillMaxSize().background(if (LocalBackground.current != null) Color.Transparent else Palette.threadBg(vm.prefs.postStyle)).imePadding()
             .swipeGestures(swipe, gestures, onEdgeRight = if (prefs.gesturesEnabled && popups.isEmpty()) ({ vm.drawerOpen = true }) else null, sensitivity = prefs.gestureSensitivity)
             .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).position.let { downY = it.y; downX = it.x } } }
             // ピンチで本文の字の大きさを変える(設定に入る)。1 本指の操作には触らない
@@ -1143,7 +1143,7 @@ private fun NgRunRow(run: io.github.contentsview08.obb.data.NgRun, open: Boolean
 
 @Composable
 private fun FilterTabs(filter: Filter?, counts: Map<Filter, Int>, onSelect: (Filter?) -> Unit) {
-    Row(Modifier.fillMaxWidth().background(Palette.bar)) {
+    Row(Modifier.fillMaxWidth().background(Palette.bar.copy(alpha = LocalBarAlpha.current))) {
         for ((f, icon) in TABS) Tab(Modifier.weight(1f), filter == f, { onSelect(if (filter == f) null else f) }) {
             // 絞り込みは大事な情報ではないので、アイコンは色を付けず控えめにする
             Icon(icon, null, tint = if (filter == f) Palette.accent else Palette.textMuted.copy(alpha = 0.8f), modifier = Modifier.size(16.dp))

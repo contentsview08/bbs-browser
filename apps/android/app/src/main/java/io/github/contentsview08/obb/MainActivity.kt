@@ -19,6 +19,7 @@ import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.CompositionLocalProvider
+import io.github.contentsview08.obb.ui.backgroundFor
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -61,7 +62,8 @@ class MainActivity : ComponentActivity() {
 
     /** ネットワークの復帰を、前面の間だけ見る */
     private val network = object : android.net.ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: android.net.Network) = runOnUiThread { vm.syncNetworkBack() }
+        override fun onAvailable(network: android.net.Network) = runOnUiThread { vm.syncNetworkBack(); io.github.contentsview08.obb.data.ImageStore.refreshLimit(force = true) }
+        override fun onCapabilitiesChanged(network: android.net.Network, caps: android.net.NetworkCapabilities) { io.github.contentsview08.obb.data.ImageStore.refreshLimit(force = true) }
     }
 
     override fun onStart() {
@@ -209,8 +211,9 @@ class MainActivity : ComponentActivity() {
                                 ),
                             ) {
                             when (page) {
-                                is Page.Threads -> ThreadListScreen(vm, page)
-                                is Page.Thread -> ThreadScreen(vm, page)
+                                // 背景画像(全体か板ごと)は画面の下に敷き、帯と面を透かす
+                                is Page.Threads -> io.github.contentsview08.obb.ui.WithBackground(vm.prefs.backgroundFor(page.board.url, list = true), io.github.contentsview08.obb.ui.Palette.base) { ThreadListScreen(vm, page) }
+                                is Page.Thread -> io.github.contentsview08.obb.ui.WithBackground(vm.prefs.backgroundFor(page.summary.boardUrl, list = false), io.github.contentsview08.obb.ui.Palette.threadBg(vm.prefs.postStyle)) { ThreadScreen(vm, page) }
                                 is Page.Boards -> BoardsScreen(vm, page)
                                 null -> {}
                             }

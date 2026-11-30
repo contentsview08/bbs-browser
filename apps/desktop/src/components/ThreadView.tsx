@@ -263,7 +263,7 @@ const HOVER_DELAY_MS = 150
 /** ホバーで開いたポップアップは、まだ中に入っていなければ、開いた位置からこれだけ離れたら(その 1 枚を)閉じる */
 const HOVER_ESCAPE_PX = 100
 /** ツリー表示の字下げ 1 段の幅(px) */
-const TREE_INDENT = isMobile ? 8 : 16
+const TREE_INDENT = isMobile ? 14 : 24
 /** ツリーの段の縦線の色(スマホ版と同じ、薄い字の色の 35%) */
 const TREE_RULE = 'color-mix(in srgb, var(--c-text-muted) 35%, transparent)'
 
@@ -509,7 +509,6 @@ const PostFrame = memo(function PostFrame(props: {
   /** ツリーで 2 つ目・3 つ目のアンカー先の下に重ねて出した分(薄く出し、押すとアンカーと同じポップアップを出す)。既読・キー操作の枠には数えない */
   dup?: boolean
   /** ツリーの新着の印(前回の既読より後のレス) */
-  newMark?: boolean
   /** 飛んだ先として光らせる(飛んだ回数。変わるたびに光り直す) */
   jumpFlash?: number
 }) {
@@ -546,14 +545,6 @@ const PostFrame = memo(function PostFrame(props: {
             width: depth * TREE_INDENT,
             background: `repeating-linear-gradient(to right, transparent 0 ${TREE_INDENT / 2}px, ${TREE_RULE} ${TREE_INDENT / 2}px ${TREE_INDENT / 2 + 1}px, transparent ${TREE_INDENT / 2 + 1}px ${TREE_INDENT}px)`,
           }}
-        />
-      )}
-      {/* ツリーの新着の印(「ここから未読」の線の代わり)。左端の未読の色の帯と、淡い面(スマホ版と同じ) */}
-      {props.newMark && (
-        <span
-          aria-hidden
-          className="absolute inset-0 pointer-events-none -z-[1]"
-          style={{ background: 'color-mix(in srgb, var(--c-unread) 7%, transparent)', borderLeft: '3px solid var(--c-unread)' }}
         />
       )}
       {/* 重ねて出した分は、どこを押してもアンカー(>>n)と同じポップアップで元のレスを出す(中のボタンは押せない)。
@@ -2496,7 +2487,6 @@ export default function ThreadView(props: Props) {
           runHead={runFirst === p.no ? run : undefined}
           runOpen={!runClosed}
           depth={depth}
-          newMark={tree !== undefined && freshFrom > 1 && p.no >= freshFrom}
         />
       )
     }
@@ -2697,16 +2687,15 @@ export default function ThreadView(props: Props) {
           style={isMobile ? { top: headerInScroll ? headerHeight : 0, bottom: hasFooter ? 'var(--footer-height, 0px)' : 0 } : undefined}
         >
         <Minimap
-          // ツリーは画面の並びの順に、「ここから未読」の代わりに新着の印を出す
+          // ツリーは画面の並びの順。「ここから未読」の線は新着のまとまりの頭(freshFrom)
           posts={tree ? orderedPosts : visiblePosts}
-          newFrom={tree ? freshFrom : undefined}
           scrollRef={ref}
           listRef={listRef}
           anchorCounts={heatCounts}
           ownNos={ownNos}
           replyToOwn={replyToOwn}
           isNg={isNg}
-          unreadFrom={tree ? 0 : unreadFrom}
+          unreadFrom={tree ? (freshFrom > 1 ? freshFrom : 0) : unreadFrom}
           topOffset={headerInScroll && !isMobile ? headerHeight : 0}
           onJump={(no, flash) => scrollToPost(no, { flash })}
           // つまみを離したら、真ん中のレスを「飛んだ先」として光らせ、留める

@@ -9,7 +9,7 @@ import { AVATAR } from './PostArticle'
 type TreeRow = AnchorTreeRow
 
 /** 字下げ 1 段の幅。ツリー表示(ThreadView.tsx の TREE_INDENT)と同じ */
-const INDENT = isMobile ? 8 : 16
+const INDENT = isMobile ? 14 : 24
 /** 段の縦線の色。ツリー表示と同じ(薄い字の色の 35%) */
 const RULE = 'color-mix(in srgb, var(--c-text-muted) 35%, transparent)'
 /** スマホ: 1 段ごとに右へずらす幅(罫線を引かず、レスの左の縦線を階段のように並べる) */

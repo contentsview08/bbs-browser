@@ -55,6 +55,8 @@ interface Props {
   wheelSwitch?: boolean
   /** タブの幅を固定して潰さない(はみ出した分は横にスクロール) */
   fixedWidth?: boolean
+  /** 固定幅のタブを折り返して何段にも並べる(多段タブ。fixedWidth のとき) */
+  wrap?: boolean
   /** スレ表示の左に縦に並べる */
   vertical?: boolean
   /** 縦に並べるときの帯の幅(px)。右の端をつかんで変えられる */
@@ -126,6 +128,8 @@ export default function TabBar(props: Props) {
   /** Shift+クリックの起点(最後に押したタブ) */
   const anchorRef = useRef<string>(undefined)
   const vertical = !!props.vertical
+  /** 多段: 固定幅のタブを帯の幅で折り返す。横スクロールはせず、帯の高さが段の数だけ増える */
+  const wrap = !vertical && !!props.fixedWidth && !!props.wrap
 
   const segments = segmentTabs(props.tabs, props.groups)
   const visible = visibleTabs(props.tabs, props.groups)
@@ -163,7 +167,7 @@ export default function TabBar(props: Props) {
   // ── つかんで動かす ──
   // 見えているタブの位置(rect)を押したときに測り、マウスの位置にいちばん近いタブの場所へ落とす
   // (固定したタブ・グループの見出しが混ざるので、同じ幅で割る計算では合わない)
-  const [drag, setDrag] = useState<{ id: string; from: number; over: number; delta: number; size: number; joinGroup?: string; onHeader?: boolean }>()
+  const [drag, setDrag] = useState<{ id: string; from: number; over: number; delta: number; /** 多段のときの縦のずれ */ dy: number; size: number; joinGroup?: string; onHeader?: boolean }>()
   /** 縦の帯の、つかんで変えている最中の幅 */
   const [sideDragWidth, setSideDragWidth] = useState<number>()
   /** しまった縦の帯に、マウスを乗せて一時的に広げているか(広げている間はスレ表示の上に重ねる) */
@@ -186,8 +190,11 @@ export default function TabBar(props: Props) {
     const alongY = vertical
     const rects = els.map((x) => x.getBoundingClientRect())
     const centers = rects.map((r) => (alongY ? r.top + r.height / 2 : r.left + r.width / 2))
+    // 多段のときは段をまたいで動かすので、縦横の両方の距離で落とす先を決める
+    const centers2 = rects.map((r) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 }))
     const size = alongY ? rects[from].height : rects[from].width
     const start = alongY ? e.clientY : e.clientX
+    const startY = e.clientY
     // 固定したタブは固定の列の中、ほかはその外だけに落とせる
     const zone = order.map((tid, i) => !!props.tabs.find((t) => t.id === tid)?.pinned === !!tab?.pinned && i)
     const allowed = zone.filter((x): x is number => x !== false)
@@ -195,16 +202,18 @@ export default function TabBar(props: Props) {
     const headers = [...strip.querySelectorAll<HTMLElement>('[data-group-id]')].map((x) => ({ id: x.dataset.groupId!, rect: x.getBoundingClientRect() }))
     const visibleNow = visibleTabs(props.tabs, props.groups)
     let moved = false
-    let last: NonNullable<typeof drag> = { id, from, over: from, delta: 0, size }
+    let last: NonNullable<typeof drag> = { id, from, over: from, delta: 0, dy: 0, size }
     const onMove = (ev: MouseEvent) => {
       const delta = (alongY ? ev.clientY : ev.clientX) - start
-      if (!moved && Math.abs(delta) < DRAG_PX) return
+      const dy = wrap ? ev.clientY - startY : 0
+      if (!moved && Math.abs(delta) < DRAG_PX && Math.abs(dy) < DRAG_PX) return
       moved = true
       const pos = centers[from] + delta
+      const pos2 = { x: centers2[from].x + delta, y: centers2[from].y + dy }
       let over = from
       let best = Infinity
       for (const i of allowed) {
-        const d = Math.abs(centers[i] - pos)
+        const d = wrap ? Math.hypot(centers2[i].x - pos2.x, centers2[i].y - pos2.y) : Math.abs(centers[i] - pos)
         if (d < best) {
           best = d
           over = i
@@ -213,7 +222,7 @@ export default function TabBar(props: Props) {
       // 見出しの上にいるならそのグループ、そうでなければ落とした位置で入ることになるグループ(両隣が同じグループ)を知らせる
       const onHeader = headers.find((h) => ev.clientX >= h.rect.left && ev.clientX <= h.rect.right && ev.clientY >= h.rect.top && ev.clientY <= h.rect.bottom)?.id
       const byPlace = tab?.pinned ? undefined : moveTab(visibleNow, id, over).find((t) => t.id === id)?.groupId
-      last = { id, from, over, delta, size, joinGroup: onHeader ?? byPlace, onHeader: onHeader !== undefined }
+      last = { id, from, over, delta, dy, size, joinGroup: onHeader ?? byPlace, onHeader: onHeader !== undefined }
       setDrag(last)
     }
     const onUp = () => {
@@ -489,7 +498,8 @@ export default function TabBar(props: Props) {
     const selected = !active && props.selectedIds.has(t.id)
     const dragging = drag?.id === t.id
     const vi = visibleIndex(t.id)
-    const shift = dragging ? drag.delta : shiftOf(vi)
+    // 多段のときは、ほかのタブをずらさない(段をまたぐずらしは追えないので、落とす先はつかんだタブの位置で示す)
+    const shift = dragging ? drag.delta : wrap ? 0 : shiftOf(vi)
     return (
       <div
         key={t.id}
@@ -517,7 +527,7 @@ export default function TabBar(props: Props) {
               ? 'color-mix(in srgb, var(--tab-active-fill) 70%, transparent)'
               : undefined,
           // つかんだタブはマウスについて動かし、ほかのタブはなめらかにずらして場所を空ける
-          transform: `translate${vertical ? 'Y' : 'X'}(${shift}px)`,
+          transform: wrap && dragging ? `translate(${shift}px, ${drag.dy}px)` : `translate${vertical ? 'Y' : 'X'}(${shift}px)`,
           transition: dragging ? 'none' : 'transform 150ms ease-out, background-color 150ms',
         }}
         className={`group relative flex-shrink-0 h-8 flex items-center cursor-pointer select-none text-xs ${
@@ -751,7 +761,7 @@ export default function TabBar(props: Props) {
     <div ref={barRef} className="flex-shrink-0 flex items-end pt-1.5 bg-panel-tabbar">
       <div
         ref={stripRef}
-        className="flex-1 min-w-0 flex items-end overflow-x-auto no-scrollbar px-2"
+        className={wrap ? 'flex-1 min-w-0 flex flex-wrap items-end gap-y-1 px-2' : 'flex-1 min-w-0 flex items-end overflow-x-auto no-scrollbar px-2'}
         onMouseLeave={() => setFrozenWidth(undefined)}
       >
         {body}

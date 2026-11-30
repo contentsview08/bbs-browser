@@ -237,7 +237,7 @@ private fun TreeStep(
         return
     }
     // ツリー表示(ThreadScreen.kt の TreeRowFrame)と同じ字下げ・縦線・区切りの線
-    val step = 8.dp
+    val step = TREE_STEP
     val rule = Palette.textMuted.copy(alpha = 0.35f)
     val divider = if (LocalPrefs.current.postStyle == "matome") Palette.border.copy(alpha = 0.3f) else Palette.border
     Box(

@@ -59,8 +59,6 @@ fun Minimap(
     @Suppress("UNUSED_PARAMETER") readNo: Int = 0,
     /** 印を付けない行の番目(ツリー表示の 2 回目以降の出現) */
     skip: Set<Int> = emptySet(),
-    /** ツリー表示: この番号から後ろのレスに新着の印(「ここから未読」から下を塗る代わり。ツリーでは新着がまとまっていない) */
-    freshFrom: Int? = null,
 ) {
     val scope = rememberCoroutineScope()
     val n = posts.size
@@ -84,7 +82,6 @@ fun Minimap(
             tick
         }
     }
-    val freshAt = remember(posts, freshFrom, skip) { if (freshFrom == null) emptyList() else posts.indices.filter { it !in skip && posts[it].no >= freshFrom } }
     val unreadAt = remember(posts, unreadFrom) { unreadFrom?.let { u -> posts.indexOfFirst { it.no >= u }.takeIf { it >= 0 } } }
     // つまみ: 画面に入っているレスの番目(上の帯に隠れた分は気にしない)
     val thumb by remember(n) {
@@ -147,8 +144,6 @@ fun Minimap(
         }
         // 「ここから未読」: 細い線 1 本(面は塗らない。つまみや印と紛れないように)
         unreadAt?.let { u -> drawRect(Palette.unread, Offset(0f, yOf(u) - 0.75.dp.toPx()), Size(w, 1.5.dp.toPx())) }
-        // 新着の印(ツリー表示)。未読の色の細い横線
-        for (i in freshAt) drawRect(Palette.unread, Offset(0f, yOf(i) - 1.dp.toPx()), Size(w, 2.dp.toPx()))
         // つまみ(いま見ている範囲)。小さくなりすぎないよう 14dp より小さくしない。
         // 色はテーマの差し色の薄い面と縁(差し色が印と近いテーマは青灰色。MinimapThumb)
         thumb?.let { (a, b) ->

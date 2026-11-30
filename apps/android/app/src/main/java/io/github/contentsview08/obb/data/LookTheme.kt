@@ -5,7 +5,7 @@ import org.json.JSONObject
 
 /**
  * スキン(見た目をまとめた JSON)。配色(自分の配色)・レスの見た目・細かい表示・文字と余白をまとめて受け渡す。形は docs/skin.md。
- * 同梱のスキンはない(ChMate 風などは docs/skins の JSON を貼り付けて入れる)。
+ * 同梱のスキンはない(ChMate 風などは配っているスキンの一覧 contentsview08/obb-skins から入れる。docs/skin.md。前は docs/skins の JSON を貼り付けて入れる)。
  * - settings: PC 版と同じ名前・同じ意味の項目。android / pc: その版だけの項目(ツリー表示などの styleOptions・字)
  * - 入っている項目だけを上書きする(欠けている JSON も読める。人が作ったテーマを取り込んで、気に入らない所だけ直せる)
  * - scheme があれば自分の配色として入れ、配色をそれにする(settings の scheme があればそちら)

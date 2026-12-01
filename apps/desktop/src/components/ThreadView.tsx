@@ -2152,10 +2152,10 @@ export default function ThreadView(props: Props) {
         onRemoveCache: (url) => {
           removeMediaCache(url).then(
             (removed) => {
+              // 同じ src を付け直しても WebView がメモリの絵を使い回すことがあるので、問い合わせを足して別の要求にする(Rust 側は path だけを見る)
               for (const img of listRef.current?.querySelectorAll<HTMLImageElement>(`img[data-media-url="${CSS.escape(url)}"]`) ?? []) {
-                const src = img.src
-                img.src = ''
-                img.src = src
+                const base = img.src.replace(/[?&]reload=\d+$/, '')
+                img.src = `${base}${base.includes('?') ? '&' : '?'}reload=${Date.now()}`
               }
               props.onNotice?.({ icon: 'refresh', title: removed ? '画像を読み直します' : 'この画像はキャッシュになかったので読み直します', body: url })
             },

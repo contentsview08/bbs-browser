@@ -20,7 +20,6 @@ mod save_name;
 mod sql_batch;
 mod sync_http;
 mod sync_key;
-mod sync_start;
 mod web_upload;
 #[cfg(desktop)]
 mod window_state;
@@ -838,6 +837,7 @@ pub fn run() {
             media_cache::cancel_media,
             media_cache::media_cache_usage,
             media_cache::media_cache_clear,
+            media_cache::media_cache_remove,
             set_background_image,
             set_notify_sound,
             os_notify,
@@ -866,8 +866,6 @@ pub fn run() {
             sync_key::sync_key_load,
             sync_key::sync_key_save,
             sync_key::sync_key_clear,
-            sync_start::open_sync_start,
-            sync_start::close_sync_start,
             chosen_paths::pick_save_path,
             chosen_paths::pick_open_path,
             web_upload::open_web_upload,

@@ -84,13 +84,10 @@ function device(w: World, name: string, idleStops: boolean, interval: S.SyncInte
   const ctl = new S.SyncController({
     db,
     keyStore: { load: async () => material, save: async (v) => void (material = v), clear: async () => void (material = null) },
-    transport,
-    defaultServerUrl: 'https://sync.test',
     drive: auth,
     adapters: [new S.FavoriteThreadAdapter(db, resolve), ...S.historyAdapters(db, { resolve, retentionDays: () => 0, newResetId: () => crypto.randomUUID().replaceAll('-', '') })],
     now: () => w.clock.now,
     keyHint: () => material !== null,
-    openStartWindow: async () => null,
     onCycle: (r) => {
       if (r.pushed > 0) pushedAt.push(w.clock.now)
       for (const d of r.dropped) if (!droppedAt.has(d.key)) droppedAt.set(d.key, w.clock.now)

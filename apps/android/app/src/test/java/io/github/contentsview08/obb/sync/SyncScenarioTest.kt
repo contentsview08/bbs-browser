@@ -45,7 +45,6 @@ import io.github.contentsview08.obb.sync.engine.SyncTransport
 import io.github.contentsview08.obb.sync.engine.DriveRemoteOptions
 import io.github.contentsview08.obb.sync.engine.driveRemote
 import io.github.contentsview08.obb.sync.engine.CycleResult
-import io.github.contentsview08.obb.sync.engine.checkServerUrl
 import io.github.contentsview08.obb.sync.engine.hasLocalData
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -81,23 +80,10 @@ private const val INJECTED_DEVICE = "injected"
 
 private val URL_PARTS = Regex("https?://([^/?]+)([^?]*)(\\?.*)?")
 
-@Suppress("UNCHECKED_CAST")
-private class World(o: Map<String, Any?>, val store: String = "server") {
+private class World {
     var now = START
-    /** drive のときの置き場。許可証(人の操作の代わり)は drive でも server が出す */
-    val drive: FakeDrive? = if (store == "drive") FakeDrive { now } else null
-    val server = FakeSyncServer(
-        now = { now },
-        spaceLimit = (o["space_limit"] as Long?)?.toInt() ?: 100,
-        quotaRecords = (o["quota_records"] as Long?)?.toInt() ?: 50_000,
-        creationClosed = o["creation_closed"] == true,
-        ratePerMinute = null,
-        fullPullPerHour = null,
-        ticketTtlDays = o["ticket_ttl_days"] as Long? ?: 365,
-        powBits = o["pow_bits"] as Long? ?: 0,
-    )
-    /** 同期を始めるページを通した回数。人の操作の代わり */
-    var tickets = 0
+    /** 置き場(偽の Drive) */
+    val drive: FakeDrive = FakeDrive { now }
     val faults = ArrayList<Fault>()
     val log = ArrayList<LogEntry>()
 
@@ -198,47 +184,10 @@ private class Device(val name: String, val world: World, val skew: Long, keepDef
             onSend = null
             hook()
         }
-        world.drive?.let { return driveSend(it, req) }
-        val w = world
-        val m = URL_PARTS.matchEntire(req.url)!!
-        val pathOnly = m.groupValues[2]
-        val path = pathOnly + m.groupValues[3]
-        val parsed = req.body?.let { parseStrictJson(it) as Map<String, Any?> }
-        val requestId = parsed?.get("request_id") as String?
-        val secrets = (parsed?.get("records") as List<Map<String, Any?>>?)?.count { it["kind_tag"] == "s" } ?: 0
-        w.log += LogEntry(name, req.method, pathOnly, m.groupValues[1], requestId, secrets)
-        req.body?.let { w.sent += it }
-        if (!online) throw IllegalStateException("offline")
-        val f = w.faults.firstOrNull { it.times > 0 && (it.path == null || it.path == pathOnly) }
-        val real = FakeRequest(req.method, path, req.headers, req.body)
-        if (f != null && f.skip > 0) f.skip--
-        else if (f != null) {
-            f.times--
-            when (f.kind) {
-                "status" -> return SyncResponse(f.status!!, "{}")
-                "swap" -> {
-                    // 本物の別レコードの暗号文を、送った先頭のレコードの 409 として返す
-                    val sp = w.server.spaces.getValue(fakeSpaceIdOf(req.headers.getValue("Authorization").substring(7)))
-                    val first = ((parseStrictJson(req.body!!) as Map<String, Any?>)["records"] as List<Map<String, Any?>>)[0]["record_id"]
-                    return SyncResponse(200, canonicalJson(mapOf("results" to listOf(mapOf("record_id" to first, "status" to 409L, "record" to sp.records.getValue(f.other!!).toMap())), "epoch" to sp.epoch, "gc_floor" to sp.gcFloor)))
-                }
-                "unreachable" -> throw IllegalStateException("unreachable")
-                "redirect" -> return SyncResponse(302, "", mapOf("Location" to f.location!!))
-                "drop" -> {
-                    w.server.handle(real)
-                    throw IllegalStateException("dropped")
-                }
-                else -> {
-                    val epoch = w.server.spaces[fakeSpaceIdOf(req.headers.getValue("Authorization").substring(7))]?.epoch.orEmpty()
-                    return SyncResponse(f.status ?: 200, canonicalJson(f.body).replace("\$epoch", epoch))
-                }
-            }
-        }
-        val res = w.server.handle(real)
-        return SyncResponse(res.status, res.body, res.headers)
+        return driveSend(world.drive, req)
     }
 
-    /** Drive への要求。故障はサーバーの道(/changes・/records・/spaces・/head)を Drive の要求の種類に写して当てる */
+    /** Drive への要求。故障はシナリオの道(/changes・/records・/spaces・/head。前の同期サーバーの名残)を Drive の要求の種類に写して当てる */
     private fun driveSend(drive: FakeDrive, req: SyncRequest): SyncResponse {
         val w = world
         val m = URL_PARTS.matchEntire(req.url)!!
@@ -275,13 +224,6 @@ private class Device(val name: String, val world: World, val skew: Long, keepDef
         return drive.handle(req.method, req.url, req.headers, req.body)
     }
 
-    /** 同期を始めるページを通して許可証を受け取る。画面の手順の代わりなので通信の記録に入れない */
-    fun startPage(k: ByteArray): String {
-        world.tickets++
-        val res = world.server.handle(FakeRequest("POST", "/tickets", emptyMap(), canonicalJson(mapOf("turnstile" to "test-pass", "space_id" to spaceId(deriveKeys(k).authToken)))))
-        return (parseStrictJson(res.body) as Map<String, Any?>)["ticket"] as String
-    }
-
     // init で newEngine を呼ぶので、宣言の順に左右されない形にする
     val transport: SyncTransport get() = SyncTransport { send(it) }
 
@@ -298,8 +240,6 @@ private class Device(val name: String, val world: World, val skew: Long, keepDef
         engine = SyncEngine(
             db = sql,
             keyStore = keys,
-            transport = transport,
-            serverUrl = "https://sync.test",
             adapters = adapters,
             now = { now() },
             newDeviceId = { if (idCount++ == 0) name else "${name}_$idCount" },
@@ -310,7 +250,7 @@ private class Device(val name: String, val world: World, val skew: Long, keepDef
             jitter = { 0.5 },
             onState = { trace += it },
             io = Dispatchers.Unconfined,
-            remote = if (world.drive != null) driveRemote(DriveRemoteOptions(transport, { FAKE_DRIVE_TOKEN })) else null,
+            remote = driveRemote(DriveRemoteOptions(transport, { FAKE_DRIVE_TOKEN })),
         )
     }
 
@@ -620,22 +560,19 @@ private suspend fun runStep(w: World, s: Map<String, Any?>, label: String) {
             d.ops.ngChangeNow(diff, d.now())
         }
         "pair_first" -> {
-            val k = keyOf(s["device"] as String)
-            d!!.engine.pair(k, if (s["no_ticket"] == true) null else d.startPage(k))
-            d.sync()
+            d!!.engine.pair(keyOf(s["device"] as String))
+            if (s["no_sync"] != true) d.sync()
         }
         "pair_join" -> {
-            // QR とコピー用のコードの中身は K と許可証
+            // QR とコピー用のコードの中身は K(と Google のトークン。ここでは要らない)
             val from = w.devices.getValue(s["from"] as String).keys.value!!
-            // 手元に送るものがあれば確認が出る(SyncController.join と同じ条件。サーバーは 1 つなので URL の違いは起きない)。
-            // asks はその有無の期待、choice は答え。やめる(keep_local)なら鍵も書かず何も送らない
+            // 手元に送るものがあれば確認が出る(SyncController.join と同じ条件)。asks はその有無の期待、choice は答え。やめる(keep_local)なら鍵も書かず何も送らない
             val asks = hasLocalData(d!!.sql, d.adapters, AdapterContext(deriveKeys(from.k), "", d.now()), PRESET_URLS)
             s["asks"]?.let { assertEquals("$label: ${s["device"]} の参加の確認", it, asks) }
             if (asks && s["choice"] == "keep_local") return
-            d.engine.pair(from.k, from.ticket)
+            d.engine.pair(from.k)
             d.sync()
         }
-        "start_page" -> d!!.engine.setTicket(d.startPage(material().k))
         "sync" -> d!!.sync()
         "sync_auto" -> d!!.sync(false)
         "restart" -> d!!.newEngine()
@@ -646,9 +583,8 @@ private suspend fun runStep(w: World, s: Map<String, Any?>, label: String) {
             // 別の端末が権限系を送った状態。corrupt は開けない暗号文
             val keys = deriveKeys(material().k)
             val id = recordId(keys.kId, "secret", null, "", s["url"] as String)
-            // Drive では他の端末のセグメントとして置く
-            if (w.drive != null) w.drive.putRecord(spaceId(keys.authToken), INJECTED_DEVICE, mapOf("record_id" to id, "kind_tag" to "s", "schema_version" to 1L, "nonce" to toBase64Url(ByteArray(24)), "ciphertext" to toBase64Url(ByteArray(272))))
-            else w.server.injectRecord(spaceId(keys.authToken), id, "s", 1, false, toBase64Url(ByteArray(24)), toBase64Url(ByteArray(272)))
+            // 他の端末のセグメントとして置く
+            w.drive.putRecord(spaceId(keys.authToken), INJECTED_DEVICE, mapOf("record_id" to id, "kind_tag" to "s", "schema_version" to 1L, "nonce" to toBase64Url(ByteArray(24)), "ciphertext" to toBase64Url(ByteArray(272))))
         }
         "confirm" -> d!!.engine.resolveConfirm(s["choice"] as String)
         "offline" -> d!!.online = false
@@ -658,29 +594,15 @@ private suspend fun runStep(w: World, s: Map<String, Any?>, label: String) {
         "server_unreachable" -> w.faults += Fault(s, "unreachable")
         "server_redirect" -> w.faults += Fault(s, "redirect")
         "server_response" -> w.faults += Fault(s, "response")
-        "server_swap_conflict" -> {
-            if (w.drive != null) throw IllegalStateException("Drive には 409 がない")
-            val keys = deriveKeys(material().k)
-            val o = s["other"] as List<String>
-            w.faults += Fault("swap", 1, "/records", other = recordId(keys.kId, o[0], o[1], o[2]))
-        }
-        "server_delete_space" -> w.drive?.deleteSpace(spaceOfDevice()) ?: w.server.deleteSpace(spaceOfDevice())
-        "server_bump_epoch" -> w.drive?.bumpEpoch(spaceOfDevice()) ?: w.server.bumpEpoch(spaceOfDevice())
+        "server_delete_space" -> w.drive.deleteSpace(spaceOfDevice())
+        "server_bump_epoch" -> w.drive.bumpEpoch(spaceOfDevice())
         "server_inject" -> {
             val keys = deriveKeys(material().k)
             val rec = s["record"] as List<String?>
             val id = recordId(keys.kId, rec[0]!!, rec[1], rec.getOrNull(2), rec.getOrNull(3))
             val sid = spaceId(keys.authToken)
-            if (w.drive != null) {
-                val (nonce, ciphertext) = if (s["corrupt"] == true) toBase64Url(ByteArray(24)) to toBase64Url(ByteArray(272)) else sealPayload(keys, RecordContext(sid, id, "h", 1), s["payload"] as SyncPayload)
-                w.drive.putRecord(sid, INJECTED_DEVICE, mapOf("record_id" to id, "kind_tag" to "h", "schema_version" to 1L, "nonce" to nonce, "ciphertext" to ciphertext))
-            } else if (s["corrupt"] == true) {
-                w.server.injectRecord(sid, id, "h", 1, false, toBase64Url(ByteArray(24)), toBase64Url(ByteArray(272)))
-            } else {
-                val payload = s["payload"] as SyncPayload
-                val (nonce, ciphertext) = sealPayload(keys, RecordContext(sid, id, "h", 1), payload)
-                w.server.injectRecord(sid, id, "h", 1, payload["deleted"] == true, nonce, ciphertext)
-            }
+            val (nonce, ciphertext) = if (s["corrupt"] == true) toBase64Url(ByteArray(24)) to toBase64Url(ByteArray(272)) else sealPayload(keys, RecordContext(sid, id, "h", 1), s["payload"] as SyncPayload)
+            w.drive.putRecord(sid, INJECTED_DEVICE, mapOf("record_id" to id, "kind_tag" to "h", "schema_version" to 1L, "nonce" to nonce, "ciphertext" to ciphertext))
         }
         "db_fail" -> d!!.sql.failing += JdbcSyncSql.DbFail(s["match"] as String, (s["times"] as Long?)?.toInt() ?: 1)
         "tamper_device_id" -> d!!.sql.script("UPDATE sync_state SET value = 'copied' WHERE key = 'device_id'")
@@ -697,37 +619,8 @@ private suspend fun runStep(w: World, s: Map<String, Any?>, label: String) {
 private fun check(w: World, want: Map<String, Any?>, label: String) {
     for ((name, ev) in want) {
         val e = ev as Map<String, Any?>
-        if (name == "\$server" && w.drive != null) {
-            checkDrive(w, w.drive, e, label)
-            continue
-        }
         if (name == "\$server") {
-            e["spaces"]?.let { assertEquals("$label: サーバーの領域の数", (it as Long).toInt(), w.server.spaces.size) }
-            e["tickets"]?.let { assertEquals("$label: 同期を始めるページを通した回数", (it as Long).toInt(), w.tickets) }
-            e["hosts"]?.let { checkEq("$label: 通信先", it, w.log.map { l -> l.host }.distinct()) }
-            e["request_id_repeated"]?.let {
-                val ids = w.log.mapNotNull { l -> l.requestId }
-                assertEquals("$label: 同じ request_id の送り直し", it, ids.toSet().size < ids.size)
-            }
-            e["sent_lacks"]?.let { texts ->
-                for (text in texts as List<String>) assertEquals("$label: 送った本文に $text がない", false, w.sent.any { b -> b.contains(text) })
-            }
-            for ((dev, vv) in (e["of"] as Map<String, Any?>?).orEmpty()) {
-                val v = vv as Map<String, Any?>
-                val m = w.devices.getValue(dev).keys.value
-                val sp = m?.let { w.server.spaces[spaceId(deriveKeys(it.k).authToken)] }
-                v["exists"]?.let { assertEquals("$label: $dev の領域", it, sp != null) }
-                v["records"]?.let { assertEquals("$label: $dev の領域のレコード数", it, sp?.records?.size?.toLong()) }
-                v["head"]?.let { assertEquals("$label: $dev の領域の version", it, sp?.next) }
-                v["gc_floor"]?.let { assertEquals("$label: $dev の gc_floor", it, sp?.gcFloor) }
-                v["s_records"]?.let { assertEquals("$label: $dev の領域の権限系のレコード数", it, sp?.records.orEmpty().values.count { r -> r.kindTag == "s" }.toLong()) }
-                v["h_lacks"]?.let { texts ->
-                    // 履歴系の鍵で開けるものに、権限系の値が混ざっていない
-                    val k = deriveKeys(m!!.k)
-                    val opened = openRecords(k, spaceId(k.authToken), sp?.records.orEmpty().values.filter { r -> r.kindTag == "h" }.map { r -> r.toMap() })
-                    for (text in texts as List<String>) assertEquals("$label: $dev の履歴系に $text がない", false, opened.records.any { r -> canonicalJson(r.payload).contains(text) })
-                }
-            }
+            checkDrive(w, w.drive, e, label)
             continue
         }
         val d = w.devices.getValue(name)
@@ -768,8 +661,7 @@ private fun check(w: World, want: Map<String, Any?>, label: String) {
             val rows = d.sql.query("SELECT target, args FROM sync_ops")
             for (text in texts as List<String>) assertEquals("$at の sync_ops に $text がない", false, rows.any { r -> "${r["target"]} ${r["args"]}".contains(text) })
         }
-        if (w.drive != null) e["secrets_sent"]?.let { assertEquals("$at の送った権限系の数", (it as Long).toInt(), w.log.drop(w.mark).filter { l -> l.device == name }.flatMap { l -> l.secretIds }.toSet().size) }
-        else e["secrets_sent"]?.let { assertEquals("$at の送った権限系の数", (it as Long).toInt(), w.log.drop(w.mark).filter { l -> l.device == name }.sumOf { l -> l.secrets }) }
+        e["secrets_sent"]?.let { assertEquals("$at の送った権限系の数", (it as Long).toInt(), w.log.drop(w.mark).filter { l -> l.device == name }.flatMap { l -> l.secretIds }.toSet().size) }
         e["delete_urls"]?.let { checkEq("$at の削除ページ", it, d.sql.query("SELECT url, delete_url FROM uploads ORDER BY url").associate { r -> r["url"] as String to r["delete_url"] }) }
         e["kinds_lack"]?.let { kinds ->
             val rows = d.sql.query("SELECT DISTINCT kind FROM sync_records").map { r -> r["kind"] }
@@ -798,12 +690,9 @@ private fun check(w: World, want: Map<String, Any?>, label: String) {
         e["needs_apply"]?.let { assertEquals("$at の needs_apply", (it as Long).toInt(), d.count("FROM sync_records WHERE needs_apply = 1")) }
         e["state_rows"]?.let { assertEquals("$at の sync_state", (it as Long).toInt(), d.count("FROM sync_state")) }
         if (e.containsKey("last_error")) assertEquals("$at の last_error", e["last_error"], d.state("last_error"))
-        // Drive の since は端末の中だけの通番なので比べない
-        if (w.drive == null) e["since"]?.let { assertEquals("$at の since", it.toString(), d.state("since")) }
         if (e.containsKey("bad_counts")) assertEquals("$at の bad_counts", e["bad_counts"]?.let { canonicalJson(it) }, d.state("bad_counts"))
         e["inflight"]?.let { assertEquals("$at の push_inflight", it, d.state("push_inflight") != null) }
         e["device_id"]?.let { assertEquals("$at の device_id", it, d.state("device_id")) }
-        e["has_ticket"]?.let { assertEquals("$at の許可証", it, d.keys.value?.ticket != null) }
         e["keys"]?.let { assertEquals("$at の鍵", it, d.keys.value != null) }
         e["pending_confirm"]?.let { assertEquals("$at の pending_confirm", canonicalJson(it), d.state("pending_confirm")) }
         e["trace"]?.let { checkEq("$at の状態の順", it, d.trace) }
@@ -811,13 +700,9 @@ private fun check(w: World, want: Map<String, Any?>, label: String) {
         e["pushed"]?.let { assertEquals("$at の送信数", (it as Long).toInt(), d.last?.pushed) }
         e["conflicts"]?.let { assertEquals("$at の 409", (it as Long).toInt(), d.last?.conflicts) }
         if (e.containsKey("skipped")) assertEquals("$at の skipped", e["skipped"], d.last?.skipped)
-        // 要求の数え方は置き場で違う。Drive では「通信しない」だけを比べる
-        if (w.drive != null) (e["requests"] as Map<String, Any?>?)?.let {
+        // 要求の数え方は前の同期サーバーの形なので、「通信しない」だけを比べる
+        (e["requests"] as Map<String, Any?>?)?.let {
             if (it.isEmpty()) checkEq("$at の通信", emptyList<String>(), w.log.drop(w.mark).filter { l -> l.device == name }.map { l -> "${l.method} ${l.path}" })
-        } else e["requests"]?.let {
-            val seen = LinkedHashMap<String, Long>()
-            for (l in w.log.drop(w.mark)) if (l.device == name) seen.merge("${l.method} ${l.path}", 1L, Long::plus)
-            checkEq("$at の通信", it, seen)
         }
     }
 }
@@ -827,7 +712,6 @@ private fun check(w: World, want: Map<String, Any?>, label: String) {
 private fun checkDrive(w: World, drive: FakeDrive, e: Map<String, Any?>, label: String) {
     e["spaces"]?.let { assertEquals("$label: Drive の領域の数", (it as Long).toInt(), drive.spaceCount()) }
     e["spaces_at_most"]?.let { assertEquals("$label: Drive の領域の数の上限", true, drive.spaceCount() <= (it as Long).toInt()) }
-    e["tickets"]?.let { assertEquals("$label: 同期を始めるページを通した回数", (it as Long).toInt(), w.tickets) }
     e["hosts"]?.let { hosts -> checkEq("$label: 通信先", (hosts as List<String>).map { h -> if (h == "sync.test") FAKE_DRIVE_HOST else h }, w.log.map { l -> l.host }.distinct()) }
     e["sent_lacks"]?.let { texts ->
         for (text in texts as List<String>) assertEquals("$label: 送った本文に $text がない", false, w.sent.any { b -> b.contains(text) })
@@ -864,14 +748,10 @@ private fun atMost(label: String, got: Int, max: Any?) {
 
 private class RunResult(val digests: Map<String, String>, val data: Map<String, String>)
 
+/** 偽の Drive で流す。digests は同期の表まで含めた端末ごとの値、data は今のデータ(画面が読むもの)だけ */
 @Suppress("UNCHECKED_CAST")
-private suspend fun runScenario(c: Map<String, Any?>): Map<String, String> = runScenarioOn("server", c).digests
-
-/** 置き場を選んで流す。data は今のデータだけの digest(置き場によらず同じになるはずのもの) */
-@Suppress("UNCHECKED_CAST")
-private suspend fun runScenarioOn(store: String, c: Map<String, Any?>): RunResult {
-    (c["stores"] as List<String>?)?.let { if (store !in it) throw IllegalStateException("${c["name"]} は $store では流さない: ${c["store_note"] ?: ""}") }
-    val w = World(c["server"] as Map<String, Any?>? ?: emptyMap(), store)
+private suspend fun runScenario(c: Map<String, Any?>): RunResult {
+    val w = World()
     w.retentionDays = (c["retention_days"] as Long?)?.toInt() ?: 0
     val skews = c["skew_ms"] as Map<String, Long>? ?: emptyMap()
     for (name in c["devices"] as List<String>) w.devices[name] = Device(name, w, skews[name] ?: 0, c["keep_defaults"] == true)
@@ -920,61 +800,22 @@ private suspend fun runScenarioOn(store: String, c: Map<String, Any?>): RunResul
 class SyncScenarioTest {
     private fun load(file: String) = parseStrictJson(javaClass.classLoader!!.getResourceAsStream(file)!!.readBytes().toString(Charsets.UTF_8))
 
+    /** 共通シナリオと乱数のシナリオ(順序・重複・中断を乱数で作った手順)。同期の表の digest まで PC(Drive)と同じになる */
     @Test fun 共通シナリオがPCと同じ結果になる() = runBlocking {
-        val scenarios = (load("sync-client.json") as List<Map<String, Any?>>).filter { c -> (c["stores"] as List<String>?)?.contains("server") != false }
-        val digests = load("sync-client-digests.json") as Map<String, Map<String, String>>
-        val fails = ArrayList<String>()
-        for (c in scenarios) {
-            val name = c["name"] as String
-            try {
-                val got = runScenario(c)
-                if (canonicalJson(got) != canonicalJson(digests[name])) fails += "$name: digest が PC と違う"
-            } catch (e: Throwable) {
-                fails += "$name: ${e.message ?: e}"
-            }
-        }
-        assertEquals(true, scenarios.size >= 11)
-        if (fails.isNotEmpty()) fail("${scenarios.size} 件のうち ${fails.size} 件が違う\n" + fails.joinToString("\n"))
-    }
-
-    /** 順序・重複・中断を乱数で作った手順。digest まで PC と同じになる */
-    @Test fun 乱数のシナリオがPCと同じ結果になる() = runBlocking {
-        val scenarios = load("sync-client-random.json") as List<Map<String, Any?>>
-        val digests = load("sync-client-digests.json") as Map<String, Map<String, String>>
-        val fails = ArrayList<String>()
-        for (c in scenarios) {
-            val name = c["name"] as String
-            try {
-                val got = runScenario(c)
-                if (canonicalJson(got) != canonicalJson(digests[name])) fails += "$name: digest が PC と違う"
-            } catch (e: Throwable) {
-                fails += "$name: ${e.message ?: e}"
-            }
-        }
-        assertEquals(20, scenarios.size)
-        if (fails.isNotEmpty()) fail("${scenarios.size} 件のうち ${fails.size} 件が違う\n" + fails.joinToString("\n"))
-    }
-
-    /** 同じシナリオを偽の Drive で流す。今のデータはサーバーと同じになり、同期の表まで PC の Drive の digest と同じになる */
-    @Test fun 共通シナリオがDriveでもPCと同じ結果になる() = runBlocking {
         val scenarios = (load("sync-client.json") as List<Map<String, Any?>>) + (load("sync-client-random.json") as List<Map<String, Any?>>)
         val digests = load("sync-client-digests-drive.json") as Map<String, Map<String, String>>
-        val onDrive = scenarios.filter { c -> (c["stores"] as List<String>?)?.contains("drive") != false }
         val fails = ArrayList<String>()
-        for (c in onDrive) {
+        for (c in scenarios) {
             val name = c["name"] as String
             try {
-                val drive = runScenarioOn("drive", c)
-                // Drive だけのシナリオは比べる相手がない
-                val server = if ((c["stores"] as List<String>?)?.contains("server") != false) runScenarioOn("server", c) else null
-                if (server != null && canonicalJson(drive.data) != canonicalJson(server.data)) fails += "$name: 今のデータがサーバーと違う"
-                else if (canonicalJson(drive.digests) != canonicalJson(digests[name])) fails += "$name: digest が PC と違う"
+                val got = runScenario(c)
+                if (canonicalJson(got.digests) != canonicalJson(digests[name])) fails += "$name: digest が PC と違う"
             } catch (e: Throwable) {
                 fails += "$name: ${e.message ?: e}"
             }
         }
-        assertEquals(digests.size, onDrive.size)
-        if (fails.isNotEmpty()) fail("${onDrive.size} 件のうち ${fails.size} 件が違う\n" + fails.joinToString("\n"))
+        assertEquals(digests.size, scenarios.size)
+        if (fails.isNotEmpty()) fail("${scenarios.size} 件のうち ${fails.size} 件が違う\n" + fails.joinToString("\n"))
     }
 
     @Test fun 五千スレと五千件の書き込みを持つ二台が合流する() = runBlocking {
@@ -1035,14 +876,6 @@ class SyncScenarioTest {
                 else -> v as Double
             }
             assertEquals(b.toString(), b["ms"], SyncConfig.backoffDelayMs((b["attempt"] as Long).toInt(), j))
-        }
-        for (u in cfg["server_url"] as List<Map<String, Any?>>) {
-            val got = try {
-                checkServerUrl(u["url"] as String, u["allow_localhost"] == true)
-            } catch (_: Exception) {
-                null
-            }
-            assertEquals(u["url"].toString(), u["ok"], got)
         }
     }
 }

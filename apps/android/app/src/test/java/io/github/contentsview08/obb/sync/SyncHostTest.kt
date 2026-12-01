@@ -343,7 +343,7 @@ class SyncHostTest {
         val (g, _) = google()
         val d = Device(g, { clock })
         // 前の版でサーバーの同期を使っていた状態(鍵は K と許可証、置き場の印がない)
-        d.keys.value = SyncKeyMaterial(k, "old_device_id_00000000", "v1.ticket")
+        d.keys.value = SyncKeyMaterial(k, "old_device_id_00000000")
         d.db.batch(listOf(
             io.github.contentsview08.obb.sync.engine.setState("enabled", "1"),
             io.github.contentsview08.obb.sync.engine.setState("phase", "idle"),
@@ -369,7 +369,7 @@ class SyncHostTest {
 
     /** 前の版でサーバーの同期を使っていた状態(鍵は K と許可証、置き場の印がない) */
     private suspend fun serverDevice(d: Device) {
-        d.keys.value = SyncKeyMaterial(k, "old_device_id_00000000", "v1.ticket")
+        d.keys.value = SyncKeyMaterial(k, "old_device_id_00000000")
         d.db.batch(listOf(
             io.github.contentsview08.obb.sync.engine.setState("enabled", "1"),
             io.github.contentsview08.obb.sync.engine.setState("phase", "idle"),
@@ -378,15 +378,16 @@ class SyncHostTest {
         ))
     }
 
-    @Test fun クライアントのない版ではサーバーで使っていた端末を戻さない() = runBlocking {
+    @Test fun クライアントのない版でもサーバーで使っていた端末を戻す() = runBlocking {
         val (g, _) = google()
         val d = Device(g, { clock }, client = null)
         serverDevice(d)
         d.ctl.startup()
-        assertTrue(d.keys.value != null)
+        assertNull(d.keys.value)
         val st = d.ctl.status()
-        assertTrue(st.enabled)
-        assertNull(st.lastError)
+        assertFalse(st.enabled)
+        assertEquals(SERVER_SYNC_ENDED, st.lastError)
+        assertEquals(GOOGLE_UNAVAILABLE, st.driveUnavailable)
         assertEquals(0, g.drive.files.size)
     }
 
@@ -468,10 +469,6 @@ class SyncHostTest {
         assertEquals(before, g.drive.calls["files.list"] ?: 0)
     }
 
-    @Test fun サーバーのURLはPCと同じ() {
-        assertEquals(JSONObject(File("../../../packages/sync/server-url.json").readText()).getString("default"), SyncConfig.SERVER_URL)
-    }
-
     @Test fun やめると鍵とトークンを手元から消し取り消しは送らない() = runBlocking {
         val (g, code) = google()
         val d = Device(g, { clock })
@@ -542,24 +539,6 @@ class SyncHostTest {
         }
     }
 
-    @Test fun ペアリングのコードは共通テストのとおり() {
-        val cases = JSONArray(resource("sync-pairing.json"))
-        for (i in 0 until cases.length()) {
-            val c = cases.getJSONObject(i)
-            val allow = c.optBoolean("allow_localhost", false)
-            if (c.has("error")) {
-                val e = assertThrows(c.getString("name"), SyncApiError::class.java) { parsePairingCode(c.getString("code"), allow) }
-                assertEquals(c.getString("name"), c.getString("error"), e.kind)
-                continue
-            }
-            val p = parsePairingCode(c.getString("code"), allow)
-            assertArrayEquals(c.getString("name"), fromHex(c.getString("k_hex")), p.k)
-            assertEquals(c.getString("server_url"), p.serverUrl)
-            assertEquals(c.getString("ticket"), p.ticket)
-            if (c.optBoolean("encode")) assertEquals(c.getString("code"), encodePairingCode(p))
-        }
-    }
-
     @Test fun 画面の言葉がPCと同じ() {
         val ui = JSONObject(resource("sync-ui.json"))
         fun table(o: JSONObject) = o.keys().asSequence().associateWith { o.getString(it) }
@@ -601,14 +580,12 @@ class SyncHostTest {
         val store = WrappedSyncKeyStore(wrap, blob)
         assertNull(store.load())
         val k = ByteArray(32) { 5 }
-        store.save(SyncKeyMaterial(k, "dev", "v1.x"))
+        store.save(SyncKeyMaterial(k, "dev", "1//0e-google"))
         assertFalse(blob.value!!.contains(toBase64Url(k)))
         val m = store.load()!!
         assertArrayEquals(k, m.k)
         assertEquals("dev", m.deviceId)
-        assertEquals("v1.x", m.ticket)
-        store.save(SyncKeyMaterial(k, "dev", null))
-        assertNull(store.load()!!.ticket)
+        store.save(SyncKeyMaterial(k, "dev"))
         wrap.broken = true
         assertNull(store.load())
         wrap.broken = false
@@ -629,11 +606,6 @@ class SyncHostTest {
         assertTrue(manifest.contains("""android:dataExtractionRules="@xml/data_extraction_rules""""))
         val rules = File("src/main/res/xml/data_extraction_rules.xml").readText()
         assertEquals(2, Regex("""path="$SYNC_KEY_PREFS\.xml"""").findAll(rules).count())
-    }
-
-    @Test fun 既定のURLはhttpsで検査を通る() {
-        val url = JSONObject(File("../../../packages/sync/server-url.json").readText()).getString("default")
-        assertEquals(url, io.github.contentsview08.obb.sync.engine.checkServerUrl(url))
     }
 
     @Test fun QRを書いて読める() {

@@ -1,16 +1,7 @@
-// 画面に出す文。スマホ版の SyncController.kt と packages/conformance/sync-ui.json で揃える
-const TICKET_AGAIN = '同期を続けるには、もう一度確認が必要です。この端末のデータはそのまま使えます。'
-
+// 画面に出す文。スマホ版の SyncPairing.kt(SyncText)と packages/conformance/sync-ui.json で揃える
 const MESSAGES: Record<string, string> = {
   auth_failed: 'この端末の鍵が使えなくなりました。もう一度つないでください。',
-  capacity_full: '同期は満員です。枠が空くまで作れません。この端末のデータはそのまま使えます。',
-  creation_closed: '同期の新規作成を止めています。この端末のデータはそのまま使えます。',
-  ticket_required: TICKET_AGAIN,
-  ticket_expired: TICKET_AGAIN,
-  ticket_invalid: TICKET_AGAIN,
-  bad_ticket: '確認の結果を受け取れませんでした。もう一度お試しください。',
   key_store_unavailable: 'この環境では鍵を安全に保存できないため、同期を使えません。',
-  bad_url: 'サーバーの URL が正しくありません。https の URL だけを使えます。',
   bad_code: 'コードが正しくありません。',
   already_on: '同期を使っています。先にこの端末で同期をやめてください。',
   cancelled: '同期を始めるのをやめました。',
@@ -37,6 +28,7 @@ export const DRIVE_MESSAGES: Readonly<Record<string, string>> = {
   google_login_failed: 'Google のログインに失敗しました。もう一度お試しください。',
   google_pairing_failed: 'このコードの Google の接続は使えなくなっています。同期している端末で「端末を追加」を出し直してください。',
   drive_quota: 'Google ドライブの容量がいっぱいなので、送るのを待っています。ドライブに空きを作ると、1 時間ほどで続きを送ります。この端末のデータはそのまま使えます。',
+  server_code: '前の同期サーバーのコードです。同期は Google ドライブだけになりました。同期している端末で「端末を追加」を出し直してください。',
   server_sync_ended: '同期サーバーでの同期は終わったので、この端末の同期をやめた状態に戻しました。Google でログインして同期を始め直してください。この端末のデータはそのまま使えます。',
 }
 
@@ -74,9 +66,7 @@ export const SYNC_LABELS = {
   secret_note: '既定はオフです。オフの間は、この端末からサーバーへ送らず、届いても読みません。',
   advanced: '詳しい設定',
   leave_ask: 'この端末の鍵と同期の表を消します。この端末のお気に入りは消えません。サーバーのデータはそのままです。',
-  server_ask: '新しいサーバーに認証の情報を送ります。',
   join_ask: 'この端末の閲覧履歴・お気に入り・書き込み履歴・自分のレスの印・上げた画像の履歴・設定が、この同期へ送られます。相手の鍵で読めるので、自分の端末の QR 以外は読まないでください。',
-  join_ask_server: '同期サーバー: {host}(ふだんと違います)',
   join_ok: '参加する',
   join_cancel: 'やめる',
   search_note: '履歴・お気に入り・NG などを別の端末と同期(端末を追加・コードで参加)',
@@ -85,7 +75,6 @@ export const SYNC_LABELS = {
   join: 'コードで参加',
   sync_now: '今すぐ同期',
   leave: 'この端末で同期をやめる',
-  server_url: 'サーバーの URL',
   status_space: '領域',
   status_pending: '送信待ち',
   status_error: '最後のエラー',

@@ -93,7 +93,7 @@ export function clearMediaCache(): Promise<MediaCacheUsage> {
   return invoke<MediaCacheUsage>('media_cache_clear')
 }
 
-/** 1 枚だけキャッシュから消す(サムネイルの右クリック「再読み込み」。消してから取り直す) */
-export function removeMediaCache(url: string): Promise<boolean> {
-  return invoke<boolean>('media_cache_remove', { url })
+/** 1 枚だけキャッシュから消す(サムネイルの右クリック「再読み込み」。消してから取り直す)。消した大きさ(バイト。なければ 0) */
+export function removeMediaCache(url: string): Promise<number> {
+  return invoke<number>('media_cache_remove', { url })
 }

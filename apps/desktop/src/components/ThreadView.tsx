@@ -5,6 +5,7 @@
 // - 書き込み欄は下か右に置き、境界をドラッグして大きさを変えられる
 
 import { removeMediaCache, saveImage, type SaveThread } from '../host/saveImage'
+import { THUMB_RELOAD_EVENT } from './MediaFailed'
 import { countIconKeys, iconKeyOf, watchoiOf } from '../utils/watchoi'
 import { isMobile } from '../utils/platform'
 import { useHideOnScroll } from '../hooks/useHideOnScroll'
@@ -2151,13 +2152,10 @@ export default function ThreadView(props: Props) {
         // サムネイルの右クリック「再読み込み」。キャッシュから消して、そのサムネイルを取り直す(img の src を付け直す)
         onRemoveCache: (url) => {
           removeMediaCache(url).then(
-            (removed) => {
-              // 同じ src を付け直しても WebView がメモリの絵を使い回すことがあるので、問い合わせを足して別の要求にする(Rust 側は path だけを見る)
-              for (const img of listRef.current?.querySelectorAll<HTMLImageElement>(`img[data-media-url="${CSS.escape(url)}"]`) ?? []) {
-                const base = img.src.replace(/[?&]reload=\d+$/, '')
-                img.src = `${base}${base.includes('?') ? '&' : '?'}reload=${Date.now()}`
-              }
-              props.onNotice?.({ icon: 'refresh', title: removed ? '画像を読み直します' : 'この画像はキャッシュになかったので読み直します', body: url })
+            (bytes) => {
+              // サムネイルの部品(ThumbImage)に合図して、読み込み中の印を出しながら別の要求で取り直してもらう
+              for (const el of listRef.current?.querySelectorAll<HTMLElement>(`[data-media-url="${CSS.escape(url)}"]`) ?? []) el.dispatchEvent(new Event(THUMB_RELOAD_EVENT))
+              props.onNotice?.({ icon: 'refresh', title: bytes > 0 ? `キャッシュから ${formatKb(bytes)} を消して読み直しています` : 'キャッシュになかったので読み直しています', body: url })
             },
             (e: unknown) => props.onNotice?.({ icon: 'error', title: '読み直せませんでした', body: e instanceof Error ? e.message : String(e) }),
           )
@@ -2941,4 +2939,9 @@ export default function ThreadView(props: Props) {
       )}
     </main>
   )
+}
+
+/** バイト数を KB・MB で(通知の文) */
+function formatKb(bytes: number): string {
+  return bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }

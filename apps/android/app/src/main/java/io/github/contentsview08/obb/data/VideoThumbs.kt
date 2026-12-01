@@ -78,6 +78,20 @@ object VideoThumbs {
         }
     }
 
+    /** 使っている量(バイト)と枚数 */
+    fun usage(): Pair<Long, Int> {
+        if (!::dir.isInitialized) return 0L to 0
+        val files = dir.listFiles()?.toList() ?: return 0L to 0
+        return files.sumOf { it.length() } to files.size
+    }
+
+    /** 全部消す(設定の「キャッシュを消す」)。IO で呼ぶ */
+    suspend fun clearAll() {
+        if (!::dir.isInitialized) return
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { dir.listFiles()?.forEach { it.delete() } }
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { for (c in states.values) c.value = null }
+    }
+
     private fun extract(url: String): File? {
         val r = MediaMetadataRetriever()
         try {

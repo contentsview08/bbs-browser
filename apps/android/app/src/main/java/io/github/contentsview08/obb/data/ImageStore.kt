@@ -202,6 +202,31 @@ object ImageStore {
         start(url, viewer)
     }
 
+    /** 1 枚だけキャッシュから消し、出している所はすぐ取り直す(サムネイルの長押し)。画面のスレッドから呼ぶ */
+    fun remove(url: String) {
+        if (stateOf(url) is State.Queued || stateOf(url) is State.Loading) lanes.cancel(url, null)
+        cell(url).value = State.Queued
+        val f = fileOf(url)
+        scope.launch {
+            f.delete()
+            withContext(Dispatchers.Main) { cell(url).value = null; request(url, retry = true) }
+        }
+    }
+
+    /** 使っている量(バイト)と枚数(途中のファイルは数えない) */
+    fun usage(): Pair<Long, Int> {
+        if (!::dir.isInitialized) return 0L to 0
+        val files = dir.listFiles()?.filter { !it.name.endsWith(".part") } ?: return 0L to 0
+        return files.sumOf { it.length() } to files.size
+    }
+
+    /** 全部消す(設定の「キャッシュを消す」)。出している画像は「押して読み込む」の形になる。IO で呼ぶ */
+    suspend fun clearAll() {
+        if (!::dir.isInitialized) return
+        withContext(Dispatchers.IO) { dir.listFiles()?.forEach { it.delete() } }
+        withContext(Dispatchers.Main) { for (c in states.values) if (c.value is State.Done) c.value = State.Canceled }
+    }
+
     /** 待っている・取っている画像をやめる。画面のスレッドから呼ぶ */
     fun cancel(url: String) {
         val s = stateOf(url)

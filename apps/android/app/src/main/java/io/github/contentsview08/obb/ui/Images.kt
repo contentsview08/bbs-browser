@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
@@ -169,13 +171,33 @@ internal fun Thumbnail(url: String, autoLoad: Boolean, onOpen: (String) -> Unit,
         }
     }
     val view = androidx.compose.ui.platform.LocalView.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // 読み終えた画像の長押し: キャッシュから消す・URL をコピー。読んでいる間の長押しは取り消し
+    val done by remember(url) { androidx.compose.runtime.derivedStateOf { io.github.contentsview08.obb.data.ImageStore.stateOf(url) is io.github.contentsview08.obb.data.ImageStore.State.Done } }
+    var menu by remember { mutableStateOf(false) }
     Box(
         box.combinedClickable(
-            onLongClick = if (loading) ({ Haptics.longPress(view); io.github.contentsview08.obb.data.ImageStore.cancel(url) }) else null,
+            onLongClick = when {
+                loading -> ({ Haptics.longPress(view); io.github.contentsview08.obb.data.ImageStore.cancel(url) })
+                done -> ({ Haptics.longPress(view); menu = true })
+                else -> null
+            },
             onClick = { onOpen(url) },
         ),
         contentAlignment = Alignment.Center,
     ) {
+        androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Text("キャッシュから消す") },
+                leadingIcon = { Icon(Icons.Filled.DeleteSweep, null) },
+                onClick = { menu = false; io.github.contentsview08.obb.data.ImageStore.remove(url) },
+            )
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Text("URL をコピー") },
+                leadingIcon = { Icon(Icons.Filled.Link, null) },
+                onClick = { menu = false; copyText(context, url) },
+            )
+        }
         StoredImage(url, Modifier.matchParentSize(), blurred = blurred)
         if (play && !blurred) Icon(Icons.Filled.PlayCircle, "動画", tint = Color.White, modifier = Modifier.size(36.dp).background(Color.Black.copy(alpha = 0.35f), CircleShape))
         if (blurred) Text("グロ注意", Modifier.background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp), color = Color.White, fontSize = 11.sp)

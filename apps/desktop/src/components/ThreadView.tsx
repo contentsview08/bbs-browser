@@ -4,7 +4,7 @@
 // - 新着は若い番号から順に出して光らせる
 // - 書き込み欄は下か右に置き、境界をドラッグして大きさを変えられる
 
-import { saveImage, type SaveThread } from '../host/saveImage'
+import { removeMediaCache, saveImage, type SaveThread } from '../host/saveImage'
 import { countIconKeys, iconKeyOf, watchoiOf } from '../utils/watchoi'
 import { isMobile } from '../utils/platform'
 import { useHideOnScroll } from '../hooks/useHideOnScroll'
@@ -2146,6 +2146,20 @@ export default function ThreadView(props: Props) {
           saveImage(url, saveTo, p.no).then(
             (r) => props.onNotice?.({ icon: 'download', title: '画像を保存しました', body: r.path }),
             (e: unknown) => props.onNotice?.({ icon: 'error', title: '画像を保存できませんでした', body: e instanceof Error ? e.message : String(e) }),
+          )
+        },
+        // サムネイルの右クリック「キャッシュから消す」。消したら、そのサムネイルを取り直す(img の src を付け直す)
+        onRemoveCache: (url) => {
+          removeMediaCache(url).then(
+            (removed) => {
+              for (const img of listRef.current?.querySelectorAll<HTMLImageElement>(`img[data-media-url="${CSS.escape(url)}"]`) ?? []) {
+                const src = img.src
+                img.src = ''
+                img.src = src
+              }
+              props.onNotice?.({ icon: 'delete_sweep', title: removed ? '画像をキャッシュから消しました' : 'この画像はキャッシュにありません', body: url })
+            },
+            (e: unknown) => props.onNotice?.({ icon: 'error', title: 'キャッシュを消せませんでした', body: e instanceof Error ? e.message : String(e) }),
           )
         },
         toNo: (n: number) => d().resolveAnchor(n),

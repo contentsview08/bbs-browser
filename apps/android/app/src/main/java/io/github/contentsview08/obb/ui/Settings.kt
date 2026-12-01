@@ -87,6 +87,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import kotlinx.coroutines.launch
+import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -879,6 +882,28 @@ private fun MediaPage(vm: AppViewModel) {
         // 大きさは 8dp ずつ。動かすと下の枠がその大きさになる
         SliderRow("大きさ", p.postThumbSize.toFloat(), 56f..200f, steps = 17, label = "${p.postThumbSize}dp") { p.postThumbSize = snapInt(it, 8).coerceIn(56, 200) }
         ThumbSample(p.postThumbSize)
+    }
+    // 一度読んだ画像と動画のサムネイルは手元に置く(画像 300 MB を超えると古いものから消す)。ここでまとめて消せる。1 枚だけならサムネイルの長押し
+    var cacheUsage by remember { mutableStateOf<Pair<Long, Int>?>(null) }
+    var cacheSeq by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    LaunchedEffect(cacheSeq) {
+        cacheUsage = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val a = io.github.contentsview08.obb.data.ImageStore.usage()
+            val b = io.github.contentsview08.obb.data.VideoThumbs.usage()
+            (a.first + b.first) to (a.second + b.second)
+        }
+    }
+    Group("キャッシュ", note = "一度読んだ画像と動画のサムネイルを手元に置き、次からは取り直しません。画像は 300 MB を超えると古いものから消えます。1 枚だけ消すには、読み終えたサムネイルを長押し") {
+        InfoRow("使っている量", cacheUsage?.let { (bytes, n) -> "${formatBytes(bytes)}($n 枚)" } ?: "数えています…")
+        val scope = rememberCoroutineScope()
+        ActionRow("画像と動画のキャッシュを消す", Icons.Filled.DeleteSweep, danger = true) {
+            scope.launch {
+                io.github.contentsview08.obb.data.ImageStore.clearAll()
+                io.github.contentsview08.obb.data.VideoThumbs.clearAll()
+                cacheSeq++
+                vm.toast = "画像と動画のキャッシュを消しました"
+            }
+        }
     }
     if (LocalAdvanced.current) Group("グロ注意", note = "この言葉を含むレスと、そのアンカー先の画像を、押すまでぼかします") {
         SwitchRow("グロ注意の画像をぼかす", p.blurGross) { p.blurGross = it }
@@ -1908,3 +1933,10 @@ private fun InfoRow(label: String, value: String) {
 /** 設定の行(ほかのファイルのページから使う) */
 @Composable
 internal fun NavRowPublic(icon: ImageVector, color: Color, label: String, desc: String?, onClick: () -> Unit) = NavRow(icon, color, label, desc = desc, onClick = onClick)
+
+/** バイト数の見せ方(KB・MB・GB の小数 1 桁) */
+private fun formatBytes(bytes: Long): String = when {
+    bytes < 1024 * 1024 -> "%.1f KB".format(bytes / 1024.0)
+    bytes < 1024L * 1024 * 1024 -> "%.1f MB".format(bytes / 1024.0 / 1024)
+    else -> "%.2f GB".format(bytes / 1024.0 / 1024 / 1024)
+}

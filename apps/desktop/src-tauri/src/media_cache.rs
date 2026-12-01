@@ -359,18 +359,18 @@ impl MediaCache {
         MediaCacheUsage { bytes: files.iter().map(|f| f.size).sum(), files: files.len() }
     }
 
-    /// 1 枚だけキャッシュから消す(サムネイルの右クリック)。次に見るときは取り直す。あったかどうかを返す
-    pub fn remove(&self, url: &str) -> bool {
+    /// 1 枚だけキャッシュから消す(サムネイルの右クリック「再読み込み」)。消した大きさを返す(なければ 0)
+    pub fn remove(&self, url: &str) -> u64 {
         let path = self.path_of(url);
         let size = std::fs::metadata(&path).map_or(0, |m| m.len());
-        let removed = std::fs::remove_file(&path).is_ok();
-        if removed {
-            let mut total = self.total.lock().unwrap();
-            if let Some(t) = *total {
-                *total = Some(t.saturating_sub(size));
-            }
+        if std::fs::remove_file(&path).is_err() {
+            return 0;
         }
-        removed
+        let mut total = self.total.lock().unwrap();
+        if let Some(t) = *total {
+            *total = Some(t.saturating_sub(size));
+        }
+        size
     }
 
     pub fn clear(&self) -> MediaCacheUsage {
@@ -662,7 +662,7 @@ pub async fn media_cache_usage(cache: tauri::State<'_, Arc<MediaCache>>) -> Resu
 }
 
 #[tauri::command]
-pub async fn media_cache_remove(cache: tauri::State<'_, Arc<MediaCache>>, url: String) -> Result<bool, String> {
+pub async fn media_cache_remove(cache: tauri::State<'_, Arc<MediaCache>>, url: String) -> Result<u64, String> {
     let cache = cache.inner().clone();
     tauri::async_runtime::spawn_blocking(move || cache.remove(&url)).await.map_err(|e| e.to_string())
 }

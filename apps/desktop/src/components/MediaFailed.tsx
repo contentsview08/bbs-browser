@@ -9,11 +9,27 @@ import { FloatingMenu, menuPosAt, type MenuPos } from './PostMenu'
 /** 読み込みをやめたサムネイル。スクロールでレスを作り直しても、勝手に読み直さない */
 const canceledThumbs = new Set<string>()
 
+/** サムネイルの「再読み込み」の合図(ThreadView がキャッシュから消したあとに、[data-media-url] の要素へ投げる) */
+export const THUMB_RELOAD_EVENT = 'obb-thumb-reload'
+
 /** サムネイルの中の画像。読めなければ理由の代わりに印を出し、押すと取り直す(ビューアーは開かない) */
 export function ThumbImage(props: { src: string; className: string }) {
   const [state, setState] = useState<'loading' | 'done' | 'failed' | 'canceled'>(() => (canceledThumbs.has(props.src) ? 'canceled' : 'loading'))
   const [attempt, setAttempt] = useState(0)
+  /** 再読み込み(キャッシュから消して取り直す)の回数。0 でなければ src に問い合わせを足して、WebView がメモリの絵を使い回さないようにする */
+  const [reload, setReload] = useState(0)
   const imgRef = useRef<HTMLImageElement>(null)
+  // 親のサムネイルのボタン([data-media-url])に ThreadView が投げる合図(THUMB_RELOAD_EVENT)で取り直す
+  useEffect(() => {
+    const holder = imgRef.current?.closest('[data-media-url]')
+    if (!holder) return
+    const onReload = () => {
+      setState('loading')
+      setReload(Date.now())
+    }
+    holder.addEventListener(THUMB_RELOAD_EVENT, onReload)
+    return () => holder.removeEventListener(THUMB_RELOAD_EVENT, onReload)
+  }, [state])
   const [menu, setMenu] = useState<MenuPos>()
   const closeMenu = useCallback(() => setMenu(undefined), [])
   const cancel = () => {
@@ -78,8 +94,8 @@ export function ThumbImage(props: { src: string; className: string }) {
       {state === 'loading' && menu && <FloatingMenu pos={menu} items={[{ label: '読み込みをやめる', icon: 'cancel', onClick: cancel }]} onClose={closeMenu} />}
       <img
         ref={imgRef}
-        key={attempt}
-        src={mediaSrc(props.src)}
+        key={`${attempt}:${reload}`}
+        src={reload === 0 ? mediaSrc(props.src) : `${mediaSrc(props.src)}${mediaSrc(props.src).includes('?') ? '&' : '?'}reload=${reload}`}
         alt=""
         loading="lazy"
         referrerPolicy="no-referrer"

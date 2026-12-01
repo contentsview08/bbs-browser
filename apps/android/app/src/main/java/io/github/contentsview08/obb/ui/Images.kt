@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayCircle
-import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Column
@@ -172,7 +171,7 @@ internal fun Thumbnail(url: String, autoLoad: Boolean, onOpen: (String) -> Unit,
     }
     val view = androidx.compose.ui.platform.LocalView.current
     val context = androidx.compose.ui.platform.LocalContext.current
-    // 読み終えた画像の長押し: キャッシュから消す・URL をコピー。読んでいる間の長押しは取り消し
+    // 読み終えた画像の長押し: 再読み込み(キャッシュから消して取り直す)・URL をコピー。読んでいる間の長押しは取り消し
     val done by remember(url) { androidx.compose.runtime.derivedStateOf { io.github.contentsview08.obb.data.ImageStore.stateOf(url) is io.github.contentsview08.obb.data.ImageStore.State.Done } }
     var menu by remember { mutableStateOf(false) }
     Box(
@@ -187,9 +186,10 @@ internal fun Thumbnail(url: String, autoLoad: Boolean, onOpen: (String) -> Unit,
         contentAlignment = Alignment.Center,
     ) {
         androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            // 再読み込み: キャッシュから消して取り直す(壊れた・差し替わった画像を見直すため)
             androidx.compose.material3.DropdownMenuItem(
-                text = { Text("キャッシュから消す") },
-                leadingIcon = { Icon(Icons.Filled.DeleteSweep, null) },
+                text = { Text("再読み込み") },
+                leadingIcon = { Icon(Icons.Filled.Refresh, null) },
                 onClick = { menu = false; io.github.contentsview08.obb.data.ImageStore.remove(url) },
             )
             androidx.compose.material3.DropdownMenuItem(

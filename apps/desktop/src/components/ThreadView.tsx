@@ -2148,7 +2148,7 @@ export default function ThreadView(props: Props) {
             (e: unknown) => props.onNotice?.({ icon: 'error', title: '画像を保存できませんでした', body: e instanceof Error ? e.message : String(e) }),
           )
         },
-        // サムネイルの右クリック「キャッシュから消す」。消したら、そのサムネイルを取り直す(img の src を付け直す)
+        // サムネイルの右クリック「再読み込み」。キャッシュから消して、そのサムネイルを取り直す(img の src を付け直す)
         onRemoveCache: (url) => {
           removeMediaCache(url).then(
             (removed) => {
@@ -2157,9 +2157,9 @@ export default function ThreadView(props: Props) {
                 img.src = ''
                 img.src = src
               }
-              props.onNotice?.({ icon: 'delete_sweep', title: removed ? '画像をキャッシュから消しました' : 'この画像はキャッシュにありません', body: url })
+              props.onNotice?.({ icon: 'refresh', title: removed ? '画像を読み直します' : 'この画像はキャッシュになかったので読み直します', body: url })
             },
-            (e: unknown) => props.onNotice?.({ icon: 'error', title: 'キャッシュを消せませんでした', body: e instanceof Error ? e.message : String(e) }),
+            (e: unknown) => props.onNotice?.({ icon: 'error', title: '読み直せませんでした', body: e instanceof Error ? e.message : String(e) }),
           )
         },
         toNo: (n: number) => d().resolveAnchor(n),

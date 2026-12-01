@@ -202,7 +202,7 @@ object ImageStore {
         start(url, viewer)
     }
 
-    /** 1 枚だけキャッシュから消し、出している所はすぐ取り直す(サムネイルの長押し)。画面のスレッドから呼ぶ */
+    /** 再読み込み: 1 枚だけキャッシュから消し、出している所はすぐ取り直す(サムネイルの長押し)。画面のスレッドから呼ぶ */
     fun remove(url: String) {
         if (stateOf(url) is State.Queued || stateOf(url) is State.Loading) lanes.cancel(url, null)
         cell(url).value = State.Queued

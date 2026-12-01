@@ -89,7 +89,7 @@ export interface PostHandlers extends BodyHandlers {
   onOpenExternal?: (url: string) => void
   /** 画像(サムネイル)の右クリック「保存」。設定の保存先へ */
   onSaveImage?: (url: string, post: Post) => void
-  /** PC: サムネイルの右クリック「キャッシュから消す」。手元に置いた画像を消し、次に見るときは取り直す */
+  /** PC: サムネイルの右クリック「再読み込み」。手元に置いた画像を消して取り直す */
   onRemoveCache?: (url: string) => void
   /** レスの共有の小項目 */
   shareOf?: (post: Post) => MenuItem[]
@@ -609,7 +609,7 @@ function PostArticle(props: Props) {
     { label: '見る', icon: 'visibility', onClick: () => handlers.onImage(media, Math.max(0, media.indexOf(url)), post) },
     ...(handlers.onSaveImage ? [{ label: '保存', icon: 'download', onClick: () => handlers.onSaveImage!(url, post) }] : []),
     { label: 'URL をコピー', icon: 'link', onClick: () => copy(url) },
-    ...(handlers.onRemoveCache ? [{ label: 'キャッシュから消す', icon: 'delete_sweep', onClick: () => handlers.onRemoveCache!(url) }] : []),
+    ...(handlers.onRemoveCache ? [{ label: '再読み込み', icon: 'refresh', onClick: () => handlers.onRemoveCache!(url) }] : []),
     ...(handlers.onOpenExternal
       ? [
           { label: 'ブラウザで開く', icon: 'open_in_browser', onClick: () => handlers.onOpenExternal!(url) },

@@ -8,16 +8,17 @@ const invoke = vi.fn()
 vi.mock('@tauri-apps/api/core', () => ({ invoke: (...a: unknown[]) => invoke(...a) }))
 vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn(async () => () => undefined) }))
 
-const { decodeKeyMaterial, encodeKeyMaterial, syncTransport, resolveSyncBoard, DEFAULT_SYNC_SERVER } = await import('../src/host/sync')
+const { decodeKeyMaterial, encodeKeyMaterial, syncTransport, resolveSyncBoard } = await import('../src/host/sync')
 
 const REQ = { method: 'POST' as const, url: 'https://sync.test/records', headers: { Authorization: 'Bearer t' }, body: '{}', maxBytes: 10, timeoutMs: 60_000, idleTimeoutMs: 10_000 }
 
 describe('同期の PC の部品', () => {
   it('鍵の値を読み戻せ、壊れた値は鍵なしとして扱う', () => {
-    const v = { k: new Uint8Array(32).fill(1), deviceId: 'dev', ticket: 'v1.a' }
+    const v = { k: new Uint8Array(32).fill(1), deviceId: 'dev' }
     expect(decodeKeyMaterial(encodeKeyMaterial(v))).toEqual(v)
-    expect(decodeKeyMaterial(encodeKeyMaterial({ ...v, ticket: null }))?.ticket).toBeNull()
-    for (const bad of ['', '{', '{"k":1}', '{"k":"***","device_id":"d","ticket":null}']) expect(decodeKeyMaterial(bad)).toBeNull()
+    // 前の版が置いた許可証(ticket)は読み飛ばす
+    expect(decodeKeyMaterial(JSON.stringify({ k: encodeKeyMaterial(v) && JSON.parse(encodeKeyMaterial(v)).k, device_id: 'dev', ticket: 'v1.a' }))).toEqual(v)
+    for (const bad of ['', '{', '{"k":1}', '{"k":"***","device_id":"d"}']) expect(decodeKeyMaterial(bad)).toBeNull()
   })
 
   it('Rust の命令へ渡し、失敗の中身を外へ出さない', async () => {
@@ -34,10 +35,6 @@ describe('同期の PC の部品', () => {
   it('扱えない板は手元に入れない', () => {
     expect(resolveSyncBoard('https://a.5ch.net/x/')?.connectorId).toBeTruthy()
     expect(resolveSyncBoard('https://example.test/')).toBeNull()
-  })
-
-  it('既定のサーバーは https', () => {
-    expect(DEFAULT_SYNC_SERVER).toMatch(/^https:\/\//)
   })
 
   it('設定の書き出しに同期の項目が入らない', () => {

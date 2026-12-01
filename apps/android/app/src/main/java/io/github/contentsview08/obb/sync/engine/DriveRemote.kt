@@ -249,7 +249,6 @@ private class Classified(val markerTouched: Boolean, val toRead: List<DriveFile>
 @Suppress("UNCHECKED_CAST")
 class DriveRemote(private val c: RemoteContext, private val o: DriveRemoteOptions) : SyncRemote {
     override val pace: SyncPace? = null
-    override val needsTicket = false
     override val pushWithoutPull = true
     override val quotaWaitMs: Long = DRIVE_QUOTA_WAIT_MS
     override val pushBatch = PushBatch(DRIVE_PUSH_RECORDS, DRIVE_PUSH_BYTES)
@@ -1003,7 +1002,7 @@ class DriveRemote(private val c: RemoteContext, private val o: DriveRemoteOption
      * 目印を作る(なければ)。許可証は使わない。2 台が同時に作ったら、作った後に一覧で正を決め、負けた方は自分の目印を消す。
      * 目印がない = 領域のファイルが全部消えたので、自分のファイルの控えも捨てる(消えたファイルを数えてまとめ直さない)
      */
-    override suspend fun createSpace(ticket: String?): String {
+    override suspend fun createSpace(): String {
         val forget = listOf(delState("drive_own"), delState("drive_compact"))
         winner(listAll())?.let { existing ->
             c.db.batch(forget + setState("drive_space", existing.id))

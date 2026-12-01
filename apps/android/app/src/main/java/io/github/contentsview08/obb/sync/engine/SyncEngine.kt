@@ -50,11 +50,8 @@ import kotlin.random.Random
 
 // 同期エンジン。PC 版の packages/sync/src/engine/engine.ts と同じ順番で動く。周の順は必ず draining → pull → apply → push
 
-/**
- * ticket は領域の作成の許可証(同期サーバーの置き場だけ)。google は Google ドライブの更新用のトークン(QR の obb2 で受け取る)。
- * どちらも k と一緒に動くので一緒に置く
- */
-class SyncKeyMaterial(val k: ByteArray, val deviceId: String, val ticket: String?, val google: String? = null)
+/** google は Google ドライブの更新用のトークン(QR の obb2 で受け取る)。k と一緒に動くので一緒に置く */
+class SyncKeyMaterial(val k: ByteArray, val deviceId: String, val google: String? = null)
 
 /** Android Keystore で包んで専用の Prefs に置く(data/SyncKeyVault.kt)。k を同期の表にも settings の Prefs にも置かない */
 interface SyncKeyStore {
@@ -138,19 +135,16 @@ private const val REFETCH_RETRY_MS = 3_600_000L
 class SyncEngine(
     private val db: SyncSql,
     private val keyStore: SyncKeyStore,
-    private val transport: SyncTransport,
-    private val serverUrl: String,
     private val adapters: List<SyncAdapter>,
     private val now: () -> Long,
     private val newDeviceId: () -> String = ::generateDeviceId,
     private val newRequestId: () -> String = { toBase64Url(ByteArray(16).also { SecureRandom().nextBytes(it) }) },
     /** 0 以上 1 未満 */
     private val jitter: () -> Double = { Random.nextDouble() },
-    private val allowLocalhost: Boolean = false,
     private val onState: (String) -> Unit = {},
     private val io: CoroutineDispatcher = Dispatchers.IO,
-    /** 置き場。なければ serverUrl の同期サーバー */
-    private val remote: SyncRemoteFactory? = null,
+    /** 置き場(Google ドライブ。テストでは偽物) */
+    private val remote: SyncRemoteFactory,
 ) {
     private val t = SyncTables(db)
     private val kinds = adapters.map { it.kind }.distinct()
@@ -197,8 +191,7 @@ class SyncEngine(
     private var offKinds: Set<String> = emptySet()
 
     private fun makeRemote(keys: SyncKeys, deviceId: String): SyncRemote {
-        val make = remote ?: serverRemote(serverUrl, transport, allowLocalhost)
-        return make(RemoteContext(db, keys, spaceId(keys.authToken), deviceId, now))
+        return remote(RemoteContext(db, keys, spaceId(keys.authToken), deviceId, now))
     }
 
     private fun enter(s: String) {
@@ -361,31 +354,19 @@ class SyncEngine(
         last = next
     }
 
-    private fun checkTicketFor(k: ByteArray, ticket: String) {
-        if (ticketSpaceId(ticket) != spaceId(deriveKeys(k).authToken)) throw SyncApiError("bad_ticket")
-    }
-
-    /** 同期を始めるページから受け取った許可証を置く。止まっていれば次の手動の同期で続く */
-    suspend fun setTicket(ticket: String) = withContext(io) {
-        val material = keyStore.load() ?: throw SyncApiError("bad_ticket")
-        checkTicketFor(material.k, ticket)
-        keyStore.save(SyncKeyMaterial(material.k, material.deviceId, ticket, material.google))
-    }
-
     /** QR の読み直し(配り直し)で受け取った Google の更新用のトークンへ置き換える。K と同期の表はそのまま */
     suspend fun setGoogle(token: String) = withContext(io) {
         val material = keyStore.load() ?: throw SyncApiError("bad_code")
-        keyStore.save(SyncKeyMaterial(material.k, material.deviceId, material.ticket, token))
+        keyStore.save(SyncKeyMaterial(material.k, material.deviceId, token))
     }
 
     /** 使い始め。鍵と端末 ID を保管してから enabled を立てる。ここから利用者の操作が積まれ始める */
-    suspend fun pair(k: ByteArray, ticket: String?, google: String? = null) = withContext(io) {
-        if (ticket != null) checkTicketFor(k, ticket)
+    suspend fun pair(k: ByteArray, google: String? = null) = withContext(io) {
         halted {
             headFreshAt = 0
             pace = null
             val id = newDeviceId()
-            keyStore.save(SyncKeyMaterial(k, id, ticket, google))
+            keyStore.save(SyncKeyMaterial(k, id, google))
             db.batch(joinStatements(id))
             deviceChecked = true
             reconciled = false
@@ -493,7 +474,6 @@ class SyncEngine(
         var code = "internal"
         var next = "backoff"
         if (e is SyncApiError) {
-            if (e.kind == "bad_url") return block("bad_url")
             if (e.kind == "http" && e.status == 401) return block(if (e.code == GOOGLE_AUTH_FAILED) e.code else "auth_failed")
             code = if (e.kind == "http") e.code.ifEmpty { "http_${e.status}" } else e.kind
             if (e.kind == "network") next = "offline"
@@ -535,7 +515,7 @@ class SyncEngine(
             }
             DeviceCheck.REJOIN -> {
                 val id = newDeviceId()
-                keyStore.save(SyncKeyMaterial(material!!.k, id, material.ticket, material.google))
+                keyStore.save(SyncKeyMaterial(material!!.k, id, material.google))
                 clearTables()
                 db.batch(joinStatements(id))
                 true
@@ -1173,15 +1153,13 @@ class SyncEngine(
     private suspend fun onSpaceGone(e: SpaceGone) {
         val known = t.state("epoch")
         val epoch = e.newEpoch ?: try {
-            val ticket = keyStore.load()?.ticket
-            if (ticket == null && api.needsTicket) throw CycleStop(block("ticket_required"))
-            api.createSpace(ticket)
+            api.createSpace()
         } catch (err: SyncApiError) {
             if (err.kind == "http" && err.status == 403) {
                 val code = err.code.ifEmpty { "http_403" }
                 noteError(code)
-                // 許可証の問題は待っても直らない。利用者が通し直すまで止まる
-                if (known == null || code.startsWith("ticket_")) throw CycleStop(block(code))
+                // 初めての領域を作れないなら止まる。作り直しなら待ってから試す
+                if (known == null) throw CycleStop(block(code))
                 db.batch(listOf(setState("phase", "recreate_waiting"), setState("recreate_tried_at", now().toString()), setState("last_error", code)))
                 throw CycleStop("recreate_waiting")
             }

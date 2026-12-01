@@ -5,7 +5,6 @@ import { LogStore, UserOps } from '../../logstore/src/index'
 import * as S from '../src/index'
 import presets from '../../presets/sites.json'
 import { FAKE_DRIVE_TOKEN, FakeDrive } from './fakeDrive'
-import { FakeSyncServer, signTicket } from './fakeServer'
 import { testDb } from './scenarioRunner'
 
 const PRESET_URLS = [...presets.sites.map((x) => x.menu), ...presets.boards.map((x) => x.url)]
@@ -17,11 +16,9 @@ function world() {
   const w = {
     now: START,
     drive: null as unknown as FakeDrive,
-    server: null as unknown as FakeSyncServer,
     google: { valid: new Map<string, { account: string; email: string }>(), issued: 0 },
   }
   w.drive = new FakeDrive(() => w.now)
-  w.server = new FakeSyncServer({ now: () => w.now, rate_per_minute: null, full_pull_per_hour: null })
   return w
 }
 
@@ -76,10 +73,10 @@ function fakeGoogle(w: World, unavailable: string | null = null) {
 }
 
 /** from を渡すと、その端末の DB と鍵保管のまま開き直す(版を上げたときの起動) */
-function device(w: World, opts: { unavailable?: string | null; drive?: boolean; from?: { db: S.SyncSqlDb & ReturnType<typeof testDb>; c: { material: S.SyncKeyMaterial | null } } } = {}) {
+function device(w: World, opts: { unavailable?: string | null; from?: { db: S.SyncSqlDb & ReturnType<typeof testDb>; c: { material: S.SyncKeyMaterial | null } } } = {}) {
   const google = fakeGoogle(w, opts.unavailable ?? null)
   const db = opts.from?.db ?? testDb()
-  const c = { requests: [] as S.SyncRequest[], material: (opts.from?.c.material ?? null) as S.SyncKeyMaterial | null, windows: 0 }
+  const c = { requests: [] as S.SyncRequest[], material: (opts.from?.c.material ?? null) as S.SyncKeyMaterial | null }
   const keyStore: S.SyncKeyStore = {
     load: async () => c.material,
     save: async (v) => void (c.material = v),
@@ -88,25 +85,17 @@ function device(w: World, opts: { unavailable?: string | null; drive?: boolean; 
   const transport: S.SyncTransport = {
     async send(req) {
       c.requests.push(req)
-      const u = new URL(req.url)
-      if (u.host === 'www.googleapis.com') return w.drive.handle({ method: req.method, url: req.url, headers: req.headers, body: req.body })
-      return w.server.handle({ method: req.method, path: u.pathname + u.search, headers: req.headers, body: req.body })
+      return w.drive.handle({ method: req.method, url: req.url, headers: req.headers, body: req.body })
     },
   }
   const ctl = new S.SyncController({
     db,
     keyStore,
-    transport,
-    defaultServerUrl: 'https://sync.test',
-    drive: opts.drive === false ? undefined : google.auth(transport),
+    drive: google.auth(transport),
     adapters: [new S.FavoriteThreadAdapter(db, (u) => ({ boardUrl: u, connectorId: '2ch-compat' }))],
     now: () => w.now,
     presetUrls: PRESET_URLS,
     keyHint: () => c.material !== null,
-    openStartWindow: async (url) => {
-      c.windows++
-      return signTicket(/space_id=([0-9a-f]{64})/.exec(url)?.[1] as string, 4_000_000_000)
-    },
   })
   const store = new LogStore(db)
   return { c, ctl, db, store, ops: new UserOps(store), g: google.g }
@@ -143,7 +132,7 @@ async function pair(w: World) {
 }
 
 describe('Google ドライブで始める', () => {
-  it('始めるとログインしてから K を作り、許可証の窓を開かずに Drive へ書く', async () => {
+  it('始めるとログインしてから K を作り、Drive へ書く', async () => {
     const w = world()
     const pc = await on(device(w))
     await pc.ops.favoriteThreadAdd(thread('1'))
@@ -151,15 +140,12 @@ describe('Google ドライブで始める', () => {
     const r = await pc.ctl.start()
     expect(r.state).toBe('idle')
     expect(pc.g.logins).toEqual([null])
-    expect(pc.c.windows).toBe(0)
-    expect(pc.c.material?.ticket).toBeNull()
     expect(w.drive.recordsOf(spaceOf(pc))).toHaveLength(1)
-    expect(w.server.spaces.size).toBe(0)
     expect(await state(pc, 'google_account')).toBe('acct-1')
     expect(await state(pc, 'store')).toBe('drive')
     const st = await pc.ctl.status()
-    expect(st).toMatchObject({ enabled: true, store: 'drive', drive: { unavailable: null, email: 'a@example.test' } })
-    // Drive の通信にはアクセストークンだけが付き、サーバーへは何も送らない
+    expect(st).toMatchObject({ enabled: true, drive: { unavailable: null, email: 'a@example.test' } })
+    // Drive の通信にはアクセストークンだけが付く
     expect(pc.c.requests.every((x) => x.url.startsWith('https://www.googleapis.com/'))).toBe(true)
   })
 
@@ -178,7 +164,6 @@ describe('Google ドライブで始める', () => {
     const pc = await on(device(w, { unavailable: 'google_unavailable' }))
     await expect(pc.ctl.start()).rejects.toMatchObject({ code: 'google_unavailable' })
     expect((await pc.ctl.status()).drive?.unavailable).toBe('google_unavailable')
-    expect(pc.c.windows).toBe(0)
     expect(S.syncMessage('google_unavailable')).not.toContain('google_unavailable')
   })
 })
@@ -202,7 +187,6 @@ describe('端末の追加(obb2)', () => {
     expect((await pc2.ctl.resolveConfirm('accept_removal')).state).toBe('idle')
     expect(pc2.g.logins).toEqual([])
     expect(pc2.g.stored).toBe(pc.g.stored)
-    expect(pc2.c.windows).toBe(0)
     expect(spaceOf(pc2)).toBe(spaceOf(pc))
     expect(pc2.c.material?.deviceId).not.toBe(pc.c.material?.deviceId)
     expect(await state(pc2, 'google_account')).toBe('acct-1')
@@ -215,7 +199,6 @@ describe('端末の追加(obb2)', () => {
     w.now += 60_000
     await pc.ctl.syncNow()
     expect(await favorites(pc)).toEqual(['3'])
-    expect(w.server.spaces.size).toBe(0)
   })
 
   it('トークンも鍵も同期の表に入らない', async () => {
@@ -259,7 +242,8 @@ describe('端末の追加(obb2)', () => {
     const w = world()
     const pc2 = await on(device(w))
     await expect(pc2.ctl.join('obb2.x')).rejects.toMatchObject({ kind: 'bad_code' })
-    await expect(pc2.ctl.join('obb1.BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc.aHR0cHM6Ly9zeW5jLnRlc3Q.v1.x')).rejects.toMatchObject({ kind: 'bad_code' })
+    // 前の同期サーバーのコード(obb1)は、サーバーの同期は終わった案内
+    await expect(pc2.ctl.join('obb1.BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc.aHR0cHM6Ly9zeW5jLnRlc3Q.v1.x')).rejects.toMatchObject({ code: 'server_code' })
     const dead = S.encodeDrivePairingCode({ k: new Uint8Array(32).fill(7), refreshToken: 'rt-dead' })
     await expect(pc2.ctl.join(dead)).rejects.toMatchObject({ code: 'google_pairing_failed' })
     expect(S.syncMessage('google_pairing_failed')).toContain('端末を追加')
@@ -349,17 +333,28 @@ describe('Google の接続が切れたとき', () => {
   })
 })
 
-describe('同期サーバーで使っていた端末', () => {
+/** 前の同期サーバーで使っていた端末の形: 鍵があり、同期の表に enabled はあるが store = drive がない */
+async function serverDevice(w: World, o: { master?: boolean; kinds?: string } = {}) {
+  const d = await on(device(w))
+  await d.ops.favoriteThreadAdd(thread('1'))
+  d.c.material = { k: new Uint8Array(32).fill(5), deviceId: 'old_device_id_00000000' }
+  await d.db.batch([
+    { sql: "INSERT OR REPLACE INTO sync_state (key, value) VALUES ('enabled', '1')" },
+    { sql: "INSERT OR REPLACE INTO sync_state (key, value) VALUES ('device_id', 'old_device_id_00000000')" },
+    { sql: "INSERT OR REPLACE INTO sync_state (key, value) VALUES ('master', $1)", params: [o.master === false ? '0' : '1'] },
+    ...(o.kinds ? [{ sql: "INSERT OR REPLACE INTO sync_state (key, value) VALUES ('kinds', $1)", params: [o.kinds] }] : []),
+  ])
+  return d
+}
+
+describe('前の同期サーバーで使っていた端末', () => {
   it('起動すると同期をやめた状態に戻し、手元のデータは残して、Google で始め直す案内を出す', async () => {
     const w = world()
-    const old = await on(device(w, { drive: false }))
-    await old.ops.favoriteThreadAdd(thread('1'))
-    expect((await old.ctl.start()).state).toBe('idle')
-    expect(w.server.spaces.size).toBe(1)
-    // 同じ DB と鍵のまま、Drive だけの版で開く
+    const old = await serverDevice(w)
+    // 同じ DB と鍵のまま、新しい版で開く
     const pc = device(w, { from: old })
     const st = await pc.ctl.status()
-    expect(st).toMatchObject({ enabled: false, master: true, store: 'drive', lastError: 'server_sync_ended', space: null })
+    expect(st).toMatchObject({ enabled: false, master: true, lastError: 'server_sync_ended', space: null })
     expect(st.lastErrorText).toContain('Google でログイン')
     expect(pc.c.material).toBeNull()
     expect(pc.c.requests).toHaveLength(0)
@@ -369,16 +364,13 @@ describe('同期サーバーで使っていた端末', () => {
     expect(pc.c.requests).toHaveLength(0)
     // Google で始め直すと、手元の全部を Drive へ書く
     expect((await pc.ctl.start()).state).toBe('idle')
-    expect(pc.c.windows).toBe(0)
     expect(w.drive.recordsOf(spaceOf(pc))).toHaveLength(1)
     expect((await pc.ctl.status()).lastError).toBeNull()
   })
 
   it('切っていた端末はスイッチもオフのまま戻す', async () => {
     const w = world()
-    const old = await on(device(w, { drive: false }))
-    await old.ctl.start()
-    await old.ctl.setMaster(false)
+    const old = await serverDevice(w, { master: false })
     const pc = device(w, { from: old })
     expect(await pc.ctl.status()).toMatchObject({ enabled: false, master: false, lastError: 'server_sync_ended' })
     expect(pc.c.material).toBeNull()
@@ -393,29 +385,19 @@ describe('同期サーバーで使っていた端末', () => {
     expect(await again.ctl.status()).toMatchObject({ enabled: true, lastError: null })
     expect((await again.ctl.syncNow()).state).toBe('idle')
   })
-})
 
-describe('Google のクライアントの入っていない版', () => {
-  it('サーバーで使っていた端末を戻さず、サーバーのまま動かす', async () => {
+  it('Google のクライアントの入っていない版でも戻す(サーバーはもうない)', async () => {
     const w = world()
-    const old = await on(device(w, { drive: false }))
-    await old.ops.favoriteThreadAdd(thread('1'))
-    await old.ctl.start()
+    const old = await serverDevice(w)
     const pc = device(w, { from: old, unavailable: 'google_unavailable' })
-    expect(await pc.ctl.status()).toMatchObject({ enabled: true, store: 'server', lastError: null })
-    expect(pc.c.material).not.toBeNull()
-    await pc.ops.favoriteThreadAdd(thread('2'))
-    expect((await pc.ctl.syncNow()).state).toBe('idle')
-    expect(w.drive.files.size).toBe(0)
+    expect(await pc.ctl.status()).toMatchObject({ enabled: false, lastError: 'server_sync_ended', drive: { unavailable: 'google_unavailable' } })
+    expect(pc.c.material).toBeNull()
+    await expect(pc.ctl.start()).rejects.toMatchObject({ code: 'google_unavailable' })
   })
-})
 
-describe('同期サーバーで使っていた端末(続き)', () => {
   it('戻しても種類ごとのスイッチは残す', async () => {
     const w = world()
-    const old = await on(device(w, { drive: false }))
-    await old.ctl.start()
-    await old.ctl.setKind('history', false)
+    const old = await serverDevice(w, { kinds: JSON.stringify({ history: false }) })
     const pc = device(w, { from: old })
     const st = await pc.ctl.status()
     expect(st).toMatchObject({ enabled: false, lastError: 'server_sync_ended' })

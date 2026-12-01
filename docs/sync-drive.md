@@ -485,7 +485,7 @@ obb2.<K の Base64URL>.<refresh token の UTF-8 の Base64URL>
 | 3 | サーバーの `CREATION_CLOSED=1`(新しい領域を作らせない) |
 | 4 | 期間の終わりに `READ_ONLY=1`、そのあと管理 API の全削除(`delete-all`)で中身を消す |
 | 5 | Worker・Durable Object・KV・ドメイン `sync.red-edge.net` の設定・`wrangler secret`(`TICKET_KEYS`・`TURNSTILE_SECRET`・`ADMIN_KEYS`)・Turnstile のウィジェットを消す |
-| 6 | アプリから `server` の置き場を外す: `apps/sync-server`、`pow.ts`・`SyncPow.kt`、許可証と `/start` の窓(`sync_start.rs`・スマホの窓)、`server-url.json`、`obb1` の読み取り、共通テストの `sync-ticket.json`・`sync-pow.json`・`sync-server-rules.json`(Drive の決まりに置き換え)、シナリオの 54〜59 など |
+| 6 | **済(2026-12-01)** アプリから `server` の置き場を外した: `apps/sync-server`、`pow.ts`・`SyncPow.kt`、許可証と `/start` の窓(`sync_start.rs`・スマホの窓)、`server-url.json`、`obb1` の読み取り、共通テストの `sync-ticket.json`・`sync-pow.json`・`sync-server-rules.json`(Drive の決まりに置き換え)、シナリオの 54〜59 など |
 | 7 | 文書: `docs/sync-design.md` の API・サーバー・許可証・費用の節と `docs/sync-security.md` のサーバーの部分を、この文書の内容で書き直す |
 
 ## 8. 本人に頼む準備(Google Cloud)
@@ -564,7 +564,7 @@ obb2.<K の Base64URL>.<refresh token の UTF-8 の Base64URL>
 | D4 | QR `obb2` とスマホ。実機で PC とスマホが同期する。7 日の期限が来たときの配り直し | 開発者の 2 台が実機で同期する |
 | D5 | 置き場の選択と移行(7.3)。両方を選べる版を出す | サーバーの端末が手元から Drive へ移り、2 台が揃う |
 | D6 | 同意画面を公開(8 章の 8)。試験の人に案内 | 7 日の期限がなくなる |
-| D7 | サーバーを消す(7.4) | `apps/sync-server` がない |
+| D7 | サーバーを消す(7.4) | `apps/sync-server` がない(2026-12-01 に済。エンジンの `remote` は Drive だけ。前の端末は起動時に `server_sync_ended` で同期をやめた状態に戻す) |
 
 `docs/sync-security.md` の「限定の試験の前の条件」のうち、サーバーの項目(PoW・枠・Turnstile・管理 API・請求の警告)は Drive では要らなくなる。代わりに「トークンを資格情報の外に出さない」「`/revoke` を不用意に呼ばない」「偽の Drive の悪意のある応答(巨大なファイル・形の違う `appProperties`・別の領域のファイル)で端末が壊れない」を足す。安全の文書の書き直しは D5 の前に行う。
 

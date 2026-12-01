@@ -45,14 +45,12 @@ import {
   type SyncSqlDb,
 } from './tables'
 import { kindsOfGroups, masterOn, offKindsOf, parseSwitches, SECRET_KIND, SYNC_GROUPS, type SyncGroup, type SyncSwitches } from './kinds'
-import { serverRemote, type SyncRemote, type SyncRemoteFactory } from './remote'
-import { SyncApiError, ticketSpaceId, type SyncTransport } from './transport'
+import type { SyncRemote, SyncRemoteFactory } from './remote'
+import { SyncApiError } from './transport'
 
 export interface SyncKeyMaterial {
   k: Uint8Array
   deviceId: string
-  /** 領域の作成の許可証。k と一緒に動くので一緒に置く。これだけでは領域を作れない(トークンが要る) */
-  ticket: string | null
 }
 
 /** OS の鍵保管に置く。k を同期の表にも settings にも置かない */
@@ -60,10 +58,6 @@ export interface SyncKeyStore {
   load(): Promise<SyncKeyMaterial | null>
   save(v: SyncKeyMaterial): Promise<void>
   clear(): Promise<void>
-}
-
-function checkTicketFor(k: Uint8Array, ticket: string): void {
-  if (ticketSpaceId(ticket) !== spaceId(deriveKeys(k).auth_token)) throw new SyncApiError('bad_ticket')
 }
 
 export type SyncEngineState =
@@ -100,10 +94,8 @@ export interface SyncConfirm {
 export interface SyncEngineDeps {
   db: SyncSqlDb
   keyStore: SyncKeyStore
-  transport: SyncTransport
-  serverUrl: string
-  /** 置き場。なければ serverUrl の同期サーバー */
-  remote?: SyncRemoteFactory
+  /** 置き場(Google ドライブ。テストでは偽物) */
+  remote: SyncRemoteFactory
   adapters: readonly SyncAdapter[]
   now: () => number
   newDeviceId?: () => string
@@ -112,7 +104,6 @@ export interface SyncEngineDeps {
   jitter?: () => number
   /** 同じ DB を別の起動が動かさないようにする。スマホは 1 つの起動なので使わない */
   leaseOwner?: string
-  allowLocalhost?: boolean
   onState?: (s: SyncEngineState) => void
   /** 利用者の選んだ確認の間隔(ms)。手動のみは null。直前の確認を信じてよい長さに使う */
   interval?: () => number | null
@@ -260,8 +251,7 @@ export class SyncEngine {
   }
 
   private makeRemote(keys: SyncKeys, deviceId: string): SyncRemote {
-    const make = this.deps.remote ?? serverRemote(this.deps.serverUrl, this.deps.transport, this.deps.allowLocalhost)
-    return make({ db: this.db, keys, spaceId: spaceId(keys.auth_token), deviceId, now: this.deps.now })
+    return this.deps.remote({ db: this.db, keys, spaceId: spaceId(keys.auth_token), deviceId, now: this.deps.now })
   }
 
   /** サーバーの指示。覚えておくので、304 の間も効く */
@@ -417,25 +407,16 @@ export class SyncEngine {
   }
 
   /** 使い始め。鍵と端末 ID を保管してから enabled を立てる。ここから利用者の操作が積まれ始める */
-  async pair(k: Uint8Array, ticket: string | null): Promise<void> {
-    if (ticket !== null) checkTicketFor(k, ticket)
+  async pair(k: Uint8Array): Promise<void> {
     await this.halt()
     this.headFreshAt = 0
     this.paceValue = null
     const deviceId = this.newDeviceId()
-    await this.deps.keyStore.save({ k, deviceId, ticket })
+    await this.deps.keyStore.save({ k, deviceId })
     await this.db.batch([setState('device_id', deviceId), setState('clock', HLC_ZERO), setState('since', '0'), setState('phase', 'joining'), setState('enabled', '1'), delState('master'), delState('kinds_resume')])
     this.deviceChecked = true
     this.reconciled = false
     this.filled = false
-  }
-
-  /** 同期を始めるページから受け取った許可証を置く。止まっていれば次の手動の同期で続く */
-  async setTicket(ticket: string): Promise<void> {
-    const material = await this.deps.keyStore.load()
-    if (!material) throw new SyncApiError('bad_ticket')
-    checkTicketFor(material.k, ticket)
-    await this.deps.keyStore.save({ ...material, ticket })
   }
 
   /** この端末で同期をやめる。手元のデータは消さない */
@@ -539,7 +520,6 @@ export class SyncEngine {
     let code = 'internal'
     let next: SyncEngineState = 'backoff'
     if (e instanceof SyncApiError) {
-      if (e.kind === 'bad_url') return this.block('bad_url')
       if (e.kind === 'http' && e.status === 401) return this.block(e.code === 'google_auth_failed' ? e.code : 'auth_failed')
       code = e.kind === 'http' ? (e.code || `http_${e.status}`) : e.kind
       if (e.kind === 'network') next = 'offline'
@@ -1295,15 +1275,13 @@ export class SyncEngine {
     const known = await this.t.state('epoch')
     let epoch = e.newEpoch
     if (epoch === undefined) {
-      const ticket = (await this.deps.keyStore.load())?.ticket ?? null
-      if (ticket === null && this.api.needsTicket) throw new CycleStop(await this.block('ticket_required'))
       try {
-        epoch = (await this.api.createSpace(ticket)).epoch
+        epoch = (await this.api.createSpace()).epoch
       } catch (err) {
         if (err instanceof SyncApiError && err.kind === 'http' && err.status === 403) {
           await this.noteError(err.code || 'http_403')
-          // 許可証の問題は待っても直らない。利用者が通し直すまで止まる
-          if (known === null || err.code.startsWith('ticket_')) throw new CycleStop(await this.block(err.code || 'http_403'))
+          // 初めての領域を作れないなら止まる。作り直しなら待ってから試す
+          if (known === null) throw new CycleStop(await this.block(err.code || 'http_403'))
           await this.db.batch([setState('phase', 'recreate_waiting'), setState('recreate_tried_at', String(this.deps.now())), setState('last_error', err.code || 'http_403')])
           throw new CycleStop('recreate_waiting')
         }

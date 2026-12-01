@@ -1,4 +1,4 @@
-// packages/conformance/sync-client.json を流す枠。スマホ版の SyncScenarioTest.kt も同じファイルを同じ順で流し、同期の表の digest まで比べる
+// packages/conformance/sync-client.json を偽の Drive(fakeDrive.ts)で流す枠。スマホ版の SyncScenarioTest.kt も同じファイルを同じ順で流し、同期の表の digest まで比べる
 import { readdirSync, readFileSync } from 'node:fs'
 import initSqlJs from 'sql.js'
 import { sha256 } from '@noble/hashes/sha2.js'
@@ -8,9 +8,9 @@ import { ngPatternSyncable } from '../../../apps/desktop/src/utils/ng'
 import type { ThreadSummary } from '../../connectors/src/index'
 import { canonicalJson, deriveKeys, HISTORY_SHOWN, favoriteBoardAdapters, FavoriteThreadAdapter, hasLocalData, historyAdapters, ImageAdapter, NgAdapter, normalizeBoardUrl, OwnPostAdapter, PostAdapter, postIdOf, recordId, restoreThreadRead, SecretAdapter, SettingAdapter, settingOpsOf, settingsTableHost, SiteAdapter, syncMismatches, syncSummary, type SyncAdapter, openRecords, sealPayload, spaceId, SyncEngine, toBase64Url, toHex, utf8, driveRemote, type CycleResult, type SyncEngineState, type SyncKeyMaterial, type SyncKeyStore, type SyncGroup, type SyncRequest, type SyncResponse, type SyncTransport } from '../src/index'
 import presets from '../../presets/sites.json'
-import { FakeSyncServer, fakeSpaceIdOf, type ScenarioServer } from './fakeServer'
 import { driveFail, FakeDrive, FAKE_DRIVE_HOST, FAKE_DRIVE_TOKEN } from './fakeDrive'
 
+/** シナリオの $server.hosts に書いてある前の同期サーバーのホスト。Drive のホストに読み替える */
 const SERVER = 'https://sync.test'
 /** 最初から入っている掲示板・板。参加の確認で手元のデータに数えない(SyncController と同じ) */
 const PRESET_URLS = [...presets.sites.map((x) => x.menu), ...presets.boards.map((x) => x.url)]
@@ -19,16 +19,10 @@ const migrations = readdirSync(new URL('../../logstore/migrations/', import.meta
 const SQL = await initSqlJs()
 
 export type Step = Record<string, any>
-/** 置き場。drive は偽の Drive(fakeDrive.ts)を相手にする */
-export type Store = 'server' | 'drive'
 
 export interface Scenario {
   name: string
-  /** 流す置き場。なければ両方。片方だけのときは store_note に理由を書く */
-  stores?: Store[]
-  store_note?: string
   devices: string[]
-  server?: Record<string, unknown>
   seed?: Record<string, { favorite_threads?: Step[]; favorite_boards?: Step[]; sites?: Step[]; uploads?: Step[]; ng?: NgRuleData[]; threads?: Step[]; posts?: Step[]; own_posts?: Step[]; settings?: Record<string, unknown> }>
   /** logRetentionDays。0 は消さない */
   retention_days?: number
@@ -114,29 +108,17 @@ interface LogEntry {
   secretIds?: string[]
 }
 
-/** シナリオの server の項目と時計を受け取って、相手のサーバーを作る */
-export type MakeServer = (now: () => number, options: Record<string, unknown>) => ScenarioServer
-
-const makeFake: MakeServer = (now, options) => new FakeSyncServer({ now, rate_per_minute: null, full_pull_per_hour: null, ...options })
-
 class World {
   now = START
-  server: ScenarioServer
   faults: Fault[] = []
   log: LogEntry[] = []
   /** 端末が送った本文の全部。権限系の値が平文で出ていないかを見る */
   sent: string[] = []
   mark = 0
   devices = new Map<string, Device>()
-  /** 同期を始めるページを通した回数。人の操作の代わり */
-  tickets = 0
   retentionDays = 0
-  /** drive のときの置き場。許可証(人の操作の代わり)は drive でも server が出す */
-  drive: FakeDrive | null
-  constructor(make: MakeServer, options: Record<string, unknown>, readonly store: Store) {
-    this.server = make(() => this.now, options)
-    this.drive = store === 'drive' ? new FakeDrive(() => this.now) : null
-  }
+  /** 置き場(偽の Drive) */
+  readonly drive = new FakeDrive(() => this.now)
 }
 
 const resolver = (device: string) => (url: string) => {
@@ -166,42 +148,8 @@ class Device {
     this.newEngine()
   }
   now = () => this.world.now + this.skew
-  transport: SyncTransport = {
-    send: async (req: SyncRequest): Promise<SyncResponse> => {
-      if (this.world.drive) return this.driveSend(this.world.drive, req)
-      const w = this.world
-      const url = new URL(req.url)
-      const path = url.pathname + url.search
-      const parsed = req.body ? (JSON.parse(req.body) as { request_id?: string; records?: { kind_tag?: string }[] }) : undefined
-      const requestId = parsed?.request_id
-      const secrets = parsed?.records?.filter((r) => r.kind_tag === 's').length
-      w.log.push({ device: this.name, method: req.method, path: url.pathname, host: url.host, ...(requestId && { request_id: requestId }), ...(secrets && { secrets }) })
-      if (req.body) w.sent.push(req.body)
-      if (!this.online) throw new Error('offline')
-      const f = w.faults.find((x) => x.times > 0 && (x.path === undefined || x.path === url.pathname))
-      if (f && (f.skip ?? 0) > 0) f.skip = (f.skip as number) - 1
-      else if (f) {
-        f.times--
-        if (f.kind === 'status') return { status: f.status as number, body: '{}' }
-        if (f.kind === 'unreachable') throw new Error('unreachable')
-        if (f.kind === 'redirect') return { status: 302, headers: { Location: f.location as string }, body: '' }
-        if (f.kind === 'drop') {
-          await w.server.handle({ method: req.method, path, headers: req.headers, body: req.body })
-          throw new Error('dropped')
-        }
-        if (f.kind === 'swap') {
-          // 本物の別レコードの暗号文を、送った先頭のレコードの 409 として返す
-          const sp = await w.server.space(fakeSpaceIdOf((req.headers.Authorization as string).slice(7)))
-          const first = (JSON.parse(req.body as string).records as { record_id: string }[])[0].record_id
-          return { status: 200, body: JSON.stringify({ results: [{ record_id: first, status: 409, record: sp?.records.get(f.other as string) }], epoch: sp?.epoch, gc_floor: sp?.gc_floor }) }
-        }
-        const epoch = (await w.server.space(fakeSpaceIdOf((req.headers.Authorization as string).slice(7))))?.epoch ?? ''
-        return { status: f.status ?? 200, body: JSON.stringify(f.body).replaceAll('$epoch', epoch) }
-      }
-      return await w.server.handle({ method: req.method, path, headers: req.headers, body: req.body })
-    },
-  }
-  /** Drive への要求。故障はサーバーの道(/changes・/records・/spaces・/head)を Drive の要求の種類に写して当てる */
+  transport: SyncTransport = { send: async (req: SyncRequest): Promise<SyncResponse> => this.driveSend(this.world.drive, req) }
+  /** Drive への要求。故障はシナリオの道(/changes・/records・/spaces・/head。前の同期サーバーの名残)を Drive の要求の種類に写して当てる */
   private async driveSend(drive: FakeDrive, req: SyncRequest): Promise<SyncResponse> {
     const w = this.world
     const url = new URL(req.url)
@@ -253,9 +201,7 @@ class Device {
     this.engine = new SyncEngine({
       db: this.sql.db,
       keyStore: this.keys,
-      transport: this.transport,
-      serverUrl: SERVER,
-      ...(this.world.store === 'drive' && { remote: driveRemote({ transport: this.transport, accessToken: async () => FAKE_DRIVE_TOKEN }) }),
+      remote: driveRemote({ transport: this.transport, accessToken: async () => FAKE_DRIVE_TOKEN }),
       adapters: this.adapters,
       now: this.now,
       newDeviceId: () => (this.idCount++ === 0 ? this.name : `${this.name}_${this.idCount}`),
@@ -266,12 +212,6 @@ class Device {
       jitter: () => 0.5,
       onState: (s) => this.trace.push(s),
     })
-  }
-  /** 同期を始めるページを通して許可証を受け取る。画面の手順の代わりなので通信の記録に入れない */
-  async startPage(k: Uint8Array): Promise<string> {
-    this.world.tickets++
-    const res = await this.world.server.handle({ method: 'POST', path: '/tickets', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ turnstile: 'test-pass', space_id: spaceId(deriveKeys(k).auth_token) }) })
-    return JSON.parse(res.body).ticket as string
   }
   async sync(manual = true) {
     this.trace = []
@@ -569,24 +509,18 @@ async function runStep(w: World, s: Step, c: Scenario): Promise<void> {
       break
     }
     case 'pair_first':
-      await d.engine.pair(keyOf(s.device), s.no_ticket ? null : await d.startPage(keyOf(s.device)))
+      await d.engine.pair(keyOf(s.device))
       if (!s.no_sync) await d.sync()
       break
     case 'pair_join': {
-      // QR とコピー用のコードの中身は K と許可証
+      // QR とコピー用のコードの中身は K(と Google のトークン。ここでは要らない)
       const from = (await (w.devices.get(s.from) as Device).keys.load()) as SyncKeyMaterial
-      // 手元に送るものがあれば確認が出る(SyncController.join と同じ条件。サーバーは 1 つなので URL の違いは起きない)。
-      // asks はその有無の期待、choice は答え。やめる(keep_local)なら鍵も書かず何も送らない
+      // 手元に送るものがあれば確認が出る(SyncController.join と同じ条件)。asks はその有無の期待、choice は答え。やめる(keep_local)なら鍵も書かず何も送らない
       const asks = await hasLocalData(d.sql.db, d.adapters, { keys: deriveKeys(from.k), deviceId: '', now: d.now() }, PRESET_URLS)
       if (s.asks !== undefined) expect(asks, `${c.name}: ${s.device} の参加の確認`).toBe(s.asks)
       if (asks && s.choice === 'keep_local') break
-      await d.engine.pair(from.k, from.ticket)
+      await d.engine.pair(from.k)
       await d.sync()
-      break
-    }
-    case 'start_page': {
-      const k = ((await d.keys.load()) as SyncKeyMaterial).k
-      await d.engine.setTicket(await d.startPage(k))
       break
     }
     case 'sync':
@@ -631,39 +565,26 @@ async function runStep(w: World, s: Step, c: Scenario): Promise<void> {
     case 'server_response':
       w.faults.push({ kind: 'response', times: s.times ?? 1, path: s.path, status: s.status, body: s.body })
       break
-    case 'server_swap_conflict': {
-      if (w.drive) throw new Error('Drive には 409 がない')
-      const keys = deriveKeys((await d.keys.load() as SyncKeyMaterial).k)
-      w.faults.push({ kind: 'swap', times: 1, path: '/records', other: recordId(keys.k_id, s.other[0], s.other[1], s.other[2]) })
-      break
-    }
     case 'server_delete_space':
-      if (w.drive) w.drive.deleteSpace(await spaceOf(d)())
-      else await w.server.deleteSpace(await spaceOf(d)())
+      w.drive.deleteSpace(await spaceOf(d)())
       break
     case 'server_bump_epoch':
-      if (w.drive) w.drive.bumpEpoch(await spaceOf(d)())
-      else await w.server.bumpEpoch(await spaceOf(d)())
+      w.drive.bumpEpoch(await spaceOf(d)())
       break
     case 'server_inject': {
       const keys = deriveKeys((await d.keys.load() as SyncKeyMaterial).k)
       const id = recordId(keys.k_id, s.record[0], s.record[1], s.record[2], s.record[3])
       const sid = spaceId(keys.auth_token)
       const sealed = s.corrupt ? { nonce: toBase64Url(new Uint8Array(24)), ciphertext: toBase64Url(new Uint8Array(272)) } : sealPayload(keys, { space_id: sid, record_id: id, kind_tag: 'h', schema_version: 1 }, s.payload)
-      // Drive では他の端末のセグメントとして置く
-      if (w.drive) w.drive.putRecord(sid, INJECTED_DEVICE, { record_id: id, kind_tag: 'h', schema_version: 1, ...sealed })
-      else await w.server.injectRecord(sid, { record_id: id, kind_tag: 'h', schema_version: 1, deleted: s.corrupt ? false : s.payload.deleted === true, ...sealed })
+      // 他の端末のセグメントとして置く
+      w.drive.putRecord(sid, INJECTED_DEVICE, { record_id: id, kind_tag: 'h', schema_version: 1, ...sealed })
       break
     }
     case 'server_inject_secret': {
       // 別の端末が権限系を送った状態。corrupt は開けない暗号文
       const keys = deriveKeys((await d.keys.load() as SyncKeyMaterial).k)
       const id = recordId(keys.k_id, 'secret', null, '', s.url)
-      if (w.drive) {
-        w.drive.putRecord(spaceId(keys.auth_token), INJECTED_DEVICE, { record_id: id, kind_tag: 's', schema_version: 1, nonce: toBase64Url(new Uint8Array(24)), ciphertext: toBase64Url(new Uint8Array(272)) })
-        break
-      }
-      await w.server.injectRecord(spaceId(keys.auth_token), { record_id: id, kind_tag: 's', schema_version: 1, deleted: false, nonce: toBase64Url(new Uint8Array(24)), ciphertext: toBase64Url(new Uint8Array(272)) })
+      w.drive.putRecord(spaceId(keys.auth_token), INJECTED_DEVICE, { record_id: id, kind_tag: 's', schema_version: 1, nonce: toBase64Url(new Uint8Array(24)), ciphertext: toBase64Url(new Uint8Array(272)) })
       break
     }
     case 'db_fail':
@@ -692,35 +613,8 @@ async function runStep(w: World, s: Step, c: Scenario): Promise<void> {
 
 async function check(w: World, want: Record<string, any>, label: string): Promise<void> {
   for (const [name, e] of Object.entries(want)) {
-    if (name === '$server' && w.drive) {
-      await checkDrive(w, w.drive, e, label)
-      continue
-    }
     if (name === '$server') {
-      if (e.spaces !== undefined) expect(await w.server.spaceCount(), `${label}: サーバーの領域の数`).toBe(e.spaces)
-      if (e.spaces_at_most !== undefined) expect(await w.server.spaceCount(), `${label}: サーバーの領域の数の上限`).toBeLessThanOrEqual(e.spaces_at_most)
-      if (e.tickets !== undefined) expect(w.tickets, `${label}: 同期を始めるページを通した回数`).toBe(e.tickets)
-      if (e.hosts !== undefined) expect([...new Set(w.log.map((l) => l.host))], `${label}: 通信先`).toEqual(e.hosts)
-      if (e.request_id_repeated !== undefined) {
-        const ids = w.log.flatMap((l) => (l.request_id ? [l.request_id] : []))
-        expect(new Set(ids).size < ids.length, `${label}: 同じ request_id の送り直し`).toBe(e.request_id_repeated)
-      }
-      if (e.sent_lacks !== undefined) for (const text of e.sent_lacks) expect(w.sent.some((b) => b.includes(text)), `${label}: 送った本文に ${text} がない`).toBe(false)
-      for (const [dev, v] of Object.entries<any>(e.of ?? {})) {
-        const m = await (w.devices.get(dev) as Device).keys.load()
-        const sp = m ? await w.server.space(spaceId(deriveKeys(m.k).auth_token)) : undefined
-        if (v.exists !== undefined) expect(sp !== undefined, `${label}: ${dev} の領域`).toBe(v.exists)
-        if (v.records !== undefined) expect(sp?.records.size, `${label}: ${dev} の領域のレコード数`).toBe(v.records)
-        if (v.head !== undefined) expect(sp?.next, `${label}: ${dev} の領域の version`).toBe(v.head)
-        if (v.gc_floor !== undefined) expect(sp?.gc_floor, `${label}: ${dev} の gc_floor`).toBe(v.gc_floor)
-        const held = [...(sp?.records.values() ?? [])]
-        if (v.s_records !== undefined) expect(held.filter((r) => r.kind_tag === 's').length, `${label}: ${dev} の領域の権限系のレコード数`).toBe(v.s_records)
-        if (v.h_lacks !== undefined) {
-          // 履歴系の鍵で開けるものに、権限系の値が混ざっていない
-          const opened = openRecords(deriveKeys((m as SyncKeyMaterial).k), spaceId(deriveKeys((m as SyncKeyMaterial).k).auth_token), held.filter((r) => r.kind_tag === 'h') as never[])
-          for (const text of v.h_lacks) expect(opened.records.some((r) => canonicalJson(r.payload).includes(text)), `${label}: ${dev} の履歴系に ${text} がない`).toBe(false)
-        }
-      }
+      await checkDrive(w, w.drive, e, label)
       continue
     }
     const d = w.devices.get(name) as Device
@@ -792,8 +686,7 @@ async function check(w: World, want: Record<string, any>, label: string): Promis
       const rows = await d.sql.db.select<{ target: string; args: string | null }>('SELECT target, args FROM sync_ops')
       for (const text of e.ops_lack) expect(rows.some((r) => `${r.target} ${r.args}`.includes(text)), `${at} の sync_ops に ${text} がない`).toBe(false)
     }
-    if (e.secrets_sent !== undefined && w.drive) expect(new Set(w.log.slice(w.mark).filter((l) => l.device === name).flatMap((l) => l.secretIds ?? [])).size, `${at} の送った権限系の数`).toBe(e.secrets_sent)
-    else if (e.secrets_sent !== undefined) expect(w.log.slice(w.mark).filter((l) => l.device === name).reduce((n, l) => n + (l.secrets ?? 0), 0), `${at} の送った権限系の数`).toBe(e.secrets_sent)
+    if (e.secrets_sent !== undefined) expect(new Set(w.log.slice(w.mark).filter((l) => l.device === name).flatMap((l) => l.secretIds ?? [])).size, `${at} の送った権限系の数`).toBe(e.secrets_sent)
     if (e.delete_urls !== undefined) {
       const rows = await d.sql.db.select<{ url: string; delete_url: string | null }>('SELECT url, delete_url FROM uploads ORDER BY url')
       expect(Object.fromEntries(rows.map((r) => [r.url, r.delete_url])), `${at} の削除ページ`).toEqual(e.delete_urls)
@@ -826,12 +719,9 @@ async function check(w: World, want: Record<string, any>, label: string): Promis
     if (e.needs_apply !== undefined) expect(await d.count('FROM sync_records WHERE needs_apply = 1'), `${at} の needs_apply`).toBe(e.needs_apply)
     if (e.state_rows !== undefined) expect(await d.count('FROM sync_state'), `${at} の sync_state`).toBe(e.state_rows)
     if (e.last_error !== undefined) expect(await d.state('last_error'), `${at} の last_error`).toBe(e.last_error)
-    // Drive の since は端末の中だけの通番なので比べない
-    if (e.since !== undefined && !w.drive) expect(await d.state('since'), `${at} の since`).toBe(String(e.since))
     if (e.bad_counts !== undefined) expect(await d.state('bad_counts'), `${at} の bad_counts`).toBe(e.bad_counts === null ? null : canonicalJson(e.bad_counts))
     if (e.inflight !== undefined) expect((await d.state('push_inflight')) !== null, `${at} の push_inflight`).toBe(e.inflight)
     if (e.device_id !== undefined) expect(await d.state('device_id'), `${at} の device_id`).toBe(e.device_id)
-    if (e.has_ticket !== undefined) expect(((await d.keys.load())?.ticket ?? null) !== null, `${at} の許可証`).toBe(e.has_ticket)
     if (e.keys !== undefined) expect((await d.keys.load()) !== null, `${at} の鍵`).toBe(e.keys)
     if (e.pending_confirm !== undefined) expect(await d.state('pending_confirm'), `${at} の pending_confirm`).toBe(canonicalJson(e.pending_confirm))
     if (e.trace !== undefined) expect(d.trace, `${at} の状態の順`).toEqual(e.trace)
@@ -839,34 +729,25 @@ async function check(w: World, want: Record<string, any>, label: string): Promis
     if (e.pushed !== undefined) expect(d.last?.pushed, `${at} の送信数`).toBe(e.pushed)
     if (e.conflicts !== undefined) expect(d.last?.conflicts, `${at} の 409`).toBe(e.conflicts)
     if (e.skipped !== undefined) expect(d.last?.skipped ?? null, `${at} の skipped`).toBe(e.skipped)
-    if (e.requests !== undefined && w.drive) {
-      // 要求の数え方は置き場で違う。「通信しない」だけを比べる
+    if (e.requests !== undefined) {
+      // 要求の数え方は前の同期サーバーの形なので、「通信しない」だけを比べる
       if (Object.keys(e.requests).length === 0) expect(w.log.slice(w.mark).filter((l) => l.device === name).map((l) => `${l.method} ${l.path}`), `${at} の通信`).toEqual([])
-    } else if (e.requests !== undefined) {
-      const seen: Record<string, number> = {}
-      for (const l of w.log.slice(w.mark)) if (l.device === name) seen[`${l.method} ${l.path}`] = (seen[`${l.method} ${l.path}`] ?? 0) + 1
-      expect(seen, `${at} の通信`).toEqual(e.requests)
     }
   }
 }
 
 let lastYield = Date.now()
 
-/** 偽のサーバーと SQLite は待ちが起きないので、ときどき譲らないと vitest の通信が 60 秒で切れる */
+/** 偽の Drive と SQLite は待ちが起きないので、ときどき譲らないと vitest の通信が 60 秒で切れる */
 async function yieldToEventLoop(): Promise<void> {
   if (Date.now() - lastYield < 1000) return
   await new Promise((resolve) => setTimeout(resolve))
   lastYield = Date.now()
 }
 
-export async function runScenario(c: Scenario, make: MakeServer = makeFake): Promise<Record<string, string>> {
-  return (await runScenarioOn('server', c, make)).digests
-}
-
-/** 置き場を選んで流す。data は今のデータだけの digest(置き場によらず同じになるはずのもの) */
-export async function runScenarioOn(store: Store, c: Scenario, make: MakeServer = makeFake): Promise<{ digests: Record<string, string>; data: Record<string, string>; drive: FakeDrive | null }> {
-  if (c.stores && !c.stores.includes(store)) throw new Error(`${c.name} は ${store} では流さない: ${c.store_note ?? ''}`)
-  const w = new World(make, c.server ?? {}, store)
+/** 偽の Drive で流す。digests は同期の表まで含めた端末ごとの値、data は今のデータ(画面が読むもの)だけ */
+export async function runScenario(c: Scenario): Promise<{ digests: Record<string, string>; data: Record<string, string>; drive: FakeDrive }> {
+  const w = new World()
   w.retentionDays = c.retention_days ?? 0
   for (const name of c.devices) w.devices.set(name, new Device(name, w, c.skew_ms?.[name] ?? 0, c.keep_defaults === true))
   for (const [name, seed] of Object.entries(c.seed ?? {})) {
@@ -950,11 +831,10 @@ function driveStatus(status: number): SyncResponse {
   return { status: r.status, headers: r.headers, body: r.body }
 }
 
-/** $server の期待を Drive に写す。head・gc_floor・request_id はサーバーだけの値なので比べない */
+/** $server の期待(前の同期サーバーの形)を Drive に写す。head・gc_floor・request_id はサーバーだけの値なので比べない */
 async function checkDrive(w: World, drive: FakeDrive, e: Record<string, any>, label: string): Promise<void> {
   if (e.spaces !== undefined) expect(drive.spaceCount(), `${label}: Drive の領域の数`).toBe(e.spaces)
   if (e.spaces_at_most !== undefined) expect(drive.spaceCount(), `${label}: Drive の領域の数の上限`).toBeLessThanOrEqual(e.spaces_at_most)
-  if (e.tickets !== undefined) expect(w.tickets, `${label}: 同期を始めるページを通した回数`).toBe(e.tickets)
   if (e.hosts !== undefined) expect([...new Set(w.log.map((l) => l.host))], `${label}: 通信先`).toEqual((e.hosts as string[]).map((h) => (h === new URL(SERVER).host ? FAKE_DRIVE_HOST : h)))
   if (e.sent_lacks !== undefined) for (const text of e.sent_lacks) expect(w.sent.some((b) => b.includes(text)), `${label}: 送った本文に ${text} がない`).toBe(false)
   // mark からの一覧(files.list)とダウンロードの数。まとめ直しで呼び出しが増えすぎないことを見る

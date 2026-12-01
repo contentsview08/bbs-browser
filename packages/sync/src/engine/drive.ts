@@ -271,7 +271,6 @@ export async function driveUsage(o: DriveRemoteOptions): Promise<number> {
 
 export class DriveRemote implements SyncRemote {
   readonly pace = null
-  readonly needsTicket = false
   readonly pushWithoutPull = true
   readonly quotaWaitMs = DRIVE_QUOTA_WAIT_MS
   readonly pushBatch = { records: DRIVE_PUSH_RECORDS, bytes: DRIVE_PUSH_BYTES }

@@ -66,7 +66,7 @@ class SyncQrReadTest {
             assertEquals(text, "bad_code", (readSyncQr(text, enabled = true, space = "abc") as SyncQrRead.Bad).reason)
         }
         // 前の同期サーバーのコードは、終わった案内を出す
-        val server = javaClass.classLoader!!.getResourceAsStream("sync-pairing.json")!!.bufferedReader(Charsets.UTF_8).use { org.json.JSONArray(it.readText()) }.getJSONObject(0).getString("code")
+        val server = "obb1." + "A".repeat(43) + ".aHR0cHM6Ly9zeW5jLmV4YW1wbGUudGVzdA.v1." + "a".repeat(64) + ".4000000000.k1." + "c".repeat(43)
         assertEquals("server_code", (readSyncQr(server, enabled = false, space = null) as SyncQrRead.Bad).reason)
         assertTrue(SyncText.message("server_code").contains("Google ドライブだけ"))
     }

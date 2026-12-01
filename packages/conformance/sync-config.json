@@ -33,29 +33,40 @@
     "IDLE_STOP_MS": 600000
   },
   "backoff": [
-    {"attempt": 0, "jitter": 0, "ms": 500},
-    {"attempt": 0, "jitter": 0.5, "ms": 750},
-    {"attempt": 1, "jitter": 0, "ms": 1000},
-    {"attempt": 3, "jitter": 0.5, "ms": 6000},
-    {"attempt": 6, "jitter": 0, "ms": 30000},
-    {"attempt": 6, "jitter": 0.5, "ms": 45000},
-    {"attempt": 40, "jitter": 0, "ms": 30000}
-  ],
-  "server_url": [
-    {"url": "https://sync.example.test", "ok": "https://sync.example.test"},
-    {"url": "https://sync.example.test/", "ok": "https://sync.example.test"},
-    {"url": "https://sync.example.test:8443/v1/", "ok": "https://sync.example.test:8443/v1"},
-    {"url": "http://sync.example.test", "ok": null},
-    {"url": "ftp://sync.example.test", "ok": null},
-    {"url": "HTTPS://sync.example.test", "ok": null},
-    {"url": "https://user:pw@sync.example.test", "ok": null},
-    {"url": "https://sync.example.test/?a=1", "ok": null},
-    {"url": "https://sync.example.test/#f", "ok": null},
-    {"url": "https://", "ok": null},
-    {"url": "https://a b", "ok": null},
-    {"url": "http://localhost:8787", "ok": null},
-    {"url": "http://localhost:8787", "allow_localhost": true, "ok": "http://localhost:8787"},
-    {"url": "http://127.0.0.1:8787/", "allow_localhost": true, "ok": "http://127.0.0.1:8787"},
-    {"url": "http://localhost.evil.test", "allow_localhost": true, "ok": null}
+    {
+      "attempt": 0,
+      "jitter": 0,
+      "ms": 500
+    },
+    {
+      "attempt": 0,
+      "jitter": 0.5,
+      "ms": 750
+    },
+    {
+      "attempt": 1,
+      "jitter": 0,
+      "ms": 1000
+    },
+    {
+      "attempt": 3,
+      "jitter": 0.5,
+      "ms": 6000
+    },
+    {
+      "attempt": 6,
+      "jitter": 0,
+      "ms": 30000
+    },
+    {
+      "attempt": 6,
+      "jitter": 0.5,
+      "ms": 45000
+    },
+    {
+      "attempt": 40,
+      "jitter": 0,
+      "ms": 30000
+    }
   ]
 }

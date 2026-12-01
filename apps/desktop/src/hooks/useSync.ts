@@ -4,7 +4,7 @@ import type { LogStore } from '@bbs-browser/logstore'
 import { favoriteBoardAdapters, FavoriteThreadAdapter, historyAdapters, ImageAdapter, NgAdapter, OwnPostAdapter, PostAdapter, SecretAdapter, SettingAdapter, SiteAdapter, SyncController, SyncScheduler, type ConfirmChoice, type CycleResult, type DroppedThread, type SyncGroup, type SyncIntervalId } from '@bbs-browser/sync'
 import { broadcast, onBroadcast } from '../host/crossWindow'
 import { cancelGoogleLogin, googleDrive } from '../host/google'
-import { DEFAULT_SYNC_SERVER, openSyncStartWindow, resolveSyncBoard, resolveSyncSite, syncKeyHint, syncKeyStore, syncNgHost, syncSettingsHost, syncTransport } from '../host/sync'
+import { resolveSyncBoard, resolveSyncSite, syncKeyHint, syncKeyStore, syncNgHost, syncSettingsHost } from '../host/sync'
 import { PRESET_URLS } from '../presets'
 import { isAppVisible } from '../utils/visibility'
 
@@ -30,8 +30,6 @@ export function useSync(store: LogStore | undefined, reloaders: SyncReloaders) {
     return new SyncController({
       db: store.db,
       keyStore: syncKeyStore,
-      transport: syncTransport,
-      defaultServerUrl: DEFAULT_SYNC_SERVER,
       drive: googleDrive,
       adapters: [
         new FavoriteThreadAdapter(store.db, resolveSyncBoard),
@@ -46,11 +44,9 @@ export function useSync(store: LogStore | undefined, reloaders: SyncReloaders) {
         ...historyAdapters(store.db, { resolve: resolveSyncBoard, retentionDays: () => applied.current.retentionDays(), newResetId: () => crypto.randomUUID().replaceAll('-', '') }),
       ],
       now: Date.now,
-      allowLocalhost: import.meta.env.DEV,
       leaseOwner: crypto.randomUUID(),
       presetUrls: PRESET_URLS,
       keyHint: syncKeyHint,
-      openStartWindow: openSyncStartWindow,
       onCycle: (r: CycleResult) => {
         if (r.applied.favoriteThreads) applied.current.favoriteThreads(store)
         if (r.applied.favoriteBoards) {

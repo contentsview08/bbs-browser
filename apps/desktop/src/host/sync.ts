@@ -1,6 +1,5 @@
-// 同期の PC の部品。通信・鍵・窓は Rust の命令(sync_http・sync_key・sync_start)。呼べるのは main の窓だけ
+// 同期の PC の部品。通信・鍵は Rust の命令(sync_http・sync_key)。呼べるのは main の窓だけ
 import { invoke } from '@tauri-apps/api/core'
-import { listen } from '@tauri-apps/api/event'
 import { allConnectors } from '@bbs-browser/connectors'
 import { settingsNgStore, type SqlDb } from '@bbs-browser/logstore'
 import {
@@ -16,13 +15,9 @@ import {
   type SyncKeyStore,
   type SyncTransport,
 } from '@bbs-browser/sync'
-import serverUrl from '@bbs-browser/sync/server-url.json'
 import { applyRemoteSettings, type AppSettings } from '../ui/settings'
 import { isAutoLoadable } from '../utils/safeUrl'
 import { ngPatternSyncable, todayDateString, type NgRule } from '../utils/ng'
-
-/** 既定のサーバーは packages/sync/server-url.json。ビルドのときに VITE_OBB_SYNC_SERVER_URL で差し替えられる */
-export const DEFAULT_SYNC_SERVER: string = import.meta.env.VITE_OBB_SYNC_SERVER_URL || serverUrl.default
 
 export const syncTransport: SyncTransport = {
   async send(req) {
@@ -38,15 +33,15 @@ export const syncTransport: SyncTransport = {
 }
 
 export function encodeKeyMaterial(v: SyncKeyMaterial): string {
-  return JSON.stringify({ k: toBase64Url(v.k), device_id: v.deviceId, ticket: v.ticket })
+  return JSON.stringify({ k: toBase64Url(v.k), device_id: v.deviceId })
 }
 
-/** 読めない値は鍵がないものとして扱う(DB だけ残った状態と同じ流れになる) */
+/** 読めない値は鍵がないものとして扱う(DB だけ残った状態と同じ流れになる)。前の版が置いた許可証(ticket)は読み飛ばす */
 export function decodeKeyMaterial(raw: string): SyncKeyMaterial | null {
   try {
-    const o = JSON.parse(raw) as { k?: unknown; device_id?: unknown; ticket?: unknown }
-    if (typeof o.k !== 'string' || typeof o.device_id !== 'string' || !(typeof o.ticket === 'string' || o.ticket === null)) return null
-    return { k: fromBase64Url(o.k), deviceId: o.device_id, ticket: o.ticket }
+    const o = JSON.parse(raw) as { k?: unknown; device_id?: unknown }
+    if (typeof o.k !== 'string' || typeof o.device_id !== 'string') return null
+    return { k: fromBase64Url(o.k), deviceId: o.device_id }
   } catch {
     return null
   }
@@ -85,26 +80,6 @@ export const syncKeyStore: SyncKeyStore = {
     await invoke('sync_key_clear')
     setKeyHint(false)
   },
-}
-
-/** 窓の移動を Rust が止めて、許可証を main へ渡す。閉じたら null */
-export function openSyncStartWindow(url: string): Promise<string | null> {
-  return new Promise((resolve, reject) => {
-    const offs: Promise<() => void>[] = []
-    const done = (v: string | null) => {
-      offs.forEach((o) => void o.then((f) => f()))
-      void invoke('close_sync_start').catch(() => undefined)
-      resolve(v)
-    }
-    offs.push(listen<string>('sync-start-ticket', (e) => done(e.payload)))
-    offs.push(listen('sync-start-closed', () => done(null)))
-    void Promise.all(offs)
-      .then(() => invoke('open_sync_start', { url }))
-      .catch((e) => {
-        offs.forEach((o) => void o.then((f) => f()))
-        reject(e instanceof Error ? e : new Error(String(e)))
-      })
-  })
 }
 
 /** この端末で扱える板か。今の正しい URL とコネクタはコネクタが決める */

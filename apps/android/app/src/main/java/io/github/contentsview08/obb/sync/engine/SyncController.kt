@@ -1,6 +1,5 @@
 package io.github.contentsview08.obb.sync.engine
 
-import io.github.contentsview08.obb.sync.SyncConfig
 import io.github.contentsview08.obb.sync.SyncText
 import io.github.contentsview08.obb.sync.adapters.AdapterContext
 import io.github.contentsview08.obb.sync.adapters.NG_KIND
@@ -91,7 +90,7 @@ class SyncController(
         transport, google, now,
         load = { keyStore.load()?.google },
         // 更新で新しいトークンが返ったら置き換える(K と同期の表はそのまま)
-        save = { next -> keyStore.load()?.let { keyStore.save(SyncKeyMaterial(it.k, it.deviceId, it.ticket, next)) } },
+        save = { next -> keyStore.load()?.let { keyStore.save(SyncKeyMaterial(it.k, it.deviceId, next)) } },
     )
     private val remote = driveRemote(DriveRemoteOptions(transport, { fresh -> tokens.accessToken(fresh) }))
 
@@ -102,17 +101,8 @@ class SyncController(
         return adapters.filter { it.kind !in off }
     }
 
-    /**
-     * Google のクライアントの入っていない版で、同期サーバーで使っている端末はサーバーのまま動かす(Drive へ移すと始められない)。
-     * それ以外は Drive(使っていない端末が始めるのも参加も Drive。使えなければ理由を返す)
-     */
-    private fun onServer() = google == null && isEnabled() && t.state("store") != "drive"
-
     private suspend fun engine(): SyncEngine {
-        val e = engineValue ?: (
-            if (onServer()) SyncEngine(db = db, keyStore = keyStore, transport = transport, serverUrl = t.state("server_url") ?: SyncConfig.SERVER_URL, adapters = adapters, now = now)
-            else SyncEngine(db = db, keyStore = keyStore, transport = transport, serverUrl = "", adapters = adapters, now = now, remote = remote)
-        ).also { engineValue = it }
+        val e = engineValue ?: SyncEngine(db = db, keyStore = keyStore, adapters = adapters, now = now, remote = remote).also { engineValue = it }
         if (!serverChecked) {
             serverChecked = true
             retireServer(e)
@@ -121,11 +111,11 @@ class SyncController(
     }
 
     /**
-     * 同期サーバーで使っていた端末を、同期をやめた状態に戻す(本人の決定: 同期は Google ドライブだけ。移す期間は設けない)。
+     * 前の同期サーバーで使っていた端末(同期の表に store = drive がない)を、同期をやめた状態に戻す(本人の決定: 同期は Google ドライブだけ。サーバーは消した)。
      * 手元のデータは消さない。スイッチはそのまま残し、QR を読み直す案内を最後のエラーに出す
      */
     private suspend fun retireServer(e: SyncEngine) {
-        if (google == null || !isEnabled() || t.state("store") == "drive") return
+        if (!isEnabled() || t.state("store") == "drive") return
         val on = isMasterOn()
         // 種類ごとのスイッチは端末の好みなので、やめても残す(QR を読み直したときに既定へ戻らないように)
         val kinds = t.state("kinds")
@@ -237,7 +227,7 @@ class SyncController(
         val e = engine()
         e.halt()
         try {
-            e.pair(k, null, token)
+            e.pair(k, token)
         } catch (x: CancellationException) {
             throw x
         } catch (x: SyncApiError) {

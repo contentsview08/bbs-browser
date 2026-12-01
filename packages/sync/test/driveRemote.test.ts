@@ -42,7 +42,7 @@ describe('Drive の置き場', () => {
     const { device } = world()
     const pc = device('pc')
     await expect(pc.remote().changes(0)).rejects.toMatchObject({ kind: 'http', status: 404 })
-    const { epoch } = await pc.remote().createSpace(null)
+    const { epoch } = await pc.remote().createSpace()
     const page = await read(pc.db, pc.remote(), 0)
     expect(page).toMatchObject({ records: [], epoch, more: false, gc_floor: 0 })
     expect(page.head).toBeGreaterThan(0)
@@ -52,7 +52,7 @@ describe('Drive の置き場', () => {
     const { w, device } = world()
     const pc = device('pc')
     const phone = device('phone')
-    await pc.remote().createSpace(null)
+    await pc.remote().createSpace()
     await read(pc.db, pc.remote(), 0)
     await read(phone.db, phone.remote(), 0)
     const res = await pc.remote().pushRecords('r', [await stored(pc.db, '1')])
@@ -75,7 +75,7 @@ describe('Drive の置き場', () => {
   it('ほかの Drive のファイルで token が進んでも、変化なしにする', async () => {
     const { w, device } = world()
     const pc = device('pc')
-    await pc.remote().createSpace(null)
+    await pc.remote().createSpace()
     await read(pc.db, pc.remote(), 0)
     w.drive.touchOther()
     const lists = w.drive.calls['changes.list'] ?? 0
@@ -88,7 +88,7 @@ describe('Drive の置き場', () => {
   it('同じセグメントを上書きし、同じレコードは 1 件にまとめる。UTC の日が変わったら次のセグメント', async () => {
     const { w, device } = world()
     const pc = device('pc')
-    await pc.remote().createSpace(null)
+    await pc.remote().createSpace()
     await read(pc.db, pc.remote(), 0)
     await pc.remote().pushRecords('r1', [await stored(pc.db, '1'), await stored(pc.db, '2')])
     await pc.remote().pushRecords('r2', [await stored(pc.db, '1', '01a3185c6000.0000.pc')])
@@ -104,7 +104,7 @@ describe('Drive の置き場', () => {
   it('表から消えたレコードの入ったセグメントは上書きせずに閉じる(Drive から値を消さない)', async () => {
     const { w, device } = world()
     const pc = device('pc')
-    await pc.remote().createSpace(null)
+    await pc.remote().createSpace()
     await read(pc.db, pc.remote(), 0)
     await pc.remote().pushRecords('r1', [await stored(pc.db, '1')])
     await pc.db.batch([{ sql: 'DELETE FROM sync_records' }])
@@ -114,7 +114,7 @@ describe('Drive の置き場', () => {
 
   it('2 台が同時に目印を作っても 1 つになり、同じ epoch になる', async () => {
     const { w, device } = world()
-    const [a, b] = await Promise.all([device('pc').remote().createSpace(null), device('phone').remote().createSpace(null)])
+    const [a, b] = await Promise.all([device('pc').remote().createSpace(), device('phone').remote().createSpace()])
     expect(a.epoch).toBe(b.epoch)
     expect(w.drive.filesOf(sid).filter((f) => f.appProperties.t === 'space')).toHaveLength(1)
   })
@@ -123,7 +123,7 @@ describe('Drive の置き場', () => {
     const { w, device } = world()
     const pc = device('pc')
     const phone = device('phone')
-    const { epoch } = await pc.remote().createSpace(null)
+    const { epoch } = await pc.remote().createSpace()
     await read(phone.db, phone.remote(), 0)
     w.drive.bumpEpoch(sid)
     const page = await phone.remote().changes(1)
@@ -136,7 +136,7 @@ describe('Drive の置き場', () => {
     const { device } = world()
     const pc = device('pc')
     const phone = device('phone')
-    await pc.remote().createSpace(null)
+    await pc.remote().createSpace()
     await read(pc.db, pc.remote(), 0)
     await pc.remote().pushRecords('r', [await stored(pc.db, '1')])
     await read(phone.db, phone.remote(), 0)
@@ -149,7 +149,7 @@ describe('Drive の置き場', () => {
   it('見出しが appProperties と違うファイルは丸ごと捨てて数える', async () => {
     const { w, device } = world()
     const pc = device('pc')
-    await pc.remote().createSpace(null)
+    await pc.remote().createSpace()
     w.drive.putRecord(sid, 'other', { record_id: 'x' })
     const f = w.drive.filesOf(sid).find((x) => x.appProperties.d === 'other')!
     f.content = f.content.replace('"device":"other"', '"device":"someone"')
@@ -165,7 +165,7 @@ describe('Drive の置き場', () => {
       asked.push(fresh)
       return fresh ? FAKE_DRIVE_TOKEN : 'expired'
     })
-    await pc.remote().createSpace(null)
+    await pc.remote().createSpace()
     expect(asked.slice(0, 2)).toEqual([false, true])
     const revoked = device('phone', async (fresh) => {
       if (fresh) throw new SyncApiError('http', 401, 'google_auth_failed')
@@ -177,7 +177,7 @@ describe('Drive の置き場', () => {
   it('容量超過は 413 quota_exceeded、利用者の上限は 429 に写す', async () => {
     const { w, device } = world()
     const pc = device('pc')
-    await pc.remote().createSpace(null)
+    await pc.remote().createSpace()
     await read(pc.db, pc.remote(), 0)
     w.drive.quotaBytes = 10
     await expect(pc.remote().pushRecords('r', [await stored(pc.db, '1')])).rejects.toMatchObject({ kind: 'http', status: 413, code: 'quota_exceeded' })
@@ -211,7 +211,7 @@ describe('Drive の置き場', () => {
     const { w, device } = world()
     const pc = device('pc')
     const phone = device('phone')
-    await pc.remote().createSpace(null)
+    await pc.remote().createSpace()
     await read(pc.db, pc.remote(), 0)
     await read(phone.db, phone.remote(), 0)
     await pc.remote().pushRecords('r0', [await stored(pc.db, 'first')])
@@ -268,7 +268,7 @@ describe('Drive のまとめ直し', () => {
   it('条件を満たすまでは、手元の控えを見るだけで通信しない', async () => {
     const { w, device } = world()
     const pc = device('pc')
-    await pc.remote().createSpace(null)
+    await pc.remote().createSpace()
     await pushDays(w, pc, 'a', 7)
     const units = w.drive.units
     await pc.remote().maintain?.()
@@ -279,7 +279,7 @@ describe('Drive のまとめ直し', () => {
   it('閉じたセグメントが 7 つで 1 つのスナップショットにまとめ、古いものを消す。使っている量が減り、1 日 1 回まで', async () => {
     const { w, device } = world()
     const pc = device('pc')
-    await pc.remote().createSpace(null)
+    await pc.remote().createSpace()
     await pushDays(w, pc, 'a', 8)
     const used = await driveUsage({ transport: { send: async (req) => w.drive.handle(req) }, accessToken: async () => FAKE_DRIVE_TOKEN })
     const calls = { ...w.drive.calls }
@@ -312,7 +312,7 @@ describe('Drive のまとめ直し', () => {
     const pc = device('pc')
     const phone = device('phone')
     const tablet = device('tablet')
-    await pc.remote().createSpace(null)
+    await pc.remote().createSpace()
     const phoneRead = follower(phone)
     const tabletRead = follower(tablet)
     await phoneRead()
@@ -336,7 +336,7 @@ describe('Drive のまとめ直し', () => {
     const { w, device } = world()
     const pc = device('pc')
     const phone = device('phone')
-    await pc.remote().createSpace(null)
+    await pc.remote().createSpace()
     await read(phone.db, phone.remote(), 0)
     for (let i = 0; i < 8; i++) {
       w.now += DAY
@@ -356,7 +356,7 @@ describe('Drive のまとめ直し', () => {
   it('容量の超過でスナップショットを作れなければ周を止めず、1 日おいて続きから作る', async () => {
     const { w, device } = world()
     const pc = device('pc')
-    await pc.remote().createSpace(null)
+    await pc.remote().createSpace()
     await pushDays(w, pc, 'a', 8)
     w.drive.quotaBytes = [...w.drive.files.values()].reduce((n, f) => n + f.content.length, 0)
     await expect(pc.remote().maintain?.()).resolves.toBeUndefined()
@@ -373,7 +373,7 @@ describe('Drive のまとめ直し', () => {
   it('閉じたセグメントが溜まらなくても、最古のファイルが 60 日を超えたら、開いているセグメントも入れて書き直す', async () => {
     const { w, device } = world()
     const pc = device('pc')
-    await pc.remote().createSpace(null)
+    await pc.remote().createSpace()
     await pc.remote().pushRecords('r', [await stored(pc.db, 'a')])
     w.now += DRIVE_REWRITE_AGE_MS - DAY
     await pc.remote().maintain?.()
@@ -402,7 +402,7 @@ describe('Drive のまとめ直し', () => {
   it('どこにもないレコードを捨てただけでは g を進めない', async () => {
     const { w, device } = world()
     const pc = device('pc')
-    await pc.remote().createSpace(null)
+    await pc.remote().createSpace()
     await pushDays(w, pc, 'a', 8)
     // 控えにだけあって、表にも古いファイルにもない ID
     await pc.db.batch([{ sql: "UPDATE sync_state SET value = json_set(value, '$.segs[0].ids', json_array('ff' || substr(json_extract(value, '$.segs[0].ids[0]'), 3))) WHERE key = 'drive_own'" }])
@@ -415,7 +415,7 @@ describe('Drive のまとめ直し', () => {
     const { w, device } = world()
     const pc = device('pc')
     const tablet = device('tablet')
-    await pc.remote().createSpace(null)
+    await pc.remote().createSpace()
     await read(tablet.db, tablet.remote(), 0)
     // tablet が s と t を書いて止まる
     await tablet.remote().pushRecords('t', [await stored(tablet.db, 's'), await stored(tablet.db, 't', '01a3185c7000.0000.tablet')])
@@ -457,7 +457,7 @@ describe('Drive のまとめ直し', () => {
   it('表にないレコード(権限系を切った)は古いファイルから引き継ぎ、90 日より古い tombstone は落として g に書く', async () => {
     const { w, device } = world()
     const pc = device('pc')
-    await pc.remote().createSpace(null)
+    await pc.remote().createSpace()
     // 100 日前に消したもの
     const oldTomb = '01a115606000.0000.pc'
     const id = recordId(keys.k_id, 'favorite', 'https://a.5ch.io/x/', 'gone')
@@ -481,7 +481,7 @@ describe('Drive のまとめ直し', () => {
   it('部分の揃わないスナップショットは読まず、揃ったら全部の部分を読む', async () => {
     const { w, device } = world()
     const pc = device('pc')
-    await pc.remote().createSpace(null)
+    await pc.remote().createSpace()
     const pcRead = follower(pc)
     await pcRead()
     const part = (i: number, key: string) => {

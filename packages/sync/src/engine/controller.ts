@@ -5,15 +5,15 @@ import { toHex } from '../bytes'
 import { DEFAULT_SYNC_INTERVAL, SYNC_INTERVALS, syncIntervalMs, type SyncIntervalId } from '../config'
 import { deriveKeys, generateMasterKey, spaceId } from '../keys'
 import { syncMessage } from '../messages'
-import { encodeDrivePairingCode, encodePairingCode, parseDrivePairingCode, parsePairingCode, type PairingCode } from '../pairing'
+import { encodeDrivePairingCode, isServerPairingCode, parseDrivePairingCode } from '../pairing'
 import { type CycleResult, type ConfirmChoice, type SyncConfirm, SyncEngine, type SyncKeyStore } from './engine'
 import type { CycleReason, SyncPace } from './scheduler'
 import { masterOn, offKindsOf, parseSwitches, type SyncGroup, type SyncSwitches } from './kinds'
 import { syncMismatches, syncSummary, type MismatchSummary, type SyncSummary } from './summary'
-import { delState, setState, SyncTables, type SqlStatement, type SyncSqlDb } from './tables'
+import { delState, setState, SyncTables, type SyncSqlDb } from './tables'
 import type { DriveRemoteFactory } from './drive'
 import type { SyncRemoteFactory } from './remote'
-import { checkServerUrl, SyncApiError, ticketSpaceId, type SyncTransport } from './transport'
+import { SyncApiError } from './transport'
 
 export const PAIRING_SHOW_MS = 60_000
 /** 参加の確認のためにトークンを置いた印(同期の表の外の控え)。答えずに終わったら次の起動で消す */
@@ -44,19 +44,12 @@ export interface SyncStatus {
   lastErrorText: string | null
   lastPullAt: number | null
   lastPushAt: number | null
-  serverUrl: string
-  /** 開発用の上書き。なければ既定値 */
-  serverOverride: string | null
   confirm: SyncConfirm | null
-  /** 置き場の種類。Google ドライブを渡された端末(PC)はいつも drive */
-  store: SyncStore
-  /** Google ドライブの置き場の様子。Drive を渡されていない端末は null */
-  drive: DriveStatus | null
+  /** Google ドライブの置き場の様子 */
+  drive: DriveStatus
   /** 利用者の選んだ同期の間隔 */
   interval: SyncIntervalId
 }
-
-export type SyncStore = 'server' | 'drive'
 
 export interface DriveStatus {
   /** 使えない理由(ビルドにクライアントがないなど)。使えるなら null */
@@ -93,25 +86,17 @@ export interface DriveAuth {
 export interface SyncControllerDeps {
   db: SyncSqlDb
   keyStore: SyncKeyStore
-  transport: SyncTransport
-  defaultServerUrl: string
-  /** 置き場の差し替え(テスト用)。あれば置き場の種類によらずこれを使う */
+  /** 置き場の差し替え(テスト用)。あれば drive.remote の代わりに使う */
   remote?: SyncRemoteFactory
-  /**
-   * Google ドライブの置き場。渡すと置き場は Drive だけになり、同期サーバーで使っていた端末は同期をやめた状態に戻す。
-   * 渡さなければ同期サーバー(サーバーの撤去までの試験用)
-   */
-  drive?: DriveAuth
+  /** Google ドライブの置き場(唯一の置き場)。前の同期サーバーで使っていた端末は、起動のときに同期をやめた状態に戻す */
+  drive: DriveAuth
   adapters: readonly SyncAdapter[]
   now: () => number
-  allowLocalhost?: boolean
   leaseOwner?: string
   /** 最初から入っている掲示板・板の URL。まっさらな端末にもあるので、参加の確認では手元のデータに数えない */
   presetUrls?: readonly string[]
   /** 鍵保管に値があるかもしれない。使ったことのない人の鍵保管を起動のたびに開かないための控え */
   keyHint: () => boolean
-  /** /start の窓を開く。許可証か、閉じたら null */
-  openStartWindow: (url: string) => Promise<string | null>
   onCycle?: (r: CycleResult) => void
 }
 
@@ -139,50 +124,22 @@ const parseInterval = (v: string | null): SyncIntervalId => SYNC_INTERVALS.find(
 export class SyncController {
   private readonly t: SyncTables
   private engineValue: SyncEngine | null = null
-  private engineUrl = ''
   private spaceHead: string | null = null
-  /** 確認を待っている参加。答えが出るまで鍵も URL も書かない */
-  private pendingJoin: (({ kind: 'server'; code: PairingCode } | { kind: 'drive'; k: Uint8Array; account: string }) & { confirm: SyncConfirm }) | null = null
+  /** 確認を待っている参加。答えが出るまで鍵も同期の表も書かない */
+  private pendingJoin: { k: Uint8Array; account: string; confirm: SyncConfirm } | null = null
   private engineQueue: Promise<unknown> = Promise.resolve()
   /** 同期サーバーで使っていた端末を戻したか(起動して最初の 1 回だけ見る) */
   private serverChecked = false
   /** 同期の間隔。時計(SyncScheduler)が同期で読むので手元に持つ */
   private intervalId: SyncIntervalId = DEFAULT_SYNC_INTERVAL
-  /** このビルドで Google ドライブを使えるか(クライアントが入っているか)。起動の間は変わらないので 1 回だけ聞く */
-  private driveOk: boolean | null = null
 
   constructor(private readonly deps: SyncControllerDeps) {
     this.t = new SyncTables(deps.db)
   }
 
-  private async overrideUrl(): Promise<string | null> {
-    return this.t.state('server_url')
-  }
-
-  private async serverUrl(): Promise<string> {
-    return (await this.overrideUrl()) ?? this.deps.defaultServerUrl
-  }
-
-  /** Drive を渡され、ビルドにクライアントが入っているか。入っていない版(CI のリリースに入れ忘れたなど)ではサーバーのまま動かす */
-  private async driveUsable(): Promise<boolean> {
-    if (!this.deps.drive) return false
-    this.driveOk ??= await this.deps.drive.unavailable().then((why) => why === null, () => false)
-    return this.driveOk
-  }
-
-  /**
-   * Drive を渡された端末は drive。ただしサーバーで使っている端末は、ビルドにクライアントがなければサーバーのまま動かす
-   * (Drive へ移すと始められない)。使っていない端末は drive(始めるのも参加も Drive。使えなければ理由を返す)
-   */
-  private async store(): Promise<SyncStore> {
-    if (!this.deps.drive) return 'server'
-    if ((await this.t.state('store')) === 'drive' || !(await this.isEnabled())) return 'drive'
-    return (await this.driveUsable()) ? 'drive' : 'server'
-  }
-
+  /** ビルドにクライアントが入っていなければ理由(google_unavailable)で断る */
   private async needDrive(): Promise<DriveAuth> {
     const d = this.deps.drive
-    if (!d) throw new SyncHostError('google_unavailable')
     const why = await d.unavailable()
     if (why !== null) throw new SyncHostError(why)
     return d
@@ -204,23 +161,14 @@ export class SyncController {
   }
 
   private async ensureEngine(): Promise<SyncEngine> {
-    const store = await this.store()
-    // Drive の置き場では URL を使わないが、置き場が替わったらエンジンを作り直す
-    const url = store === 'drive' ? 'drive:' : await this.serverUrl()
-    if (this.engineValue === null || this.engineUrl !== url) {
-      // 古い先へ走っている周を残さない
-      await this.engineValue?.halt()
-      this.engineUrl = url
+    if (this.engineValue === null) {
       this.engineValue = new SyncEngine({
         db: this.deps.db,
         keyStore: this.deps.keyStore,
-        transport: this.deps.transport,
-        serverUrl: store === 'drive' ? this.deps.defaultServerUrl : url,
-        remote: this.deps.remote ?? (store === 'drive' ? this.deps.drive?.remote : undefined),
+        remote: this.deps.remote ?? this.deps.drive.remote,
         adapters: this.deps.adapters,
         now: this.deps.now,
         leaseOwner: this.deps.leaseOwner,
-        allowLocalhost: this.deps.allowLocalhost,
         interval: () => this.intervalMs(),
       })
     }
@@ -236,16 +184,16 @@ export class SyncController {
   /** 参加の確認に答えずに終わったとき、確かめるために置いたトークンが残る。次の起動で消す */
   private async forgetAdopted(): Promise<void> {
     if ((await this.t.state(ADOPTED)) === null) return
-    if (!(await this.isEnabled())) await this.deps.drive?.forget().catch(() => undefined)
+    if (!(await this.isEnabled())) await this.deps.drive.forget().catch(() => undefined)
     await this.deps.db.batch([delState(ADOPTED)])
   }
 
   /**
-   * 同期サーバーで使っていた端末を、同期をやめた状態に戻す(本人の決定: 同期は Google ドライブだけ。移す期間は設けない)。
+   * 前の同期サーバーで使っていた端末(同期の表に store = drive がない)を、同期をやめた状態に戻す(本人の決定: 同期は Google ドライブだけ。サーバーは消した)。
    * 手元のデータは消さない。スイッチはそのまま残し、Google で始め直す案内を最後のエラーに出す
    */
   private async retireServer(engine: SyncEngine): Promise<void> {
-    if (!(await this.driveUsable()) || !(await this.isEnabled()) || (await this.t.state('store')) === 'drive') return
+    if (!(await this.isEnabled()) || (await this.t.state('store')) === 'drive') return
     const on = await this.isMasterOn()
     // 種類ごとのスイッチは端末の好みなので、やめても残す(Google で始め直したときに既定へ戻らないように)
     const kinds = await this.t.state('kinds')
@@ -281,10 +229,10 @@ export class SyncController {
     }
   }
 
-  private async pair(k: Uint8Array, ticket: string | null): Promise<void> {
+  private async pair(k: Uint8Array): Promise<void> {
     const engine = await this.engine()
     try {
-      await engine.pair(k, ticket)
+      await engine.pair(k)
     } catch (e) {
       if (e instanceof SyncApiError) throw e
       throw new SyncHostError('key_store_unavailable')
@@ -303,7 +251,6 @@ export class SyncController {
     const master = await this.isMasterOn()
     const rawConfirm = await this.t.state('pending_confirm')
     const lastError = await this.t.state('last_error')
-    const store = await this.store()
     // 切っている間は鍵保管を開かない
     if (enabled && master && this.spaceHead === null) {
       const m = await this.deps.keyStore.load().catch(() => null)
@@ -320,31 +267,16 @@ export class SyncController {
       lastErrorText: lastError === null ? null : syncMessage(lastError),
       lastPullAt: await num('last_pull_at'),
       lastPushAt: await num('last_push_at'),
-      serverUrl: await this.serverUrl(),
-      serverOverride: await this.overrideUrl(),
       confirm: this.pendingJoin?.confirm ?? (rawConfirm === null ? null : (JSON.parse(rawConfirm) as SyncConfirm)),
-      store,
       interval: this.intervalId,
-      drive: this.deps.drive ? { unavailable: await this.deps.drive.unavailable(), email: enabled ? ((await this.deps.drive.account().catch(() => null))?.email ?? null) : null } : null,
+      drive: { unavailable: await this.deps.drive.unavailable(), email: enabled ? ((await this.deps.drive.account().catch(() => null))?.email ?? null) : null },
     }
   }
 
-  /** 同期を始める。1 台目は K を作り、窓を閉じたら捨てる。止まっている領域は同じ K で確認を通し直す */
+  /** 同期を始める。1 台目は Google でログインしてから K を作る */
   async start(): Promise<CycleResult> {
     if (!(await this.isMasterOn())) throw new SyncHostError('sync_off')
-    if ((await this.store()) === 'drive') return this.startDrive()
-    const url = checkServerUrl(await this.serverUrl(), this.deps.allowLocalhost)
-    const material = await this.loadKeys()
-    const resuming = material !== null && (await this.isEnabled())
-    const k = resuming ? material.k : generateMasterKey()
-    const id = spaceId(deriveKeys(k).auth_token)
-    const ticket = await this.deps.openStartWindow(`${url}/start?space_id=${id}&return=app`)
-    if (ticket === null) throw new SyncHostError('cancelled')
-    if (ticketSpaceId(ticket) !== id) throw new SyncHostError('bad_ticket')
-    if (resuming) await (await this.engine()).setTicket(ticket)
-    else await this.pair(k, ticket)
-    this.spaceHead = id.slice(0, 12)
-    return this.run(true)
+    return this.startDrive()
   }
 
   /**
@@ -358,7 +290,7 @@ export class SyncController {
     await this.driveLogin()
     if (!resuming) {
       const k = generateMasterKey()
-      await this.pair(k, null)
+      await this.pair(k)
       await this.deps.db.batch([setState('store', 'drive')])
       this.spaceHead = spaceId(deriveKeys(k).auth_token).slice(0, 12)
     }
@@ -374,42 +306,27 @@ export class SyncController {
   /** Google ドライブで使っている量(バイト)。Drive で使っている間だけ。周とは別に 1 回 files.list を辿るので、画面を開いたときと同期の後だけ呼ぶ */
   async driveUsage(): Promise<number | null> {
     // 止まっている(ログインし直しを待つ)間は呼ばない。取り直しに失敗するだけなので
-    if ((await this.store()) !== 'drive' || !(await this.isEnabled()) || !(await this.isMasterOn()) || (await this.t.state('phase')) === 'blocked') return null
+    if (!(await this.isEnabled()) || !(await this.isMasterOn()) || (await this.t.state('phase')) === 'blocked') return null
     return (await this.needDrive()).remote.usage()
   }
 
-  /** QR とコピー用のコードの中身。表示は 60 秒で消す。Drive では K と更新用のトークン(obb2) */
+  /** QR とコピー用のコードの中身(K と更新用のトークン。obb2)。表示は 60 秒で消す */
   async pairingCode(): Promise<{ code: string; showMs: number }> {
     if (!(await this.isEnabled())) throw new SyncHostError('already_on')
     const m = await this.loadKeys()
     if (m === null) throw new SyncHostError('key_store_unavailable')
-    if ((await this.store()) === 'drive') {
-      const refreshToken = await (await this.needDrive()).pairingToken()
-      return { code: encodeDrivePairingCode({ k: m.k, refreshToken }), showMs: PAIRING_SHOW_MS }
-    }
-    if (m.ticket === null) throw new SyncHostError('ticket_required')
-    return { code: encodePairingCode({ k: m.k, serverUrl: await this.serverUrl(), ticket: m.ticket }), showMs: PAIRING_SHOW_MS }
+    const refreshToken = await (await this.needDrive()).pairingToken()
+    return { code: encodeDrivePairingCode({ k: m.k, refreshToken }), showMs: PAIRING_SHOW_MS }
   }
 
   /**
-   * QR・コードで参加する。手元の全部が相手の鍵で読める形で相手のサーバーへ行くので、送るものがあるか、
-   * ふだんと違うサーバーなら先に確認を返す(state が confirm。答えは resolveConfirm)。まっさらな端末で既定のサーバーならそのまま入る
+   * QR・コード(obb2)で参加する。先に確認を返す(state が confirm。答えは resolveConfirm)。
+   * 前の同期サーバーのコード(obb1)は読まず、サーバーの同期は終わった案内(server_code)を出す
    */
   async join(code: string): Promise<CycleResult> {
     if (!(await this.isMasterOn())) throw new SyncHostError('sync_off')
-    if ((await this.store()) === 'drive') return this.joinDrive(code)
-    if (await this.isEnabled()) throw new SyncHostError('already_on')
-    const c = parsePairingCode(code, this.deps.allowLocalhost)
-    await this.loadKeys()
-    this.pendingJoin = null
-    const otherServer = c.serverUrl !== this.deps.defaultServerUrl
-    const ctx: AdapterContext = { keys: deriveKeys(c.k), deviceId: '', now: this.deps.now() }
-    if (otherServer || (await hasLocalData(this.deps.db, this.deps.adapters, ctx, this.deps.presetUrls ?? []))) {
-      const confirm: SyncConfirm = { type: JOIN_DATA_CONFIRM, lost: 0, host: otherServer ? new URL(c.serverUrl).host : null }
-      this.pendingJoin = { kind: 'server', code: c, confirm }
-      return { state: 'confirm', pulled: 0, pushed: 0, conflicts: 0, applied: {}, dropped: [], confirm }
-    }
-    return this.finishJoin(c)
+    if (isServerPairingCode(code)) throw new SyncHostError('server_code')
+    return this.joinDrive(code)
   }
 
   /**
@@ -435,23 +352,14 @@ export class SyncController {
     const ctx: AdapterContext = { keys: deriveKeys(c.k), deviceId: '', now: this.deps.now() }
     const data = await hasLocalData(this.deps.db, this.deps.adapters, ctx, this.deps.presetUrls ?? [])
     const confirm: SyncConfirm = { type: JOIN_DATA_CONFIRM, lost: 0, host: null, account: email || null, data }
-    this.pendingJoin = { kind: 'drive', k: c.k, account, confirm }
+    this.pendingJoin = { k: c.k, account, confirm }
     return { state: 'confirm', pulled: 0, pushed: 0, conflicts: 0, applied: {}, dropped: [], confirm }
   }
 
   private async finishDriveJoin(k: Uint8Array, account: string): Promise<CycleResult> {
-    await this.pair(k, null)
+    await this.pair(k)
     await this.deps.db.batch([setState('store', 'drive'), setState('google_account', account), delState(ADOPTED)])
     this.spaceHead = spaceId(deriveKeys(k).auth_token).slice(0, 12)
-    return this.run(true)
-  }
-
-  /** URL は pair が通ってから書く。失敗した参加の先を残さない */
-  private async finishJoin(c: PairingCode): Promise<CycleResult> {
-    await this.engineValue?.halt()
-    await this.pair(c.k, c.ticket)
-    await this.writeServerUrl(c.serverUrl)
-    this.spaceHead = spaceId(deriveKeys(c.k).auth_token).slice(0, 12)
     return this.run(true)
   }
 
@@ -476,13 +384,13 @@ export class SyncController {
     if (on && (await this.isEnabled()) && (await this.isMasterOn())) await this.run(true)
   }
 
-  /** 鍵と同期の表を消し、サーバーの URL も既定へ戻す。手元のデータは消さない */
+  /** 鍵と同期の表を消す。手元のデータは消さない */
   async leave(): Promise<void> {
     this.pendingJoin = null
     await (await this.engine()).leave()
     this.spaceHead = null
     // Google のトークンも手元から消す(取り消しは送らない。同じトークンを使うほかの端末を止めないため)
-    await this.deps.drive?.forget()
+    await this.deps.drive.forget()
   }
 
   /** 自動の同期の口。周の結果は手動と同じ流れで画面へ渡す。確認の時計と裏に回る瞬間の周は、直前の確認が「変化なし」なら pull を省く */
@@ -551,34 +459,13 @@ export class SyncController {
       this.pendingJoin = null
       if (choice === 'keep_local') {
         // 確かめるために置いたトークンを残さない
-        if (join.kind === 'drive') {
-          await this.deps.drive?.forget()
-          await this.deps.db.batch([delState(ADOPTED)])
-        }
+        await this.deps.drive.forget()
+        await this.deps.db.batch([delState(ADOPTED)])
         return { state: 'off', pulled: 0, pushed: 0, conflicts: 0, applied: {}, dropped: [] }
       }
-      return join.kind === 'drive' ? this.finishDriveJoin(join.k, join.account) : this.finishJoin(join.code)
+      return this.finishDriveJoin(join.k, join.account)
     }
     await (await this.engine()).resolveConfirm(choice)
     return this.run(true)
-  }
-
-  private async writeServerUrl(url: string): Promise<void> {
-    const override = url === this.deps.defaultServerUrl ? delState('server_url') : setState('server_url', url)
-    await this.deps.db.batch([override])
-  }
-
-  /**
-   * 空で既定値に戻す。使っている間に変えたら、新しい先に領域がないかもしれないので全件を合わせ直す。
-   * 手元のレコードを消さず、version は計画が決め直す
-   */
-  async setServerUrl(url: string): Promise<void> {
-    const next = url.trim() === '' ? this.deps.defaultServerUrl : checkServerUrl(url.trim(), this.deps.allowLocalhost)
-    const current = await this.serverUrl()
-    if (next === current) return
-    await this.engineValue?.halt()
-    const stmts: SqlStatement[] = [next === this.deps.defaultServerUrl ? delState('server_url') : setState('server_url', next)]
-    if (await this.isEnabled()) stmts.push(setState('since', '0'), setState('recreate_pending', '1'), delState('epoch'), delState('gc_floor'), delState('push_inflight'), delState('last_error'))
-    await this.deps.db.batch(stmts)
   }
 }

@@ -326,7 +326,8 @@ class Prefs(context: Context) {
     var pastTabs by wordsPref("pastTabs", PAST_TABS.map { it.first }, ",")
     /** 左のメニューの項目の並び(カンマ区切り。DRAWER_ITEMS のキー)。隠す項目と、下(設定の上)に固定する項目は別に持つ */
     var drawerOrder by wordsPref("drawerOrder", DRAWER_ITEMS.map { it.first }, ",")
-    var drawerHidden by wordsPref("drawerHidden", listOf("uploads"), ",")
+    // 既定で隠すもの: 上げた画像と、お気に入り板からスレ検索(版を上げたとき急にボタンが増えないように。使う人が設定で出す)
+    var drawerHidden by wordsPref("drawerHidden", listOf("uploads", "search"), ",")
     var drawerPinned by wordsPref("drawerPinned", emptyList(), ",")
     /** 履歴の画面のタブの置き場: footer / header */
     var pastTabsPosition by pref("pastTabsPosition", "footer")

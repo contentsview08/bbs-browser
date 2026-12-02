@@ -82,8 +82,10 @@ internal class DownloadLanes<T>(private val scope: CoroutineScope, thumbs: Int, 
     fun cancel(key: String, value: T): Boolean {
         val e = synchronized(entries) { entries.remove(key) } ?: return false
         e.taken.set(true)
-        e.run.cancel()
+        // 先に待っている人へ value を返してから、動いている仕事に止まるよう伝える。逆にすると、止められた仕事が先に自分の結果で
+        // result を埋めてしまうことがある(取り消したのに古い結果が返る。CI で DownloadLanesTest がまれに落ちていた)
         e.result.complete(value)
+        e.run.cancel()
         return true
     }
 

@@ -17,7 +17,7 @@ export const EXTRA_COLORS = [
   { key: 'textBody', label: '本文', group: '字' },
   { key: 'textMuted', label: '薄い字(日付・ID・補足)', group: '字' },
   { key: 'threadReadTitle', label: '読んだスレのスレタイ', group: '字' },
-  { key: 'threadFavTitle', label: 'お気に入りのスレのスレタイ', group: '字' },
+  { key: 'threadFavReadTitle', label: '読んだお気に入りのスレのスレタイ', group: '字' },
   { key: 'posterName', label: '名前', group: '字' },
   { key: 'link', label: 'リンク・アンカー', group: '字' },
   { key: 'accentText', label: '強調の上の字', group: '強調・未読' },
@@ -261,8 +261,8 @@ export function customVars(d: CustomDef): Record<string, string> {
   put('textBody', '--c-text-body')
   put('textMuted', '--c-text-muted')
   put('threadReadTitle', '--c-thread-read-title')
-  // お気に入りのスレのスレタイ: 選んだときだけ(選ばなければスレタイはふつうの色のまま。ThreadCard が var() の予備で受ける)
-  put('threadFavTitle', '--c-thread-fav-title')
+  // 読んだお気に入りのスレのスレタイ: 選んだときだけ(選ばなければ「読んだスレのスレタイ」の色のまま。ThreadCard が var() の予備で受ける)
+  put('threadFavReadTitle', '--c-thread-fav-read-title')
   put('posterName', '--c-poster-name')
   put('link', '--c-link', '--c-link-twitter')
   put('accentText', '--c-accent-text')
@@ -335,8 +335,8 @@ export function extraValues(d: CustomDef): Record<ExtraKey, string> {
     if (picked) out[k] = picked
     else if (EXTRA_VAR[k]) out[k] = v[EXTRA_VAR[k]!]
     else if (k === 'lineBg') out[k] = customLineBg(base)
-    // お気に入りのスレのスレタイは、選ばなければふつうのスレタイの色(字の色)
-    else if (k === 'threadFavTitle') out[k] = v['--c-text-strong']
+    // 読んだお気に入りのスレのスレタイは、選ばなければ「読んだスレのスレタイ」の色
+    else if (k === 'threadFavReadTitle') out[k] = v['--c-thread-read-title']
     // 「新」の札(app.css): 暗い配色はお気に入りの金に暗い字、明るい配色は未読の色にその上の字
     else if (k === 'newBadge') out[k] = dark ? EXTRA_DEFAULTS.markFav!.dark : d.unread
     else if (k === 'newBadgeText') out[k] = dark ? '#1f1a0a' : v['--c-accent-self-text']

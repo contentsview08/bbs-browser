@@ -674,7 +674,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 io.github.contentsview08.obb.data.Uploader.delete(rec.deleteUrl!!)
                 db.userOps.removeUpload(url)
                 uploads = db.listUploads()
-                io.github.contentsview08.obb.data.ImageStore.remove(url)
+                io.github.contentsview08.obb.data.ImageStore.evict(url)
                 toast = "${d.host} から消しました"
             } catch (e: Exception) {
                 toast = "消せませんでした: ${e.message ?: e.javaClass.simpleName}"

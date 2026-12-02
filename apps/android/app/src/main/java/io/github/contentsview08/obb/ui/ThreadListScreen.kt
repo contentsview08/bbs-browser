@@ -690,8 +690,8 @@ private fun ThreadRow(
                 Text(
                     threadTitleText(t, isNew, isFavorite).withHighlight(highlight),
                     Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = (14 * k).sp, inlineContent = chipInlineContent(),
-                    // お気に入りのスレは、細かい色「お気に入りのスレのスレタイ」を選んでいればその色
-                    color = (if (isFavorite) Palette.threadFavTitle else null) ?: if (visited) Palette.threadReadTitle else Palette.textStrong, fontWeight = FontWeight.Normal,
+                    // 読んだスレの色は、お気に入りのスレなら細かい色「読んだお気に入りのスレのスレタイ」(選んでいなければ同じ色)
+                    color = if (!visited) Palette.textStrong else if (isFavorite) Palette.threadFavReadTitle else Palette.threadReadTitle, fontWeight = FontWeight.Normal,
                 )
                 Text(
                     "${t.postCount}", Modifier.widthIn(min = 36.dp), fontSize = (11 * k).sp, textAlign = androidx.compose.ui.text.style.TextAlign.End, maxLines = 1,

@@ -896,7 +896,7 @@ private fun MediaPage(vm: AppViewModel) {
             (a.first + b.first) to (a.second + b.second)
         }
     }
-    Group("キャッシュ", note = "一度読んだ画像と動画のサムネイルを手元に置き、次からは取り直しません。画像は 300 MB を超えると古いものから消えます。1 枚だけ取り直すには、読み終えたサムネイルを長押しして「再読み込み」") {
+    Group("キャッシュ", note = "一度読んだ画像と動画のサムネイルを手元に置き、次からは取り直しません。画像は 300 MB を超えると古いものから消えます。1 枚だけ消すには、読み終えたサムネイルを長押しして「キャッシュを削除」(押せば読み直します)") {
         InfoRow("使っている量", cacheUsage?.let { (bytes, n) -> "${formatBytes(bytes)}($n 枚)" } ?: "数えています…")
         val scope = rememberCoroutineScope()
         ActionRow("画像と動画のキャッシュを消す", Icons.Filled.DeleteSweep, danger = true) {

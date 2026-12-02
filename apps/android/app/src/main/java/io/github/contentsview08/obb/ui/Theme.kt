@@ -186,8 +186,8 @@ object Palette {
     val heatVeryHot get() = scheme.heatVeryHot
     // 意味の色(差し色)。明るい配色では少し濃くする(値は extraOf)
     val markFav get() = scheme.extra["markFav"] ?: extraOf(scheme, "markFav")
-    /** お気に入りのスレのスレタイ。自分の配色の細かい色で選んだときだけ(null なら、ふつうのスレタイの色のまま) */
-    val threadFavTitle: Color? get() = scheme.extra["threadFavTitle"]
+    /** 読んだお気に入りのスレのスレタイ。自分の配色の細かい色で選んでいなければ「読んだスレのスレタイ」の色 */
+    val threadFavReadTitle: Color get() = scheme.extra["threadFavReadTitle"] ?: threadReadTitle
     val markDanger get() = scheme.extra["markDanger"] ?: extraOf(scheme, "markDanger")
     val markNew get() = scheme.extra["markNew"] ?: extraOf(scheme, "markNew")
     val markVideo get() = markDanger

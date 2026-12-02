@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Column
@@ -203,7 +204,7 @@ internal fun Thumbnail(url: String, autoLoad: Boolean, onOpen: (String) -> Unit,
     }
     val view = androidx.compose.ui.platform.LocalView.current
     val context = androidx.compose.ui.platform.LocalContext.current
-    // 読み終えた画像の長押し: 再読み込み(キャッシュから消して取り直す)・保存・URL をコピー・削除ページを開く(自分が上げた画像)。読んでいる間の長押しは取り消し
+    // 読み終えた画像の長押し: キャッシュを削除(取り直さない。押せば読み直す)・保存・URL をコピー・置き場から消す(自分が上げた画像)。読んでいる間の長押しは取り消し
     val done by remember(url) { androidx.compose.runtime.derivedStateOf { io.github.contentsview08.obb.data.ImageStore.stateOf(url) is io.github.contentsview08.obb.data.ImageStore.State.Done } }
     var menu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -220,11 +221,11 @@ internal fun Thumbnail(url: String, autoLoad: Boolean, onOpen: (String) -> Unit,
         contentAlignment = Alignment.Center,
     ) {
         androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            // 再読み込み: キャッシュから消して取り直す(壊れた・差し替わった画像を見直すため)
+            // キャッシュを削除: 手元の画像を消すだけで取り直さない(「画像」の札に戻る。押せば読み直す)
             androidx.compose.material3.DropdownMenuItem(
-                text = { Text("再読み込み") },
-                leadingIcon = { Icon(Icons.Filled.Refresh, null) },
-                onClick = { menu = false; io.github.contentsview08.obb.data.ImageStore.remove(url) },
+                text = { Text("キャッシュを削除") },
+                leadingIcon = { Icon(Icons.Filled.DeleteSweep, null) },
+                onClick = { menu = false; io.github.contentsview08.obb.data.ImageStore.evict(url); load = false; ImageActions.notice("キャッシュから消しました(押すと読み直します)") },
             )
             androidx.compose.material3.DropdownMenuItem(
                 text = { Text("保存") },

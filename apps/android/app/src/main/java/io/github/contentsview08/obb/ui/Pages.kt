@@ -300,7 +300,7 @@ private fun PastRow(
     archived: Boolean = false, own: String? = null, ownNo: Int? = null, checked: Boolean? = null,
     /** 読んだスレ(未読なし)のスレタイを薄くするか。閲覧履歴では読んだものが混ざるので薄くし、お気に入り・未読ではほとんど読んだものなので薄くしない */
     dimRead: Boolean = true,
-    /** お気に入りのスレ(細かい色「お気に入りのスレのスレタイ」を選んでいればその色で) */
+    /** お気に入りのスレ(読んだスレの色を、細かい色「読んだお気に入りのスレのスレタイ」にする) */
     favorite: Boolean = false,
     onLongClick: ((androidx.compose.ui.geometry.Rect?) -> Unit)? = null, onClick: (() -> Unit)? = null,
 ) = WithoutBaseFont {
@@ -320,7 +320,7 @@ private fun PastRow(
         // 字を小さくしたら余白も一緒に狭く(スレ一覧の行と同じ)
         Column(Modifier.weight(1f).padding(start = (13 * k).dp, end = (12 * k).dp, top = (10 * k).dp, bottom = (10 * k).dp)) {
             Text(
-                t.title.ifEmpty { t.key }, color = (if (favorite) Palette.threadFavTitle else null) ?: if (unread > 0 || !dimRead) Palette.textStrong else Palette.threadReadTitle, fontSize = (15 * k).sp, lineHeight = (20 * k).sp,
+                t.title.ifEmpty { t.key }, color = if (unread > 0 || !dimRead) Palette.textStrong else if (favorite) Palette.threadFavReadTitle else Palette.threadReadTitle, fontSize = (15 * k).sp, lineHeight = (20 * k).sp,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = if (unread > 0) FontWeight.SemiBold else FontWeight.Normal,
             )
             if (own != null) Row(Modifier.padding(top = (5 * k).dp), verticalAlignment = Alignment.Top) {

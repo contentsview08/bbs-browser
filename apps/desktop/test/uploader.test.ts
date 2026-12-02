@@ -26,12 +26,13 @@ describe('上げ先の振り分け', () => {
 })
 
 describe('置き場から消す手立て', () => {
-  it('Pixhost の manage_url と imgur の deletehash は API で消せる', () => {
+  it('Pixhost の manage_url は API で消せる', () => {
     expect(uploadDeletion('https://api.pixhost.cc/management/AbC123xyz')).toEqual({ kind: 'api', host: 'Pixhost' })
     expect(uploadDeletion('https://api.pixhost.to/management/AbC123xyz/')).toEqual({ kind: 'api', host: 'Pixhost' })
     // manage_url の形は公開されていないので、Pixhost のどのドメインでも API で消す
     expect(uploadDeletion('https://pixhost.cc/manage/AbC123xyz')).toEqual({ kind: 'api', host: 'Pixhost' })
-    expect(uploadDeletion('https://api.imgur.com/3/image/d3l3t3h4sh')).toEqual({ kind: 'api', host: 'imgur' })
+    // 前の版で imgur の API に上げたもの(deletehash)は、Client-ID がもう発行できないので消せない
+    expect(uploadDeletion('https://api.imgur.com/3/image/d3l3t3h4sh')).toBeUndefined()
   })
   it('ただのうｐろだ は投稿ページと削除パス、imgbb は削除ページ', () => {
     expect(uploadDeletion('https://tadaup.jp/022112141821995/#delete_pass=k9Qm2xWp')).toEqual({ kind: 'page', host: 'ただのうｐろだ', url: 'https://tadaup.jp/022112141821995/', pass: 'k9Qm2xWp' })

@@ -3524,7 +3524,7 @@ export default function App() {
             // 置き場で消せてから、履歴からも外す(Pixhost の manage_url・imgur の deletehash。公式の API)
             const u = uploads.find((x) => x.url === url)
             if (!u?.deleteUrl) throw new Error('この画像は、アプリからは消せません')
-            await deleteUpload(u.deleteUrl, { imgurClientId: settings.imgurClientId })
+            await deleteUpload(u.deleteUrl)
             await new UserOps(store).uploadRemove(url)
             setUploads(await store.listUploads())
             void refreshOwnUploads()
@@ -3583,7 +3583,7 @@ export default function App() {
             if (!ok || !store) return
             const deleteUrl = ownUploadDeleteUrl(url)
             if (!deleteUrl) return
-            void deleteUpload(deleteUrl, { imgurClientId: settings.imgurClientId })
+            void deleteUpload(deleteUrl)
               .then(async () => {
                 await new UserOps(store).uploadRemove(url)
                 await refreshOwnUploads()
@@ -3700,7 +3700,6 @@ export default function App() {
             tadaupAuth: settings.tadaupAuth.trim() || undefined,
             host: settings.uploadHost,
             imgbbApiKey: settings.imgbbApiKey.trim() || undefined,
-            imgurClientId: settings.imgurClientId.trim() || undefined,
           }}
           onUploaded={stableTabEvents.uploaded}
           imageSaveTo={imageSaveTo}

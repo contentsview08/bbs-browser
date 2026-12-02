@@ -3,7 +3,8 @@
 // どの置き場も、そのサイトが公開している API だけを使う(サイトの画面を自動で操作しない。規約で禁じられている):
 // - Pixhost(既定。https://api.pixhost.to/ の API v2。鍵なし。規約 7 条が API からの利用を認め、削除も API にある)。画像だけ・10MB まで
 // - tadaup(ただのうｐろだ。https://tadaup.jp/api/ の公開 API。鍵は仕様ページで配られている共通のもの。画像・動画・音声 100MB まで。削除はページで)
-// - imgur(https://api.imgur.com)は利用者が登録した Client-ID、imgbb(https://api.imgbb.com)は利用者が登録した API キーで使う
+// - imgbb(https://api.imgbb.com)は利用者が登録した API キーで使う
+// - imgur は API の Client-ID が今は発行できないので、ブラウザでアップロードの画面を開くだけ(ページの自動操作や枠に入れるのは規約で禁止)。上げたリンクは利用者が貼る
 // 成人向けの画像は、Pixhost(content_type=1)・tadaup(r18=yes)の決まりでそう分類して上げる(adult)
 
 import { fetch } from '@tauri-apps/plugin-http'
@@ -13,7 +14,8 @@ const PIXHOST = 'https://api.pixhost.cc'
 const TADAUP = 'https://tadaup.jp/wp-json/custom/v1/upload'
 /** tadaup の API の仕様ページ(https://tadaup.jp/api/)で配られている共通の鍵(Basic 認証)。変わることがあるので、設定で書き換えられる */
 export const TADAUP_DEFAULT_AUTH = 'API:AoLU ets7 2zh3 gvqc cTEe BHfp'
-const IMGUR = 'https://api.imgur.com/3/image'
+/** imgur のアップロードの画面(ブラウザで開くだけ) */
+export const IMGUR_UPLOAD_PAGE = 'https://imgur.com/upload'
 const IMGBB = 'https://api.imgbb.com/1/upload'
 /**
  * plugin-http は送る中身を数値の配列(JSON)にして Rust 側へ渡すので、大きすぎると固まる。アプリ側では 50MB までにする
@@ -47,8 +49,6 @@ export interface UploadOptions {
   maxDimension: number
   /** 上げ先(設定 uploadHost) */
   host?: UploadHost
-  /** imgur の Client-ID(なければ imgur は使わない) */
-  imgurClientId?: string
   /** imgbb の API キー(なければ imgbb は使わない) */
   imgbbApiKey?: string
   /** tadaup の鍵(user:password)。空なら仕様ページの共通の鍵 */
@@ -67,14 +67,16 @@ export interface UploadHostDef {
   name: string
   note: string
   /** 登録するキーの設定(なければ登録なしで上げられる) */
-  setting?: 'imgurClientId' | 'imgbbApiKey'
+  setting?: 'imgbbApiKey'
   settingName?: string
+  /** API ではなく、ブラウザでこのページを開くだけの上げ先(imgur)。上げたリンクは利用者が貼る */
+  openPage?: string
 }
 /** 設定に出す上げ先(スマホ版の設定と同じ並び・言葉) */
 export const UPLOAD_HOSTS: UploadHostDef[] = [
   { key: 'tadaup', name: 'ただのうｐろだ(tadaup)', note: '登録なし。画像・動画(100MB まで)。国内。削除はページで(削除パスをコピーして開く)' },
   { key: 'pixhost', name: 'Pixhost', note: '登録なし。画像だけ(10MB まで)。消えない。アプリから消せる。動画はただのうｐろだへ' },
-  { key: 'imgur', name: 'imgur', setting: 'imgurClientId', settingName: 'Client-ID', note: 'Client-ID を登録して使う。画像・動画。アプリから消せる' },
+  { key: 'imgur', name: 'imgur', openPage: IMGUR_UPLOAD_PAGE, note: 'ブラウザでアップロードの画面を開くだけ。上げたら出てきたリンクを本文に貼る(API の登録が今はできないため)' },
   { key: 'imgbb', name: 'imgbb', setting: 'imgbbApiKey', settingName: 'API キー', note: 'API キーを登録して使う。画像だけ。削除はページで' },
 ]
 export const DEFAULT_UPLOAD_HOST: UploadHost = 'tadaup'
@@ -84,8 +86,7 @@ export function migrateUploadHost(v: string | undefined): UploadHost {
   return DEFAULT_UPLOAD_HOST
 }
 /** API で上げるときに、登録が要るのにまだ登録していなければ、その理由 */
-export function uploadHostProblem(host: UploadHost, o: { imgurClientId?: string; imgbbApiKey?: string }): string | undefined {
-  if (host === 'imgur' && !o.imgurClientId?.trim()) return 'imgur の Client-ID が登録されていません(設定 → 画像のアップロード)'
+export function uploadHostProblem(host: UploadHost, o: { imgbbApiKey?: string }): string | undefined {
   if (host === 'imgbb' && !o.imgbbApiKey?.trim()) return 'imgbb の API キーが登録されていません(設定 → 画像のアップロード)'
   return undefined
 }
@@ -253,7 +254,6 @@ export async function uploadMedia(file: File, options: UploadOptions): Promise<U
   const problem = checkUpload(file)
   if (problem) throw new Error(problem)
   const body = await prepare(file, options)
-  const clientId = options.imgurClientId?.trim()
   const imgbbKey = options.imgbbApiKey?.trim()
   const adult = !!options.adult
   type J = {
@@ -325,27 +325,8 @@ export async function uploadMedia(file: File, options: UploadOptions): Promise<U
     {
       key: 'imgur',
       host: 'imgur',
-      up: () => {
-        if (!clientId) return Promise.reject(new Error('Client-ID が設定されていません(設定 → 画像のアップロード)'))
-        // 匿名で上げると data.deletehash が返り、同じ Client-ID で DELETE /3/image/{deletehash} すれば消せる(公式の API)
-        return postJsonTo(
-          IMGUR,
-          [],
-          file.type.startsWith('video/') ? 'video' : 'image',
-          body,
-          file,
-          { Authorization: `Client-ID ${clientId}` },
-          (j) => (j as J).data?.link,
-          (j) => {
-            const e = (j as J).data?.error
-            return typeof e === 'string' ? e : e?.message
-          },
-          (j) => {
-            const h = (j as J).data?.deletehash
-            return h ? `${IMGUR}/${h}` : undefined
-          },
-        )
-      },
+      // ブラウザで開くだけの上げ先。ここへは来ない(useMediaInput が先にページを開く)
+      up: () => Promise.reject(new Error('imgur はブラウザのアップロードの画面で上げます(上げたリンクを本文に貼ってください)')),
     },
     {
       key: 'imgbb',
@@ -385,14 +366,15 @@ export async function uploadMedia(file: File, options: UploadOptions): Promise<U
  * - api: アプリから消せる(Pixhost の manage_url・imgur の deletehash。どちらも公式の API)
  * - page: 置き場の削除ページを開いて消す(imgbb の delete_url・tadaup の投稿ページ。tadaup は削除パスを一緒に渡す)
  */
-export type UploadDeletion = { kind: 'api'; host: 'Pixhost' | 'imgur' } | { kind: 'page'; host: string; url: string; pass?: string }
+export type UploadDeletion = { kind: 'api'; host: 'Pixhost' } | { kind: 'page'; host: string; url: string; pass?: string }
 /** Pixhost のドメイン(manage_url の形は公開されていないので、Pixhost のどのドメインでも「最後の区切りがトークン」として扱う) */
 const PIXHOST_HOST = /^https:\/\/(?:[a-z0-9-]+\.)*(?:pixhost\.(?:to|cc)|pixho\.st)\//
 export function uploadDeletion(deleteUrl: string | undefined): UploadDeletion | undefined {
   if (!deleteUrl) return undefined
   // Pixhost の delete_url は上げたときの manage_url だけなので、Pixhost のドメインならアプリから消せる
   if (PIXHOST_HOST.test(deleteUrl)) return { kind: 'api', host: 'Pixhost' }
-  if (/^https:\/\/api\.imgur\.com\/3\/image\/[^/?#]+$/.test(deleteUrl)) return { kind: 'api', host: 'imgur' }
+  // 前の版で imgur の API に上げたもの(deletehash)は、Client-ID がもう発行できないので消せない
+  if (/^https:\/\/api\.imgur\.com\//.test(deleteUrl)) return undefined
   const tadaup = /^(https:\/\/tadaup\.jp\/[^#]*)#delete_pass=([^&#]+)$/.exec(deleteUrl)
   if (tadaup) return { kind: 'page', host: 'ただのうｐろだ', url: tadaup[1], pass: tadaup[2] }
   if (/^https:\/\/ibb\.co\//.test(deleteUrl)) return { kind: 'page', host: 'imgbb', url: deleteUrl }
@@ -401,23 +383,16 @@ export function uploadDeletion(deleteUrl: string | undefined): UploadDeletion | 
 
 /**
  * 置き場から消す(uploadDeletion が api のもの)。
- * Pixhost: POST /management/{token}/delete(トークンは manage_url の最後の区切り。消すと失効する)。
- * imgur: DELETE /3/image/{deletehash}(Client-ID が要る)
+ * Pixhost: POST /management/{token}/delete(トークンは manage_url の最後の区切り。消すと失効する)
  */
-export async function deleteUpload(deleteUrl: string, o: { imgurClientId?: string }): Promise<void> {
+export async function deleteUpload(deleteUrl: string): Promise<void> {
   const d = uploadDeletion(deleteUrl)
   if (d?.kind !== 'api') throw new Error('この置き場は、削除ページで消します')
   let res: Response
   try {
-    if (d.host === 'Pixhost') {
-      // トークンは manage_url の最後の区切り(? や # の前)
-      const token = deleteUrl.split(/[?#]/)[0].replace(/\/+$/, '').split('/').pop()!
-      res = await fetch(`${PIXHOST}/management/${encodeURIComponent(token)}/delete`, { method: 'POST', headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' } })
-    } else {
-      const clientId = o.imgurClientId?.trim()
-      if (!clientId) throw new Error('imgur の Client-ID が登録されていません(設定 → 画像のアップロード)')
-      res = await fetch(deleteUrl, { method: 'DELETE', headers: { 'User-Agent': USER_AGENT, Accept: 'application/json', Authorization: `Client-ID ${clientId}` } })
-    }
+    // トークンは manage_url の最後の区切り(? や # の前)
+    const token = deleteUrl.split(/[?#]/)[0].replace(/\/+$/, '').split('/').pop()!
+    res = await fetch(`${PIXHOST}/management/${encodeURIComponent(token)}/delete`, { method: 'POST', headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' } })
   } catch (e) {
     throw new Error(`つながりませんでした(${e instanceof Error ? e.message : String(e)})`)
   }

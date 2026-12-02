@@ -671,7 +671,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         toast = "${d.host} から消しています…"
         viewModelScope.launch {
             try {
-                io.github.contentsview08.obb.data.Uploader.delete(rec.deleteUrl!!, prefs.imgurClientId)
+                io.github.contentsview08.obb.data.Uploader.delete(rec.deleteUrl!!)
                 db.userOps.removeUpload(url)
                 uploads = db.listUploads()
                 io.github.contentsview08.obb.data.ImageStore.remove(url)
@@ -2191,6 +2191,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun attach(r: ReplyState, uris: List<android.net.Uri>, stamp: io.github.contentsview08.obb.data.Uploader.Stamp? = null) {
         if (uris.isEmpty()) return
         r.notice = null
+        // ブラウザで開くだけの上げ先(imgur): 画面を開いて、上げたリンクは利用者に貼ってもらう(ここへは来ないはずだが、来ても列に入れない)
+        if (openUploadPage(r)) return
         val running = r.uploading
         if (!running) r.uploads.forEach { it.inBatch = false }
         r.uploads.removeAll { it.state is UploadItem.State.Failed }
@@ -2208,7 +2210,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     // 同じ中身の画像を前に上げていれば、上げずにその URL を使う(履歴のハッシュで引く)
                     val hash = up.sha256(bytes)
                     val known = db.findUploadByHash(hash)
-                    val sent = if (known != null) null else up.send(name, type, bytes, api, io.github.contentsview08.obb.data.Uploader.Options(prefs.uploadHost, prefs.imgurClientId, prefs.imgbbApiKey, prefs.tadaupAuth, prefs.uploadAdult))
+                    val sent = if (known != null) null else up.send(name, type, bytes, api, io.github.contentsview08.obb.data.Uploader.Options(prefs.uploadHost, prefs.imgbbApiKey, prefs.tadaupAuth, prefs.uploadAdult))
                     val url = known ?: sent!!.url
                     val deleteUrl = sent?.deleteUrl
                     // 設定の上げ先に上げられないもの(Pixhost に動画・10MB 超)は別の置き場に回したので、そう知らせる
@@ -2224,6 +2226,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         }
+    }
+
+    /**
+     * 上げ先がブラウザで開くだけのもの(imgur)なら、アップロードの画面を OS のブラウザで開いて true(hono-bbs の板はその掲示板の置き場なので false)。
+     * ページの自動操作や WebView に入れるのは規約で禁止なので、開くだけ。上げたリンクは利用者が本文に貼る
+     */
+    fun openUploadPage(r: ReplyState): Boolean {
+        if (HonoBbs.isBoardUrl(r.boardUrl)) return false
+        val page = io.github.contentsview08.obb.data.Uploader.HOSTS.firstOrNull { it.key == prefs.uploadHost }?.openPage ?: return false
+        runCatching {
+            getApplication<android.app.Application>().startActivity(
+                android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(page)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+        r.notice = "imgur のアップロードの画面をブラウザで開きました。上げたら、出てきたリンクを本文に貼ってください"
+        return true
     }
 
     /** 思いがけない失敗(メモリが足りないなど)も、理由を出して次の画像へ進む */

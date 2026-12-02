@@ -428,7 +428,6 @@ function renderPage(page: PageId, props: SettingsProps, s: AppSettings, update: 
                 update('uploadHostChosen', true)
               }}
             />
-            {s.uploadHost === 'imgur' && <TextRow label="imgur の Client-ID" value={s.imgurClientId} placeholder="api.imgur.com で登録した Client-ID" type="password" onChange={(v) => update('imgurClientId', v.trim())} />}
             {s.uploadHost === 'imgbb' && <TextRow label="imgbb の API キー" value={s.imgbbApiKey} placeholder="api.imgbb.com で発行した API キー" type="password" onChange={(v) => update('imgbbApiKey', v.trim())} />}
           </Group>
         </>

@@ -108,7 +108,6 @@ function ReplyWindow({ settings, update }: { settings: ReturnType<typeof useSett
             tadaupAuth: settings.tadaupAuth.trim() || undefined,
             host: settings.uploadHost,
             imgbbApiKey: settings.imgbbApiKey.trim() || undefined,
-            imgurClientId: settings.imgurClientId.trim() || undefined,
           }}
           onUploaded={(u: UploadedFile) => void callMain('replyUploaded', u)}
           draft={{

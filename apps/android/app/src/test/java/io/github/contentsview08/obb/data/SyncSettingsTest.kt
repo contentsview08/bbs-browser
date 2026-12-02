@@ -38,7 +38,7 @@ class SyncSettingsTest {
     @Test fun 秘密の項目は許可リストにない() {
         val names = allow.items.map { it.name }
         for (n in allow.never) assertFalse(n, n in names)
-        for (n in listOf("postName", "postMail", "honoUser", "honoPassword", "imgbbApiKey", "imgurClientId", "defaultName", "defaultMail")) assertTrue(n, n in allow.never)
+        for (n in listOf("postName", "postMail", "honoUser", "honoPassword", "imgbbApiKey", "defaultName", "defaultMail")) assertTrue(n, n in allow.never)
         assertFalse("defaultName" in allow.boardMetaFields)
     }
 

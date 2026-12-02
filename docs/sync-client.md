@@ -626,7 +626,7 @@ class UserOps {
 
 | 理由 | 項目 |
 | --- | --- |
-| 秘密 | `postName`・`postMail`・`postDeleteKey`・`tadaupAuth`・`imgbbApiKey`・`imgurClientId`・`postAccounts`・`honoUser`・`honoPassword`・`boardMeta` の `defaultName`・`defaultMail` |
+| 秘密 | `postName`・`postMail`・`postDeleteKey`・`tadaupAuth`・`imgbbApiKey`・`postAccounts`・`honoUser`・`honoPassword`・`boardMeta` の `defaultName`・`defaultMail` |
 | 端末ごと | 窓の幅と高さ・`openTabs`・`activeTab`・`lastBoardUrl`・`boardVisits`・`notificationLog`・`keymap`・`mouseGestures`・`swipeGestures`・`barLayout`・`backgroundImage`・`imageSaveDir`・`fontFamily`・`customFont`・字の大きさ・`scheme` と配色(U8) |
 | 通信の量に関わる | `autoRefreshSec`・`favCheckMin`・`historyCheckMin`・`keywordWatchMin` |
 | 大きい | `aiNgRules`・`aiNgOverrides` |

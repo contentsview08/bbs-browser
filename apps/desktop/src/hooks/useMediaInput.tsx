@@ -12,6 +12,7 @@ import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEve
 import { createPortal } from 'react-dom'
 import type { AttachmentRules, PostFile } from '@bbs-browser/connectors'
 import EmojiPicker from '../components/EmojiPicker'
+import { openUrl } from '@tauri-apps/plugin-opener'
 import { DEFAULT_UPLOAD_HOST, UPLOAD_HOSTS, routeHost, uploadHostProblem, uploadMedia, type UploadedFile, type UploadOptions } from '../host/uploader'
 import { hashFile, lookupUploaded } from '../utils/uploadIndex'
 import { canStamp, stampImage, type StampCorner } from '../utils/stampImage'
@@ -329,9 +330,20 @@ export function useMediaInput(o: {
     if (o.attach) return attach(files)
     upload(files)
   }
+  /**
+   * ブラウザで開くだけの上げ先(imgur): アップロードの画面を OS のブラウザで開く(ページの自動操作や枠に入れるのは規約で禁止)。
+   * 上げたリンクは利用者が本文に貼る
+   */
+  const openHostPage = () => {
+    if (!hostDef?.openPage) return false
+    void openUrl(hostDef.openPage)
+    setNotice(`${hostDef.name}のアップロードの画面をブラウザで開きました。上げたら、出てきたリンクを本文に貼ってください`)
+    return true
+  }
   /** 選んだファイル。上げる前に確かめる(枚数の選び直し・スレタイと URL の描き込み・成人向けの分類) */
   const take = (files: File[]) => {
     if (files.length === 0) return
+    if (!o.attach && openHostPage()) return
     setPending({ files, on: files.map(() => true), previews: files.map((f) => URL.createObjectURL(f)) })
   }
   /** 確かめの窓に出す、成人向けの分類のある置き場(選んだファイルを実際に上げる先で決める) */
@@ -495,13 +507,14 @@ export function useMediaInput(o: {
           <button
             type="button"
             onClick={() => {
+              if (openHostPage()) return
               const problem = uploadHostProblem(hostKey, o.uploader!)
               if (problem) return setError(problem)
               fileRef.current?.click()
             }}
             disabled={o.disabled}
             className="flex-shrink-0 p-1 rounded text-c-text-muted hover:text-c-text-strong hover:bg-c-surface2 disabled:opacity-40"
-            title={`画像をアップロード(${hostDef?.name ?? ''})。本文の欄に貼り付け・ドラッグしても上げられます`}
+            title={hostDef?.openPage ? `${hostDef.name}のアップロードの画面をブラウザで開く(上げたリンクは本文に貼ってください)` : `画像をアップロード(${hostDef?.name ?? ''})。本文の欄に貼り付け・ドラッグしても上げられます`}
           >
             <span className={`material-symbols-outlined text-lg leading-none ${uploading > 0 ? 'animate-spin' : ''}`}>
               {uploading > 0 ? 'progress_activity' : 'add_photo_alternate'}
@@ -533,7 +546,7 @@ export function useMediaInput(o: {
   }
 
   // スマホの入力欄から
-  const pick = o.attach || o.uploader ? () => fileRef.current?.click() : undefined
+  const pick = o.attach || o.uploader ? () => void (openHostPage() || fileRef.current?.click()) : undefined
 
   return { buttons, pick, fileInput, uploading, progress, items, localOf, retry, dismiss, notice, textareaProps, error, attachedView, confirmView, takeFiles, clearAttached: () => setAttached([]), clearUploaded }
 }

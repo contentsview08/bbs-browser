@@ -49,7 +49,7 @@ class BackupFileTest {
     }
 
     @Test fun 手で足された秘密の値は戻さない() {
-        val o = JSONObject().put("honoUser", "u").put("honoPassword", "p").put("imgbbApiKey", "k").put("imgurClientId", "c").put("lastBoardUrl", "l").put("postName", "n")
+        val o = JSONObject().put("honoUser", "u").put("honoPassword", "p").put("imgbbApiKey", "k").put("tadaupAuth", "c").put("lastBoardUrl", "l").put("postName", "n")
         assertEquals(setOf("postName"), roundTrip(o).keys)
     }
 

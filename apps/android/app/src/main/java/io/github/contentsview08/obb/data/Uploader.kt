@@ -19,7 +19,8 @@ import java.io.ByteArrayOutputStream
  * - ほかの板: 設定の上げ先(uploadHost)。どれも、その置き場が公開している API だけを使う(サイトの画面を自動で操作しない。規約で禁じられている):
  *   - tadaup(既定。ただのうｐろだ。https://tadaup.jp/api/ の公開 API。鍵は仕様ページで配られている共通のもの。画像・動画・音声 100MB まで。削除はページで)
  *   - Pixhost(https://api.pixhost.to/ の API v2。鍵なし。規約 7 条が API からの利用を認め、削除も API にある)。画像だけ・10MB まで
- *   - imgur(https://api.imgur.com)は利用者が登録した Client-ID、imgbb(https://api.imgbb.com)は利用者が登録した API キーで使う
+ *   - imgbb(https://api.imgbb.com)は利用者が登録した API キーで使う
+ *   - imgur は API の Client-ID が今は発行できないので、ブラウザでアップロードの画面を開くだけ(ページの自動操作や WebView に入れるのは規約で禁止)。上げたリンクは利用者が貼る
  *   Pixhost に上げられないもの(動画・10MB 超)は tadaup に回す(routeHost)
  * どこに上げても、返ってきた URL を開いて画像が返るかを確かめる(verify)。
  * JPEG・PNG・WebP は描き直して EXIF(撮影場所など)を取り除き、長い辺が決めた大きさを超えれば縮める。GIF・動画はそのまま。
@@ -30,7 +31,8 @@ object Uploader {
     private const val TADAUP = "https://tadaup.jp/wp-json/custom/v1/upload"
     /** tadaup の API の仕様ページ(https://tadaup.jp/api/)で配られている共通の鍵(Basic 認証の user:password)。変わることがあるので、設定で書き換えられる */
     const val TADAUP_DEFAULT_AUTH = "API:AoLU ets7 2zh3 gvqc cTEe BHfp"
-    private const val IMGUR = "https://api.imgur.com/3/image"
+    /** imgur のアップロードの画面(ブラウザで開くだけ) */
+    const val IMGUR_UPLOAD_PAGE = "https://imgur.com/upload"
     private const val IMGBB = "https://api.imgbb.com/1/upload"
     private val USER_AGENT = AppUa.UPLOADER
     private const val MAX_BYTES = 50L * 1024 * 1024
@@ -41,7 +43,7 @@ object Uploader {
     data class Result(val url: String, val host: String, val hostKey: String, val deleteUrl: String? = null)
 
     /** 上げるときの設定(Prefs から) */
-    data class Options(val host: String, val imgurClientId: String = "", val imgbbApiKey: String = "", val tadaupAuth: String = "", val adult: Boolean = false)
+    data class Options(val host: String, val imgbbApiKey: String = "", val tadaupAuth: String = "", val adult: Boolean = false)
 
     /** 上げられなかった。message は人に見せる理由 */
     class UploadException(message: String) : Exception(message)
@@ -64,7 +66,7 @@ object Uploader {
         val up: suspend () -> Pair<String, String?> = when (host) {
             "pixhost" -> { { toPixhost(name, type, bytes, o.adult) } }
             "tadaup" -> { { toTadaup(name, type, bytes, o.tadaupAuth, o.adult) } }
-            "imgur" -> { { toImgur(name, type, bytes, o.imgurClientId) } }
+            "imgur" -> throw UploadException("imgur はブラウザのアップロードの画面で上げます(上げたリンクを本文に貼ってください)")
             "imgbb" -> { { toImgbb(name, type, bytes, o.imgbbApiKey) } }
             else -> throw UploadException("知らない上げ先です($host)")
         }
@@ -79,18 +81,17 @@ object Uploader {
 
     const val DEFAULT_HOST = "tadaup"
     /** 上げ先(設定に出す並び・言葉。PC 版の UPLOAD_HOSTS と同じ)。setting は登録する鍵の名前(なければ登録なしで上げられる) */
-    data class HostDef(val key: String, val name: String, val note: String, val setting: String? = null)
+    data class HostDef(val key: String, val name: String, val note: String, val setting: String? = null, val openPage: String? = null)
     val HOSTS = listOf(
         HostDef("tadaup", "ただのうｐろだ", "登録なし。画像・動画(100MB まで)。国内。削除はページで(削除パスをコピーして開く)"),
         HostDef("pixhost", "Pixhost", "登録なし。画像だけ(10MB まで)。消えない。アプリから消せる。動画はただのうｐろだへ"),
-        HostDef("imgur", "imgur", "Client-ID を登録して使う。画像・動画。アプリから消せる", "Client-ID"),
+        HostDef("imgur", "imgur", "ブラウザでアップロードの画面を開くだけ。上げたら出てきたリンクを本文に貼る(API の登録が今はできないため)", openPage = IMGUR_UPLOAD_PAGE),
         HostDef("imgbb", "imgbb", "API キーを登録して使う。画像だけ。削除はページで", "API キー"),
     )
     /** 今はない上げ先(catbox・サイトの画面で上げるもの)の保存値は、既定に読み替える */
     fun migrateHost(v: String?): String = if (HOSTS.any { it.key == v }) v!! else DEFAULT_HOST
     /** API で上げるのに登録が要るのに、まだなら理由 */
-    fun hostProblem(host: String, imgurClientId: String, imgbbApiKey: String): String? = when {
-        host == "imgur" && imgurClientId.isBlank() -> "imgur の Client-ID が登録されていません(設定 → 書き込み → 画像のアップロード)"
+    fun hostProblem(host: String, imgbbApiKey: String): String? = when {
         host == "imgbb" && imgbbApiKey.isBlank() -> "imgbb の API キーが登録されていません(設定 → 書き込み → 画像のアップロード)"
         else -> null
     }
@@ -171,23 +172,6 @@ object Uploader {
         throw UploadException(explain(res.status, j?.optString("message").orEmpty().ifEmpty { String(res.body) }))
     }
 
-    /** imgur: 利用者が登録した Client-ID で、匿名の画像として上げる。返事は JSON(data.link)。data.deletehash で同じ Client-ID から消せる(公式の API) */
-    private suspend fun toImgur(name: String, type: String, bytes: ByteArray, clientId: String): Pair<String, String?> {
-        if (clientId.isBlank()) throw UploadException("Client-ID が設定されていません(設定 → 書き込み → 画像のアップロード)")
-        if (!type.startsWith("image/") && !type.startsWith("video/")) throw UploadException("画像か動画だけを上げられます")
-        val body = MultipartBody.Builder().setType(MultipartBody.FORM)
-            .addFormDataPart(if (type.startsWith("video/")) "video" else "image", name, bytes.toRequestBody(type.toMediaType()))
-            .build()
-        val res = Http.postMultipart(IMGUR, body, USER_AGENT, mapOf("Authorization" to "Client-ID $clientId"))
-        val j = runCatching { JSONObject(String(res.body)) }.getOrNull()
-        val data = j?.optJSONObject("data")
-        val link = data?.optString("link").orEmpty()
-        if (res.status in 200..299 && link.startsWith("https://")) return link to data?.optString("deletehash")?.takeIf { it.isNotEmpty() }?.let { "$IMGUR/$it" }
-        val err = data?.opt("error")?.let { e -> (e as? JSONObject)?.optString("message") ?: e.toString() }.orEmpty()
-        if (res.status == 403 || res.status == 401) throw UploadException("Client-ID が通りませんでした(${err.ifEmpty { "HTTP ${res.status}" }})")
-        throw UploadException(explain(res.status, err))
-    }
-
     /** imgbb: 利用者が登録した API キーで上げる(https://api.imgbb.com/)。返事は JSON(data.url。data.delete_url は消すためのページ。API では消せない) */
     private suspend fun toImgbb(name: String, type: String, bytes: ByteArray, apiKey: String): Pair<String, String?> {
         if (apiKey.isBlank()) throw UploadException("API キーが設定されていません(設定 → 書き込み → 画像のアップロード)")
@@ -215,12 +199,12 @@ object Uploader {
     }
     /** Pixhost のドメイン(manage_url の形は公開されていないので、Pixhost のどのドメインでも「最後の区切りがトークン」として扱う。Pixhost の delete_url は manage_url だけ) */
     private val PIXHOST_MANAGE = Regex("^https://(?:[a-z0-9-]+\\.)*(?:pixhost\\.(?:to|cc)|pixho\\.st)/.*")
-    private val IMGUR_DELETE = Regex("^https://api\\.imgur\\.com/3/image/[^/?#]+$")
     private val TADAUP_PAGE = Regex("^(https://tadaup\\.jp/[^#]*)#delete_pass=([^&#]+)$")
     fun deletionOf(deleteUrl: String?): Deletion? {
         if (deleteUrl.isNullOrEmpty()) return null
         if (PIXHOST_MANAGE.matches(deleteUrl)) return Deletion.Api("Pixhost")
-        if (IMGUR_DELETE.matches(deleteUrl)) return Deletion.Api("imgur")
+        // 前の版で imgur の API に上げたもの(deletehash)は、Client-ID がもう発行できないので消せない
+        if (deleteUrl.startsWith("https://api.imgur.com/")) return null
         TADAUP_PAGE.find(deleteUrl)?.let { return Deletion.Page("ただのうｐろだ", it.groupValues[1], it.groupValues[2]) }
         if (deleteUrl.startsWith("https://ibb.co/")) return Deletion.Page("imgbb", deleteUrl)
         return Deletion.Page("置き場", deleteUrl)
@@ -228,19 +212,14 @@ object Uploader {
 
     /**
      * 置き場から消す(deletionOf が Api のもの)。
-     * Pixhost: POST /management/{token}/delete(トークンは manage_url の最後の区切り。消すと失効する)。imgur: DELETE /3/image/{deletehash}(Client-ID が要る)
+     * Pixhost: POST /management/{token}/delete(トークンは manage_url の最後の区切り。消すと失効する)
      */
-    suspend fun delete(deleteUrl: String, imgurClientId: String) {
-        val d = deletionOf(deleteUrl) as? Deletion.Api ?: throw UploadException("この置き場は、削除ページで消します")
+    suspend fun delete(deleteUrl: String) {
+        if (deletionOf(deleteUrl) !is Deletion.Api) throw UploadException("この置き場は、削除ページで消します")
         val res = try {
-            if (d.host == "Pixhost") {
-                // トークンは manage_url の最後の区切り(? や # の前)
-                val token = deleteUrl.substringBefore('?').substringBefore('#').trimEnd('/').substringAfterLast('/')
-                Http.postForm("$PIXHOST/management/${java.net.URLEncoder.encode(token, "UTF-8")}/delete", ByteArray(0), mapOf("Accept" to "application/json"))
-            } else {
-                if (imgurClientId.isBlank()) throw UploadException("imgur の Client-ID が登録されていません(設定 → 書き込み → 画像のアップロード)")
-                Http.delete(deleteUrl, mapOf("Authorization" to "Client-ID $imgurClientId", "Accept" to "application/json"))
-            }
+            // トークンは manage_url の最後の区切り(? や # の前)
+            val token = deleteUrl.substringBefore('?').substringBefore('#').trimEnd('/').substringAfterLast('/')
+            Http.postForm("$PIXHOST/management/${java.net.URLEncoder.encode(token, "UTF-8")}/delete", ByteArray(0), mapOf("Accept" to "application/json"))
         } catch (e: java.io.IOException) {
             throw UploadException("つながりませんでした(${e.message ?: e.javaClass.simpleName})")
         }

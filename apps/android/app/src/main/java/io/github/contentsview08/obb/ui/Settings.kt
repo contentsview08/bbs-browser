@@ -87,6 +87,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import kotlinx.coroutines.launch
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.LaunchedEffect
@@ -110,7 +112,7 @@ import io.github.contentsview08.obb.data.spdxLinks
 
 private val TITLES = mapOf(
     "theme" to "スキンと配色", "text" to "文字", "list" to "スレ一覧", "thread" to "スレ表示", "media" to "画像と動画",
-    "write" to "書き込み", "gestures" to "ジェスチャー", "bars" to "ボタンの配置", "bars_thread" to "スレッド表示画面", "bars_list" to "スレッド一覧画面", "bars_history" to "履歴画面", "behavior" to "スクロールと更新", "notify" to "通知", "ng" to "NG", "nglist" to "NG の一覧", "kwlist" to "キーワードの一覧",
+    "write" to "書き込み", "gestures" to "ジェスチャー", "bars" to "ボタンの配置", "bars_thread" to "スレッド表示画面", "bars_list" to "スレッド一覧画面", "drawer" to "左のメニュー", "bars_history" to "履歴画面", "behavior" to "スクロールと更新", "notify" to "通知", "ng" to "NG", "nglist" to "NG の一覧", "kwlist" to "キーワードの一覧",
     "sites" to "お気に入り板", "menus" to "BBS メニュー", "accounts" to "掲示板ごとの設定", "history" to "履歴", "backup" to "バックアップ", "about" to "このアプリについて", "custom" to "配色を編集", "skin" to "スキンを編集", "licenses" to "使っているソフトウェア", "sync" to io.github.contentsview08.obb.sync.SyncText.LABELS.getValue("section"),
 )
 
@@ -224,6 +226,7 @@ fun SettingsScreen(vm: AppViewModel, start: String? = null) {
                 "bars_thread" -> ToolbarAreaPage(vm, "thread")
                 "bars_list" -> ToolbarAreaPage(vm, "list")
                 "bars_history" -> HistoryTabsPage(vm)
+                "drawer" -> DrawerItemsPage(vm)
                 "behavior" -> BehaviorPage(vm)
                 "notify" -> NotifyPage(vm)
                 "ng" -> NgPage(vm) { sub = it }
@@ -1933,6 +1936,42 @@ private fun InfoRow(label: String, value: String) {
 /** 設定の行(ほかのファイルのページから使う) */
 @Composable
 internal fun NavRowPublic(icon: ImageVector, color: Color, label: String, desc: String?, onClick: () -> Unit) = NavRow(icon, color, label, desc = desc, onClick = onClick)
+
+/**
+ * 左のメニューの項目: 並び(掴んで動かす)・出す出さない(スイッチ)・下に固定(ピン。お気に入り板が増えても隠れない所、設定のすぐ上)。
+ * 設定の行はいつも一番下で、消せず動かせない(消すと何も設定できなくなるため)
+ */
+@Composable
+private fun DrawerItemsPage(vm: AppViewModel) {
+    val p = vm.prefs
+    val keys = io.github.contentsview08.obb.data.drawerKeys(p.drawerOrder)
+    val hidden = p.drawerHidden.split(',').filter { it.isNotEmpty() }.toSet()
+    val pinned = p.drawerPinned.split(',').filter { it.isNotEmpty() }.toSet()
+    val names = io.github.contentsview08.obb.data.DRAWER_ITEMS.toMap()
+    PageLead("左のメニューに出す項目と並びを決めます。掴んで動かすと並べ替え、ピンを押すと下(設定のすぐ上)に固定します(お気に入り板が増えても隠れません)。設定はいつも一番下です")
+    Group("項目") {
+        ReorderableColumn(keys, { it }, { from, to ->
+            val l = keys.toMutableList(); l.add(to, l.removeAt(from)); p.drawerOrder = l.joinToString(",")
+        }) { k, handle, dragging ->
+            val on = k !in hidden
+            Row(
+                Modifier.fillMaxWidth().background(if (dragging) Palette.accentWash else Color.Transparent).heightIn(min = 52.dp).padding(start = 8.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                DragHandleIcon(handle)
+                Text(names[k] ?: k, Modifier.weight(1f).padding(start = 4.dp), color = if (on) Palette.textStrong else Palette.textMuted, fontSize = 15.sp)
+                IconButton({ p.drawerPinned = (if (k in pinned) pinned - k else pinned + k).joinToString(",") }) {
+                    Icon(Icons.Filled.PushPin, if (k in pinned) "固定をやめる" else "下に固定", tint = if (k in pinned) Palette.accent else Palette.textMuted.copy(alpha = 0.5f), modifier = Modifier.size(20.dp))
+                }
+                Switch(on, { v -> p.drawerHidden = (if (v) hidden - k else hidden + k).joinToString(",") }, colors = accentSwitchColors())
+            }
+        }
+        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 48.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Settings, null, tint = Palette.textMuted, modifier = Modifier.size(20.dp))
+            Text("設定(いつも一番下。動かせません)", Modifier.padding(start = 12.dp), color = Palette.textMuted, fontSize = 14.sp)
+        }
+    }
+}
 
 /** バイト数の見せ方(KB・MB・GB の小数 1 桁) */
 private fun formatBytes(bytes: Long): String = when {

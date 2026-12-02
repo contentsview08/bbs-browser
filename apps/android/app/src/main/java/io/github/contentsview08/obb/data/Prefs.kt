@@ -25,6 +25,22 @@ enum class ThumbMode(val label: String) {
 /** 履歴の画面のタブ(キーと名前)。PC・Web の PastTab と同じ */
 val PAST_TABS = listOf("unread" to "未読", "history" to "閲覧", "fav" to "お気に入り", "posts" to "書き込み", "uploads" to "画像")
 
+/**
+ * 左のメニューに出せる項目(キー → 名前)。favboards はお気に入り板の段(開閉する)。設定はいつも一番下で、消せず動かせない。
+ * 並び(drawerOrder)・隠すもの(drawerHidden)・下に固定するもの(drawerPinned)を設定 → ボタンの配置 → 左のメニュー で決める
+ */
+val DRAWER_ITEMS = listOf(
+    "favboards" to "お気に入り板", "fav" to "お気に入りのスレ", "history" to "閲覧履歴", "posts" to "書き込み履歴", "unread" to "未読",
+    "uploads" to "上げた画像", "search" to "お気に入り板からスレ検索", "url" to "URL を開く",
+)
+
+/** 保存した並びに、知っている項目を全部そろえたもの(保存にない項目は後ろに足す。知らない項目は落とす) */
+fun drawerKeys(saved: String): List<String> {
+    val known = DRAWER_ITEMS.map { it.first }
+    val kept = saved.split(',').filter { it in known }.distinct()
+    return kept + known.filter { it !in kept }
+}
+
 /** 保存した並びのうち、いま出せるタブ。バックアップなどで 1 つも残らなければ全部を出す(履歴の画面からタブが消えないように) */
 fun shownPastTabs(saved: String): List<String> {
     val known = PAST_TABS.map { it.first }
@@ -308,6 +324,10 @@ class Prefs(context: Context) {
     var listTabs by wordsPref("listTabs", listOf("unread", "momentum", "newest"), ",")
     /** 履歴の画面に出すタブと並び(カンマ区切り。PAST_TABS のキー) */
     var pastTabs by wordsPref("pastTabs", PAST_TABS.map { it.first }, ",")
+    /** 左のメニューの項目の並び(カンマ区切り。DRAWER_ITEMS のキー)。隠す項目と、下(設定の上)に固定する項目は別に持つ */
+    var drawerOrder by wordsPref("drawerOrder", DRAWER_ITEMS.map { it.first }, ",")
+    var drawerHidden by wordsPref("drawerHidden", listOf("uploads"), ",")
+    var drawerPinned by wordsPref("drawerPinned", emptyList(), ",")
     /** 履歴の画面のタブの置き場: footer / header */
     var pastTabsPosition by pref("pastTabsPosition", "footer")
     /** 開いていないスレのログを消すまでの日数(0 なら消さない) */

@@ -19,6 +19,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
@@ -102,6 +104,20 @@ fun Thumbnails(
 }
 
 /**
+ * 画像への操作の口。画面の部品(サムネイル・ビューアー)から呼ぶ。中身は MainActivity が入れる(ViewModel を部品に渡さずに済むように)
+ */
+object ImageActions {
+    /** 短い知らせ(vm.toast) */
+    var notice: (String) -> Unit = {}
+    /** 画像ビューアーの保存と同じ保存先へ保存する */
+    var save: (url: String) -> Unit = {}
+    /** その URL が、アプリから置き場ごと消せる上げた画像か(imgbb の削除ページを持つ) */
+    var deletable: (url: String) -> Boolean = { false }
+    /** 置き場から消す(AppViewModel.deleteUploadRemote) */
+    var delete: (url: String) -> Unit = {}
+}
+
+/**
  * 画像を 1 枚出す(サムネイル・画像一覧・クイックアクセスで共通)。ImageStore に頼み、取れたファイルを出す。
  * 取っている間は明滅する面と輪と「320 KB / 1.2 MB」、失敗したら壊れた画像の印と「取得できません」、取り消したら「取り消しました」(どちらも押すと取り直す)
  */
@@ -171,9 +187,11 @@ internal fun Thumbnail(url: String, autoLoad: Boolean, onOpen: (String) -> Unit,
     }
     val view = androidx.compose.ui.platform.LocalView.current
     val context = androidx.compose.ui.platform.LocalContext.current
-    // 読み終えた画像の長押し: 再読み込み(キャッシュから消して取り直す)・URL をコピー。読んでいる間の長押しは取り消し
+    // 読み終えた画像の長押し: 再読み込み(キャッシュから消して取り直す)・保存・URL をコピー・置き場から消す(上げた画像)。読んでいる間の長押しは取り消し
     val done by remember(url) { androidx.compose.runtime.derivedStateOf { io.github.contentsview08.obb.data.ImageStore.stateOf(url) is io.github.contentsview08.obb.data.ImageStore.State.Done } }
     var menu by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    if (confirmDelete) DeleteUploadDialog(url) { confirmDelete = false }
     Box(
         box.combinedClickable(
             onLongClick = when {
@@ -193,9 +211,19 @@ internal fun Thumbnail(url: String, autoLoad: Boolean, onOpen: (String) -> Unit,
                 onClick = { menu = false; io.github.contentsview08.obb.data.ImageStore.remove(url) },
             )
             androidx.compose.material3.DropdownMenuItem(
+                text = { Text("保存") },
+                leadingIcon = { Icon(Icons.Filled.Download, null) },
+                onClick = { menu = false; ImageActions.save(url) },
+            )
+            androidx.compose.material3.DropdownMenuItem(
                 text = { Text("URL をコピー") },
                 leadingIcon = { Icon(Icons.Filled.Link, null) },
-                onClick = { menu = false; copyText(context, url) },
+                onClick = { menu = false; copyText(context, url); ImageActions.notice("URL をコピーしました") },
+            )
+            if (ImageActions.deletable(url)) androidx.compose.material3.DropdownMenuItem(
+                text = { Text("置き場から消す", color = Palette.heatVeryHot) },
+                leadingIcon = { Icon(Icons.Filled.Delete, null, tint = Palette.heatVeryHot) },
+                onClick = { menu = false; confirmDelete = true },
             )
         }
         StoredImage(url, Modifier.matchParentSize(), blurred = blurred)
@@ -283,4 +311,16 @@ private fun LinkCard(url: String, onOpen: (String) -> Unit) {
             AsyncImage(ogp.image, null, Modifier.width(112.dp).fillMaxHeight().background(Palette.surface3), contentScale = ContentScale.Crop)
         }
     }
+}
+
+/** 上げた画像を置き場から消す前の確かめ(取り返しがつかないので) */
+@Composable
+fun DeleteUploadDialog(url: String, onDismiss: () -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("置き場から消す") },
+        text = { Text("この画像を置き場(imgbb)から消します。貼ったレスからは見えなくなり、元には戻せません。") },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { onDismiss(); ImageActions.delete(url) }) { Text("消す", color = Palette.heatVeryHot) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("やめる") } },
+    )
 }

@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.ManageSearch
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
@@ -68,24 +69,30 @@ fun DrawerContent(vm: AppViewModel) {
     var urlDialog by rememberSaveable { mutableStateOf(false) }
     // 設定を重ねている間は、下の画面の行を「今いる所」にしない
     val current = if (vm.settingsOpen) null else vm.stack.lastOrNull()
-    Column(Modifier.fillMaxHeight().width(300.dp).background(Palette.surface).safeDrawingPadding()) {
-        Text("OBB", Modifier.padding(start = 24.dp, top = 20.dp, bottom = 12.dp), color = Palette.textStrong, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            // お気に入り板が一番上(いちばんよく押す)
-            DrawerRow(Icons.Filled.Star, "お気に入り板", Palette.markFav, trailing = if (favOpen) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore) { favOpen = !favOpen }
-            if (favOpen) {
-                // 長押しして掴むと、上下に動かして並べ替えられる
-                ReorderableColumn(vm.favorites, { it.url }, { from, to -> vm.moveFavorite(from, to) }, longPress = true) { b, handle, _ ->
-                    val active = current is Page.Threads && current.board.url == b.url
-                    Box(handle) { DrawerRow(Icons.Filled.Forum, boardUrl = b.url, label = vm.prefs.boardMeta[b.url]?.alias ?: b.name, tint = Palette.textMuted, sub = true, active = active) { vm.openBoard(b) } }
+    val p = vm.prefs
+    // 項目の並びと、隠すもの・下に固定するもの(設定 → ボタンの配置 → 左のメニュー)
+    val hidden = p.drawerHidden.split(',').toSet()
+    val pinned = p.drawerPinned.split(',').toSet()
+    val keys = io.github.contentsview08.obb.data.drawerKeys(p.drawerOrder).filter { it !in hidden }
+    val scrolled = keys.filter { it !in pinned }
+    val fixed = keys.filter { it in pinned }
+
+    /** 1 つの項目。お気に入り板だけは開閉する段 */
+    @Composable
+    fun item(k: String) {
+        when (k) {
+            "favboards" -> {
+                DrawerRow(Icons.Filled.Star, "お気に入り板", Palette.markFav, trailing = if (favOpen) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore) { favOpen = !favOpen }
+                if (favOpen) {
+                    // 長押しして掴むと、上下に動かして並べ替えられる
+                    ReorderableColumn(vm.favorites, { it.url }, { from, to -> vm.moveFavorite(from, to) }, longPress = true) { b, handle, _ ->
+                        val active = current is Page.Threads && current.board.url == b.url
+                        Box(handle) { DrawerRow(Icons.Filled.Forum, boardUrl = b.url, label = vm.prefs.boardMeta[b.url]?.alias ?: b.name, tint = Palette.textMuted, sub = true, active = active) { vm.openBoard(b) } }
+                    }
+                    DrawerRow(Icons.Filled.Add, "板を追加", Palette.textMuted, sub = true, muted = true) { vm.openRoot(Page.Boards()) }
                 }
-                DrawerRow(Icons.Filled.Add, "板を追加", Palette.textMuted, sub = true, muted = true) { vm.openRoot(Page.Boards()) }
             }
-            HorizontalDivider(color = Palette.border, modifier = Modifier.padding(vertical = 6.dp))
-            // 履歴の仲間。並びはここで決める(お気に入りのスレ → 閲覧履歴 → 書き込み履歴 → 未読)。上げた画像は履歴の画面のタブから。出すものは設定「履歴のタブ」と同じ
-            val shown = io.github.contentsview08.obb.data.shownPastTabs(vm.prefs.pastTabs).toSet()
-            for (k in listOf("fav", "history", "posts", "unread")) {
-                if (k !in shown) continue
+            "fav", "history", "posts", "unread", "uploads" -> {
                 val (icon, label) = when (k) {
                     "unread" -> Icons.Filled.MarkEmailUnread to "未読"
                     "history" -> Icons.Filled.History to "閲覧履歴"
@@ -99,10 +106,23 @@ fun DrawerContent(vm: AppViewModel) {
                 val badge = when (k) { "unread" -> vm.unreadTotal.takeIf { it > 0 }; "fav" -> vm.favThreads.size.takeIf { it > 0 }; else -> null }
                 DrawerRow(icon, label, if (k == "fav") Palette.markFav else Palette.textMuted, active = active, badge = badge, badgeUnread = k == "unread") { vm.openPast(k) }
             }
-            HorizontalDivider(color = Palette.border, modifier = Modifier.padding(vertical = 6.dp))
-            DrawerRow(Icons.Filled.Link, "URL を開く", Palette.textMuted) { urlDialog = true }
+            "search" -> DrawerRow(Icons.Filled.ManageSearch, "お気に入り板からスレ検索", Palette.textMuted, active = current is Page.FavSearch) { vm.openRoot(Page.FavSearch()) }
+            "url" -> DrawerRow(Icons.Filled.Link, "URL を開く", Palette.textMuted) { urlDialog = true }
         }
+    }
+
+    Column(Modifier.fillMaxHeight().width(300.dp).background(Palette.surface).safeDrawingPadding()) {
+        Text("OBB", Modifier.padding(start = 24.dp, top = 20.dp, bottom = 12.dp), color = Palette.textStrong, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            for ((i, k) in scrolled.withIndex()) {
+                // お気に入り板の段の前後に線(段の区切り)
+                if (i > 0 && (k == "favboards" || scrolled[i - 1] == "favboards")) HorizontalDivider(color = Palette.border, modifier = Modifier.padding(vertical = 6.dp))
+                item(k)
+            }
+        }
+        // 下に固定した項目(お気に入り板が増えても隠れない)と、設定(いつもここ)
         HorizontalDivider(color = Palette.border)
+        for (k in fixed) item(k)
         DrawerRow(Icons.Filled.Settings, "設定", Palette.textMuted, active = vm.settingsOpen) { vm.openSettings() }
     }
 

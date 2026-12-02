@@ -34,6 +34,9 @@ interface Props {
   onIndex: (i: number) => void
   onClose: () => void
   onOpenExternal: (url: string) => void
+  /** 自分が上げた画像を置き場から消す(ボタンの言葉は uploadDeleteLabel。自分の画像でなければ undefined で、ボタンを出さない) */
+  uploadDeleteLabel?: (url: string) => string | undefined
+  onDeleteUpload?: (url: string) => void
 }
 
 /** 下に並べる小さい絵の帯の高さ(本文のパネルはこの上に置く) */
@@ -137,7 +140,7 @@ export default function Lightbox(props: Props) {
   return <DesktopLightbox {...props} />
 }
 
-function DesktopLightbox({ urls, index, post: onlyPost, posts, saveTo, onIndex, onClose, onOpenExternal }: Props) {
+function DesktopLightbox({ urls, index, post: onlyPost, posts, saveTo, onIndex, onClose, onOpenExternal, uploadDeleteLabel, onDeleteUpload }: Props) {
   const url = urls[index]
   const post = posts?.[index] ?? onlyPost
   const video = isVideoFileUrl(url)
@@ -424,6 +427,12 @@ function DesktopLightbox({ urls, index, post: onlyPost, posts, saveTo, onIndex, 
         <button type="button" className={TOOL} title="ブラウザで開く" onClick={() => onOpenExternal(url)}>
           <span className="material-symbols-outlined text-2xl">open_in_new</span>
         </button>
+        {/* 自分が上げた画像は置き場からも消せる(Pixhost は API で確かめてから。ただのうｐろだ・imgbb は削除ページを開く) */}
+        {onDeleteUpload && uploadDeleteLabel?.(url) && (
+          <button type="button" className={TOOL} title={uploadDeleteLabel(url)} onClick={() => onDeleteUpload(url)}>
+            <span className="material-symbols-outlined text-2xl">delete_forever</span>
+          </button>
+        )}
         <button type="button" className={TOOL} title="閉じる (Esc)" onClick={onClose}>
           <span className="material-symbols-outlined text-3xl">close</span>
         </button>

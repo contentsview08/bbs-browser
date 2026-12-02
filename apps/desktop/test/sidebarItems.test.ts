@@ -1,0 +1,27 @@
+// 左のメニューの項目の並び(sidebarKeys)と、スレタイ検索の語(searchTerms・matchesTerms)
+import { describe, expect, it } from 'vitest'
+import { SIDEBAR_ITEMS, sidebarKeys, DEFAULT_SETTINGS } from '../src/ui/settings'
+import { matchesTerms, searchTerms } from '../src/utils/searchTerms'
+
+describe('左のメニューの項目', () => {
+  it('保存した並びを先に、新しい項目は後ろに。知らない鍵は外す', () => {
+    expect(sidebarKeys(['history', 'nanika', 'fav'])).toEqual(['history', 'fav', 'favboards', 'uploads', 'search', 'url'])
+    expect(sidebarKeys(undefined)).toEqual(SIDEBAR_ITEMS.map((i) => i.key))
+  })
+  it('既定: 全部の並びで、スレ検索だけ出さない(版を上げて急にボタンが増えないように)', () => {
+    expect(DEFAULT_SETTINGS.sidebarOrder).toEqual(SIDEBAR_ITEMS.map((i) => i.key))
+    expect(DEFAULT_SETTINGS.sidebarHidden).toEqual(['search'])
+    expect(DEFAULT_SETTINGS.sidebarPinned).toEqual([])
+  })
+})
+
+describe('スレタイ検索の語', () => {
+  it('空白で切り、全部を含むものが当たる(全角・大文字はならす)', () => {
+    const terms = searchTerms(' ＡＩ　museとか ')
+    expect(terms).toEqual(['ai', 'museとか'])
+    expect(matchesTerms('【AI総合】museとかいうAI有能すぎるんやが', terms)).toBe(true)
+    expect(matchesTerms('AIに奪われない仕事', terms)).toBe(false)
+    expect(matchesTerms('なんでも', [])).toBe(true)
+    expect(searchTerms('   ')).toEqual([])
+  })
+})

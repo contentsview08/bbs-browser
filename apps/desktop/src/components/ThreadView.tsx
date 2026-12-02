@@ -7,7 +7,7 @@
 import { removeMediaCache, saveImage, type SaveThread } from '../host/saveImage'
 import { uploadDeletion } from '../host/uploader'
 import { ownUploadDeleteUrl } from '../utils/uploadIndex'
-import { THUMB_RELOAD_EVENT } from './MediaFailed'
+import { THUMB_EVICT_EVENT } from './MediaFailed'
 import { countIconKeys, iconKeyOf, watchoiOf } from '../utils/watchoi'
 import { isMobile } from '../utils/platform'
 import { useHideOnScroll } from '../hooks/useHideOnScroll'
@@ -2153,15 +2153,14 @@ export default function ThreadView(props: Props) {
             (e: unknown) => props.onNotice?.({ icon: 'error', title: '画像を保存できませんでした', body: e instanceof Error ? e.message : String(e) }),
           )
         },
-        // サムネイルの右クリック「再読み込み」。キャッシュから消して、そのサムネイルを取り直す(img の src を付け直す)
-        onRemoveCache: (url) => {
+        // サムネイルの右クリック「キャッシュを削除」。手元の画像を消すだけで取り直さず、サムネイルは「押して読み込む」に戻す(スマホのアプリと同じ)
+        onEvictCache: (url) => {
           removeMediaCache(url).then(
             (bytes) => {
-              // サムネイルの部品(ThumbImage)に合図して、読み込み中の印を出しながら別の要求で取り直してもらう
-              for (const el of listRef.current?.querySelectorAll<HTMLElement>(`[data-media-url="${CSS.escape(url)}"]`) ?? []) el.dispatchEvent(new Event(THUMB_RELOAD_EVENT))
-              props.onNotice?.({ icon: 'refresh', title: bytes > 0 ? `キャッシュから ${formatKb(bytes)} を消して読み直しています` : 'キャッシュになかったので読み直しています', body: url })
+              for (const el of listRef.current?.querySelectorAll<HTMLElement>(`[data-media-url="${CSS.escape(url)}"]`) ?? []) el.dispatchEvent(new Event(THUMB_EVICT_EVENT))
+              props.onNotice?.({ icon: 'delete_sweep', title: bytes > 0 ? `キャッシュから ${formatKb(bytes)} を消しました(押すと読み直します)` : 'キャッシュにはありませんでした' })
             },
-            (e: unknown) => props.onNotice?.({ icon: 'error', title: '読み直せませんでした', body: e instanceof Error ? e.message : String(e) }),
+            (e: unknown) => props.onNotice?.({ icon: 'error', title: '消せませんでした', body: e instanceof Error ? e.message : String(e) }),
           )
         },
         // 自分が上げた画像の右クリック「置き場から消す」。消す手立ては置き場で違う(host/uploader.ts の uploadDeletion)
@@ -2944,6 +2943,11 @@ export default function ThreadView(props: Props) {
           onIndex={(index) => setLightbox((l) => l && { ...l, index })}
           onClose={() => setLightbox(undefined)}
           onOpenExternal={props.onUrl}
+          uploadDeleteLabel={(u) => {
+            const d = uploadDeletion(ownUploadDeleteUrl(u))
+            return d?.kind === 'api' ? `${d.host} から消す` : d?.kind === 'page' ? `置き場の削除ページを開く(${d.host})` : undefined
+          }}
+          onDeleteUpload={props.onDeleteUpload}
         />
       )}
     </main>

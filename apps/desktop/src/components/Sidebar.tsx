@@ -3,11 +3,11 @@
 // 列を 64px より狭くすると、しまったときに名前の左端が 1px 見える。
 
 import { isMobile } from '../utils/platform'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Board, ThreadSummary } from '@bbs-browser/connectors'
 import BoardIcon from './BoardIcon'
 import { useDragReorder } from '../hooks/useDragReorder'
-import type { BoardMeta } from '../ui/settings'
+import type { BoardMeta, SidebarItemKey } from '../ui/settings'
 
 interface Props {
   favorites: Board[]
@@ -39,6 +39,10 @@ interface Props {
   onOpenUrl?: () => void
   /** 設定画面の板一覧を開く(板を足したいとき) */
   onManageBoards: () => void
+  /** お気に入り板からスレ検索の窓を開く(項目を出しているときだけ) */
+  onOpenFavSearch?: () => void
+  /** 項目の並び・出さないもの・下に固定するもの(設定 sidebarOrder・sidebarHidden・sidebarPinned) */
+  items: { order: SidebarItemKey[]; hidden: SidebarItemKey[]; pinned: SidebarItemKey[] }
   collapsed: boolean
   /** 右隣にあるもの。選んでいる行の印を、その面と同じ色で塗ってつなげる(2 画面ならスレ一覧、1 画面ならスレ表示の背景) */
   neighbor?: 'list' | 'view'
@@ -123,6 +127,7 @@ function SmallRow(props: {
   onClick: (e: { ctrlKey: boolean; metaKey: boolean }) => void
   trailing?: ReactNode
 }) {
+
   return (
     <div className="group flex items-center h-8 pr-2 hover:bg-c-surface2 transition-colors">
       <button type="button" onClick={props.onClick} className="flex-1 min-w-0 h-full flex items-center text-left" title={props.title ?? props.label}>
@@ -217,63 +222,15 @@ export default function Sidebar(props: Props) {
     urls.splice(over, 0, url)
     props.onReorderFavorites(urls)
   })
-  return (
-    // 外枠の幅は 1 回で切り替え、中身(aside)だけを本体の上に重ねて伸び縮みさせる
-    // (外枠の幅を少しずつ変えると、右の本体の配置とスレ表示の測り直しが 1 コマごとに走ってカクつく)
-    <div className="relative flex-shrink-0" style={{ width: props.collapsed ? COLLAPSED : width }}>
-    <aside
-      data-neighbor={props.neighbor ?? 'list'}
-      className={`absolute inset-y-0 left-0 overflow-hidden bg-panel-sidebar ${resizing ? '' : 'transition-[width] duration-200 ease-out'} ${
-        peek ? 'z-40 shadow-xl' : 'z-30'
-      }`}
-      // --sb-w: いま見えている幅。選んでいる行の印(NavNotch)を、右の境界線の位置まで伸ばすのに使う
-      style={{ width: collapsed ? COLLAPSED : width, ['--sb-w' as string]: `${collapsed ? COLLAPSED : width}px` }}
-      onMouseEnter={() => {
-        if (!props.collapsed) return
-        clearTimeout(peekTimer.current)
-        peekTimer.current = setTimeout(() => setPeek(true), PEEK_DELAY_MS)
-      }}
-      onMouseLeave={() => {
-        clearTimeout(peekTimer.current)
-        setPeek(false)
-      }}
-    >
-      <span className="absolute right-0 top-0 bottom-0 w-px bg-c-border pointer-events-none" />
-      {/* 右端をつかんで幅を変える(広げているときだけ) */}
-      {!props.collapsed && (
-        <div
-          className="absolute right-0 top-0 bottom-0 w-1.5 cursor-col-resize hover:bg-c-accent/30 transition-colors z-20"
-          onMouseDown={onResizeStart}
-          title="ドラッグで幅を変える"
-        />
-      )}
-      <div className="h-full flex flex-col" style={{ width }}>
-        {/* 一番上の行。サイドバーをしまう・広げるボタンとアプリ名(アドレスバーの帯の下) */}
-        {/* スマホ: スレ一覧・スレ表示のヘッダー(72px)と同じ高さにそろえる */}
-        <div className={`${isMobile ? 'h-[72px]' : 'h-10'} flex-shrink-0 flex items-center select-none`}>
-          <span className="w-[64px] flex-shrink-0 flex items-center justify-center">
-            <button
-              type="button"
-              onClick={() => {
-                // 一時的に開いているときに押したら、開いたままにする
-                setPeek(false)
-                props.onToggleCollapsed()
-              }}
-              className="p-1.5 text-c-text-muted hover:text-c-text-strong rounded-lg"
-              title={collapsed ? 'サイドバーを広げる' : 'サイドバーをしまう'}
-            >
-              <span className="material-symbols-outlined text-xl">{collapsed ? 'left_panel_open' : 'left_panel_close'}</span>
-            </button>
-          </span>
-          <span className="text-base font-bold text-c-text-strong">OBB</span>
-        </div>
-
-        {/* お気に入りや履歴が増えて入りきらないときはスクロールする。スクロールバーは出さず(アイコンがずれるので)、
-            上や下に続きがあるときは、その端をぼかして分かるようにする */}
-        <div className="relative flex-1 min-h-0 flex flex-col">
-        {more.up && <div className="absolute top-0 inset-x-0 h-6 z-10 pointer-events-none" style={{ background: 'linear-gradient(var(--c-shadow-fade), transparent)' }} />}
-        {more.down && <div className="absolute bottom-0 inset-x-0 h-6 z-10 pointer-events-none" style={{ background: 'linear-gradient(transparent, var(--c-shadow-fade))' }} />}
-        <nav ref={navRef} onScroll={updateMore} className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden no-scrollbar">
+  // 項目の並び・出さないもの・下に固定するもの(設定)。使えない項目(URL を開く・上げた画像・スレ検索の口がないとき)は出さない
+  const available = (k: SidebarItemKey) => (k === 'url' ? !!props.onOpenUrl : k === 'uploads' ? !!props.onOpenUploads : k === 'search' ? !!props.onOpenFavSearch : true)
+  const shownKeys = props.items.order.filter((k) => available(k) && !props.items.hidden.includes(k) && !props.items.pinned.includes(k))
+  const pinnedKeys = props.items.pinned.filter((k) => available(k) && !props.items.hidden.includes(k))
+  const itemNode = (k: SidebarItemKey): ReactNode => {
+    switch (k) {
+      case 'favboards':
+        return (
+          <>
           <Row
             icon="star"
             label="お気に入り板"
@@ -349,6 +306,11 @@ export default function Sidebar(props: Props) {
               />
             </div>
           )}
+          </>
+        )
+      case 'fav':
+        return (
+          <>
           <Row
             icon="bookmark"
             label="お気に入りのスレ"
@@ -357,6 +319,11 @@ export default function Sidebar(props: Props) {
             badge={props.favThreadsNew}
             onClick={props.onOpenFavThreads}
           />
+          </>
+        )
+      case 'history':
+        return (
+          <>
           <Row
             icon="schedule"
             label="閲覧履歴"
@@ -396,12 +363,85 @@ export default function Sidebar(props: Props) {
               />
             </div>
           )}
-          {props.onOpenUrl && <Row icon="link" label="URL を開く" onClick={props.onOpenUrl} />}
-          {props.onOpenUploads && <Row icon="photo_library" label="上げた画像" onClick={props.onOpenUploads} />}
+          </>
+        )
+      case 'url':
+        return props.onOpenUrl ? <Row icon="link" label="URL を開く" onClick={props.onOpenUrl} /> : null
+      case 'uploads':
+        return props.onOpenUploads ? <Row icon="photo_library" label="上げた画像" onClick={props.onOpenUploads} /> : null
+      case 'search':
+        return props.onOpenFavSearch ? <Row icon="manage_search" label="お気に入り板からスレ検索" onClick={props.onOpenFavSearch} /> : null
+    }
+  }
+
+  return (
+    // 外枠の幅は 1 回で切り替え、中身(aside)だけを本体の上に重ねて伸び縮みさせる
+    // (外枠の幅を少しずつ変えると、右の本体の配置とスレ表示の測り直しが 1 コマごとに走ってカクつく)
+    <div className="relative flex-shrink-0" style={{ width: props.collapsed ? COLLAPSED : width }}>
+    <aside
+      data-neighbor={props.neighbor ?? 'list'}
+      className={`absolute inset-y-0 left-0 overflow-hidden bg-panel-sidebar ${resizing ? '' : 'transition-[width] duration-200 ease-out'} ${
+        peek ? 'z-40 shadow-xl' : 'z-30'
+      }`}
+      // --sb-w: いま見えている幅。選んでいる行の印(NavNotch)を、右の境界線の位置まで伸ばすのに使う
+      style={{ width: collapsed ? COLLAPSED : width, ['--sb-w' as string]: `${collapsed ? COLLAPSED : width}px` }}
+      onMouseEnter={() => {
+        if (!props.collapsed) return
+        clearTimeout(peekTimer.current)
+        peekTimer.current = setTimeout(() => setPeek(true), PEEK_DELAY_MS)
+      }}
+      onMouseLeave={() => {
+        clearTimeout(peekTimer.current)
+        setPeek(false)
+      }}
+    >
+      <span className="absolute right-0 top-0 bottom-0 w-px bg-c-border pointer-events-none" />
+      {/* 右端をつかんで幅を変える(広げているときだけ) */}
+      {!props.collapsed && (
+        <div
+          className="absolute right-0 top-0 bottom-0 w-1.5 cursor-col-resize hover:bg-c-accent/30 transition-colors z-20"
+          onMouseDown={onResizeStart}
+          title="ドラッグで幅を変える"
+        />
+      )}
+      <div className="h-full flex flex-col" style={{ width }}>
+        {/* 一番上の行。サイドバーをしまう・広げるボタンとアプリ名(アドレスバーの帯の下) */}
+        {/* スマホ: スレ一覧・スレ表示のヘッダー(72px)と同じ高さにそろえる */}
+        <div className={`${isMobile ? 'h-[72px]' : 'h-10'} flex-shrink-0 flex items-center select-none`}>
+          <span className="w-[64px] flex-shrink-0 flex items-center justify-center">
+            <button
+              type="button"
+              onClick={() => {
+                // 一時的に開いているときに押したら、開いたままにする
+                setPeek(false)
+                props.onToggleCollapsed()
+              }}
+              className="p-1.5 text-c-text-muted hover:text-c-text-strong rounded-lg"
+              title={collapsed ? 'サイドバーを広げる' : 'サイドバーをしまう'}
+            >
+              <span className="material-symbols-outlined text-xl">{collapsed ? 'left_panel_open' : 'left_panel_close'}</span>
+            </button>
+          </span>
+          <span className="text-base font-bold text-c-text-strong">OBB</span>
+        </div>
+
+        {/* お気に入りや履歴が増えて入りきらないときはスクロールする。スクロールバーは出さず(アイコンがずれるので)、
+            上や下に続きがあるときは、その端をぼかして分かるようにする */}
+        <div className="relative flex-1 min-h-0 flex flex-col">
+        {more.up && <div className="absolute top-0 inset-x-0 h-6 z-10 pointer-events-none" style={{ background: 'linear-gradient(var(--c-shadow-fade), transparent)' }} />}
+        {more.down && <div className="absolute bottom-0 inset-x-0 h-6 z-10 pointer-events-none" style={{ background: 'linear-gradient(transparent, var(--c-shadow-fade))' }} />}
+        <nav ref={navRef} onScroll={updateMore} className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden no-scrollbar">
+          {shownKeys.map((k) => (
+            <Fragment key={k}>{itemNode(k)}</Fragment>
+          ))}
         </nav>
         </div>
 
         <div className="py-1 border-t border-c-border">
+          {/* 下に固定した項目(お気に入り板が増えてスクロールしても隠れない) */}
+          {pinnedKeys.map((k) => (
+            <Fragment key={k}>{itemNode(k)}</Fragment>
+          ))}
           <Row icon="notifications" label="通知" active={props.notificationsActive} badge={props.notificationsUnread} onClick={props.onOpenNotifications} />
           <Row icon="settings" label="設定" onClick={props.onOpenSettings} />
         </div>

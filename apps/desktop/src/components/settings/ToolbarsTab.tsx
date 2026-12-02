@@ -5,7 +5,7 @@ import { barActionsFor, orderBy, resolvePlacements, type BarArea, type Placement
 import { type SettingsProps, Section, OrderEditor, SearchContext } from './common'
 import { postToolbarAll } from './WriteTab'
 import { THREAD_TOOLBAR_ITEMS } from './ThreadsTab'
-import { LIST_TABS, type ListTabKey } from '../../ui/settings'
+import { LIST_TABS, SIDEBAR_ITEMS, sidebarKeys, type ListTabKey, type SidebarItemKey } from '../../ui/settings'
 
 type Screen = 'thread' | 'list' | 'post' | 'card'
 
@@ -142,6 +142,14 @@ export function ToolbarsTab({ settings: s, update }: Pick<SettingsProps, 'settin
           </button>
         ))}
       </div>
+      {!isMobile && (
+        <Section
+          title="左のメニューの項目"
+          note="サイドバーの項目の並びと、出す出さない。「下に固定」に入れた項目は通知・設定のすぐ上に置かれ、お気に入り板が増えても隠れません。通知と設定はいつも一番下です(スマホの左のメニューと同じ)"
+        >
+          <SidebarItemsEditor order={sidebarKeys(s.sidebarOrder)} hidden={s.sidebarHidden} pinned={s.sidebarPinned} update={update} />
+        </Section>
+      )}
       <button
         type="button"
         onClick={() => {
@@ -182,5 +190,58 @@ function ScreenThumb({ kind }: { kind: Screen }) {
         </span>
       )}
     </span>
+  )
+}
+
+/** 左のメニューの項目: 上の並び(スクロールする)・下に固定・出さないもの、の 3 つの箱に分けて並べる */
+function SidebarItemsEditor(props: { order: SidebarItemKey[]; hidden: SidebarItemKey[]; pinned: SidebarItemKey[]; update: SettingsProps['update'] }) {
+  const scroll = props.order.filter((k) => !props.hidden.includes(k) && !props.pinned.includes(k))
+  const pinned = props.pinned.filter((k) => !props.hidden.includes(k))
+  const hidden = props.order.filter((k) => props.hidden.includes(k))
+  const item = (k: SidebarItemKey): DockItem => {
+    const d = SIDEBAR_ITEMS.find((i) => i.key === k)!
+    return { id: k, name: d.name, icon: d.icon, showName: true }
+  }
+  const listOf = (dock: string) => (dock === 'pinned' ? pinned : scroll)
+  /** 上の並びを変えたら、全体の並び(sidebarOrder)はその順を先頭にして、残りは今の順のまま */
+  const setScroll = (next: SidebarItemKey[]) => props.update('sidebarOrder', [...next, ...props.order.filter((k) => !next.includes(k))])
+  const place = (dock: string, id: string, index: number) => {
+    const k = id as SidebarItemKey
+    if (props.hidden.includes(k)) props.update('sidebarHidden', props.hidden.filter((x) => x !== k))
+    if (dock === 'pinned') {
+      const next = pinned.filter((x) => x !== k)
+      next.splice(index, 0, k)
+      props.update('sidebarPinned', next)
+    } else {
+      if (props.pinned.includes(k)) props.update('sidebarPinned', props.pinned.filter((x) => x !== k))
+      const next = scroll.filter((x) => x !== k)
+      next.splice(index, 0, k)
+      setScroll(next)
+    }
+  }
+  return (
+    <ChipDock
+      docks={[
+        { key: 'scroll', label: '上の並び(スクロールする)', items: scroll.map(item) },
+        { key: 'pinned', label: '下に固定(通知・設定の上)', items: pinned.map(item) },
+      ]}
+      palette={hidden.map(item)}
+      paletteTitle="出さないもの"
+      paletteEmpty="全部出しています"
+      onPlace={place}
+      onMove={(dock, from, to) => {
+        const list = [...listOf(dock)]
+        const [k] = list.splice(from, 1)
+        list.splice(to, 0, k)
+        if (dock === 'pinned') props.update('sidebarPinned', list)
+        else setScroll(list)
+      }}
+      onRemove={(dock, index) => {
+        const k = listOf(dock)[index]
+        if (!k) return
+        if (dock === 'pinned') props.update('sidebarPinned', props.pinned.filter((x) => x !== k))
+        if (!props.hidden.includes(k)) props.update('sidebarHidden', [...props.hidden, k])
+      }}
+    />
   )
 }

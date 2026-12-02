@@ -227,6 +227,24 @@ export interface SavedTab {
 /** PC: タブの置き場。top: スレ表示の上に横に並べる / side: スレ表示の左に縦に並べる(Edge の垂直タブ) */
 export type TabLayout = 'top' | 'side'
 
+/** 左のサイドバーに並べられる項目(鍵・名前・アイコン。スマホの Prefs.DRAWER_ITEMS と同じ鍵。URL を開く はスマホの Web だけ) */
+export const SIDEBAR_ITEMS = [
+  { key: 'favboards', name: 'お気に入り板', icon: 'star' },
+  { key: 'fav', name: 'お気に入りのスレ', icon: 'bookmark' },
+  { key: 'history', name: '閲覧履歴', icon: 'schedule' },
+  { key: 'uploads', name: '上げた画像', icon: 'photo_library' },
+  { key: 'search', name: 'お気に入り板からスレ検索', icon: 'manage_search' },
+  { key: 'url', name: 'URL を開く', icon: 'link' },
+] as const
+export type SidebarItemKey = (typeof SIDEBAR_ITEMS)[number]['key']
+/** 保存した並びを今の項目に合わせる(知らない鍵は外し、新しい項目は後ろに足す) */
+export function sidebarKeys(saved: readonly string[] | undefined): SidebarItemKey[] {
+  const known = SIDEBAR_ITEMS.map((i) => i.key) as SidebarItemKey[]
+  const out = (saved ?? []).filter((k): k is SidebarItemKey => (known as string[]).includes(k))
+  for (const k of known) if (!out.includes(k)) out.push(k)
+  return out
+}
+
 /** 板ごとの情報(お気に入り板の編集画面で設定する)。どれも空なら既定のまま */
 export interface BoardMeta {
   /** 板名の代わりに出す名前 */
@@ -324,6 +342,10 @@ export interface AppSettings {
   threadPanelWidth: number
   /** サイドバーを広げたときの幅 */
   sidebarWidth: number
+  /** 左のサイドバーの項目(スマホの左のメニューと同じ考え方): 並び・出さないもの・下に固定するもの(通知・設定のすぐ上。お気に入り板が増えても隠れない) */
+  sidebarOrder: SidebarItemKey[]
+  sidebarHidden: SidebarItemKey[]
+  sidebarPinned: SidebarItemKey[]
   /** スレ表示のヘッダー(スレタイの行)・スレ一覧のヘッダー(板名の行)・スレ一覧のフッターの高さ(px)。0 なら既定 */
   threadHeaderHeight: number
   listHeaderHeight: number
@@ -683,6 +705,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
   userFontName: '',
   threadPanelWidth: 420,
   sidebarWidth: 256,
+  sidebarOrder: SIDEBAR_ITEMS.map((i) => i.key),
+  // 版を上げて急にボタンが増えないよう、スレ検索は既定では出さない(設定 → ボタンの配置 → 左のメニューの項目 で出す)
+  sidebarHidden: ['search'],
+  sidebarPinned: [],
   threadHeaderHeight: 0,
   listHeaderHeight: 0,
   listFooterHeight: 0,

@@ -89,8 +89,8 @@ export interface PostHandlers extends BodyHandlers {
   onOpenExternal?: (url: string) => void
   /** 画像(サムネイル)の右クリック「保存」。設定の保存先へ */
   onSaveImage?: (url: string, post: Post) => void
-  /** PC: サムネイルの右クリック「再読み込み」。手元に置いた画像を消して取り直す */
-  onRemoveCache?: (url: string) => void
+  /** PC: サムネイルの右クリック「キャッシュを削除」。手元に置いた画像を消すだけ(押せば読み直す) */
+  onEvictCache?: (url: string) => void
   /** PC: 自分が上げた画像を置き場から消す(サムネイルの右クリック)。label は項目の言葉(「Pixhost から消す」「置き場の削除ページを開く」)。自分の画像でなければ undefined */
   uploadDeleteLabel?: (url: string) => string | undefined
   onDeleteUpload?: (url: string) => void
@@ -612,7 +612,7 @@ function PostArticle(props: Props) {
     { label: '見る', icon: 'visibility', onClick: () => handlers.onImage(media, Math.max(0, media.indexOf(url)), post) },
     ...(handlers.onSaveImage ? [{ label: '保存', icon: 'download', onClick: () => handlers.onSaveImage!(url, post) }] : []),
     { label: 'URL をコピー', icon: 'link', onClick: () => copy(url) },
-    ...(handlers.onRemoveCache ? [{ label: '再読み込み', icon: 'refresh', onClick: () => handlers.onRemoveCache!(url) }] : []),
+    ...(handlers.onEvictCache ? [{ label: 'キャッシュを削除', icon: 'delete_sweep', onClick: () => handlers.onEvictCache!(url) }] : []),
     // 自分が上げた画像は、置き場からも消せる(Pixhost・imgur は API で。ただのうｐろだ・imgbb は削除ページを開いて)
     ...((): MenuItem[] => {
       const label = handlers.onDeleteUpload && handlers.uploadDeleteLabel?.(url)

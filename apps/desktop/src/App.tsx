@@ -79,11 +79,12 @@ import { canCheckUpdate, compareVersions, fetchLatestRelease, runAutoUpdate, typ
 import { MouseGesturePieOverlay } from './components/MouseGesturePie'
 import UrlPrompt from './components/UrlPrompt'
 import { gestureActionName, mouseActionName } from './utils/gestures'
-import { HISTORY_LIST_TABS, NOTIFICATION_LOG_MAX, NOTIFY_KIND_BY_ICON, COLOR_SCHEMES, FONT_PX_KEY, SCREEN_PX_RANGE, POST_STYLES, effectivePostStyle, baseVariant, baseFontPx, pickSchemeNow, useSettings, type AppSettings, type ListFilter, type ListTabKey, type ReplyLayout, type SavedTab, type StoredNotification, type UpdateSetting, effectiveBackground, THREAD_ALPHA_VARS, LIST_ALPHA_VARS } from './ui/settings'
+import { HISTORY_LIST_TABS, NOTIFICATION_LOG_MAX, NOTIFY_KIND_BY_ICON, COLOR_SCHEMES, FONT_PX_KEY, SCREEN_PX_RANGE, POST_STYLES, effectivePostStyle, baseVariant, baseFontPx, pickSchemeNow, useSettings, type AppSettings, type ListFilter, type ListTabKey, type ReplyLayout, type SavedTab, type StoredNotification, type UpdateSetting, effectiveBackground, THREAD_ALPHA_VARS, LIST_ALPHA_VARS, sidebarKeys } from './ui/settings'
 import type { PaletteItem } from './components/CommandPalette'
 import { useNarrow } from './hooks/useNarrow'
 import { useEvent } from './hooks/useEvent'
 import { ownUploadDeleteUrl, setOwnUploads, setUploadLookup } from './utils/uploadIndex'
+import FavSearchDialog from './components/FavSearchDialog'
 import { useViewState } from './hooks/useViewState'
 import { canBack, canForward, forget, nextAfterClose, selectQuietly, showList, showThread, step, updateNearest } from './utils/viewState'
 import { useAccounts } from './hooks/useAccounts'
@@ -3014,6 +3015,8 @@ export default function App() {
     void refreshOwnUploads()
     return () => setUploadLookup(undefined)
   }, [store, refreshOwnUploads])
+  /** お気に入り板からスレ検索の窓 */
+  const [favSearchOpen, setFavSearchOpen] = useState(false)
   /** サムネイルの右クリックから、置き場(Pixhost・imgur)の画像を消す前の確かめ */
   const [uploadDeleteConfirm, setUploadDeleteConfirm] = useState<{ url: string; host: string }>()
 
@@ -3280,6 +3283,8 @@ export default function App() {
         onOpenNotifications={() => openNotifications()}
         onManageBoards={() => openSettings('boardlist')}
         onOpenUrl={isMobile ? () => setUrlPrompt('') : undefined}
+        onOpenFavSearch={() => setFavSearchOpen(true)}
+        items={{ order: sidebarKeys(settings.sidebarOrder), hidden: settings.sidebarHidden, pinned: settings.sidebarPinned }}
       />
       </div>
       </div>
@@ -3570,6 +3575,18 @@ export default function App() {
             setUrlPrompt(undefined)
             void openUrlInApp(url)
           }}
+        />
+      )}
+      {favSearchOpen && (
+        <FavSearchDialog
+          favorites={favorites ?? []}
+          fetch={(b) => connectorOf(b.connectorId).listThreads(b, ctx)}
+          nameOf={(b) => settings.boardMeta[b.url]?.alias || b.name}
+          onOpen={(t, newTab) => {
+            if (!newTab) setFavSearchOpen(false)
+            void openThread(t, newTab ? { newTab: true } : {})
+          }}
+          onClose={() => setFavSearchOpen(false)}
         />
       )}
       {uploadDeleteConfirm && (

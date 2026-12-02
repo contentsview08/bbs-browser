@@ -515,8 +515,6 @@ fun UploadsScreen(vm: AppViewModel, panel: Boolean = false) {
     val postedOf = remember(ups, vm.postHistory) { ups.associate { it.url to vm.postedIn(it.url) } }
     var viewerUrl by remember { mutableStateOf<String?>(null) }
     var menuFor by remember { mutableStateOf<String?>(null) }
-    var confirmDelete by remember { mutableStateOf<String?>(null) }
-    confirmDelete?.let { u -> DeleteUploadDialog(u) { confirmDelete = null } }
     viewerUrl?.let { u -> ImageViewer(ups.map { it.url }, u, onClose = { viewerUrl = null }) }
     menuFor?.let { url ->
         val posted = vm.postedIn(url)
@@ -526,9 +524,8 @@ fun UploadsScreen(vm: AppViewModel, panel: Boolean = false) {
                     MenuItem("見る", Icons.AutoMirrored.Filled.OpenInNew) { viewerUrl = url },
                     MenuItem("URL をコピー", Icons.Filled.ContentCopy) { copyText(context, url); vm.toast = "URL をコピーしました" },
                     posted?.let { e -> MenuItem("貼ったレスへ(${e.thread.title.ifEmpty { "スレタイ不明" }}${e.no?.let { " >>$it" } ?: ""})", Icons.Filled.Reply) { vm.openThread(e.thread, e.no) } },
-                    // imgbb(API キー)は上げたときに消すためのページ(delete_url)が返る。同じ要求をアプリから送って消す。だめならブラウザで開いて消す
-                    vm.uploads.firstOrNull { it.url == url }?.deleteUrl?.let { MenuItem("置き場から消す", Icons.Filled.Delete, danger = true) { confirmDelete = url } },
-                    vm.uploads.firstOrNull { it.url == url }?.deleteUrl?.let { d -> MenuItem("置き場の削除ページをブラウザで開く", Icons.AutoMirrored.Filled.OpenInNew) { openExternal(context, d, false) } },
+                    // imgbb(API キー)は上げたときに消すためのページ(delete_url)が返る。消すのはそのページの上で(サイトの規約により、アプリから直接は消さない)
+                    vm.uploads.firstOrNull { it.url == url }?.deleteUrl?.let { d -> MenuItem("置き場の削除ページを開く", Icons.Filled.Delete) { openExternal(context, d, vm.prefs.openLinksInApp) } },
                 ),
                 listOf(MenuItem("履歴から消す(置き場のファイルは消えません)", Icons.Filled.Delete, danger = true) { vm.forgetUpload(url) }),
             ),

@@ -134,8 +134,8 @@ class MainActivity : ComponentActivity() {
             // サムネイル・ビューアーからの画像への操作(保存・置き場から消す)。部品に ViewModel を渡さずに済むよう、ここで口を入れる
             LaunchedEffect(Unit) {
                 io.github.contentsview08.obb.ui.ImageActions.notice = { vm.toast = it }
-                io.github.contentsview08.obb.ui.ImageActions.deletable = { url -> vm.uploads.any { it.url == url && it.deleteUrl != null } }
-                io.github.contentsview08.obb.ui.ImageActions.delete = { url -> vm.deleteUploadRemote(url) }
+                io.github.contentsview08.obb.ui.ImageActions.deletePageOf = { url -> vm.uploadDeletePageOf(url) }
+                io.github.contentsview08.obb.ui.ImageActions.openDeletePage = { d -> io.github.contentsview08.obb.ui.openExternal(this@MainActivity, d, p.openLinksInApp) }
                 io.github.contentsview08.obb.ui.ImageActions.save = { url ->
                     vm.toast = "保存しています…"
                     lifecycleScope.launch {

@@ -39,6 +39,9 @@ export function AboutTab({ settings: s, update }: Pick<SettingsProps, 'settings'
           <VideoPlaybackHelp />
         </Section>
       )}
+      <Section title="商標">
+        <p className="text-xs text-c-text-muted leading-relaxed">5ちゃんねる・エッヂ・ふたば・したらば・まちBBS、imgur・imgbb・catbox・imgbox は各サービスの商標で、OBB はどのサービスとも提携・承認の関係にありません。OBB は個人が作っている無料のアプリです。</p>
+      </Section>
       <Section title="掲示板" note="要望や不具合は、運営要望板か GitHub の Issues へ">
         <OpenRow label="運営要望板を開く" value="red-edge.net" onOpen={() => void broadcast('open-in-app', OPERATION_BOARD_URL)} />
       </Section>

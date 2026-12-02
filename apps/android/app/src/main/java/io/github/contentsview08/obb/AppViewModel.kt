@@ -664,23 +664,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** 上げた画像を履歴から外す(置き場のファイルは消えない) */
     /**
-     * 上げた画像を置き場(imgbb)から消す。上げたときに返った削除ページ(delete_url)と同じ要求を送る(Uploader.deleteImgbb)。
-     * 消せたら履歴からも外し、手元のキャッシュも消す
+     * 上げた画像(imgbb)の削除ページ(上げたときに返った delete_url)。消すのはそのページの上で(サイトの規約により、アプリから直接は消さない)。
+     * 自分が上げた画像でなければ null
      */
-    fun deleteUploadRemote(url: String) {
-        val d = uploads.firstOrNull { it.url == url }?.deleteUrl ?: run { toast = "この画像は、アプリから消せる上げ方ではありません"; return }
-        viewModelScope.launch {
-            toast = "置き場から消しています…"
-            runCatching { withContext(Dispatchers.IO) { io.github.contentsview08.obb.data.Uploader.deleteImgbb(d, prefs.imgbbApiKey) } }
-                .onSuccess {
-                    db.userOps.removeUpload(url)
-                    uploads = db.listUploads()
-                    io.github.contentsview08.obb.data.ImageStore.remove(url)
-                    toast = "置き場から消しました"
-                }
-                .onFailure { toast = "消せませんでした: ${it.message}" }
-        }
-    }
+    fun uploadDeletePageOf(url: String): String? = uploads.firstOrNull { it.url == url }?.deleteUrl
 
     fun forgetUpload(url: String) {
         uploads = uploads.filter { it.url != url }

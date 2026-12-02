@@ -202,15 +202,15 @@ object ImageStore {
         start(url, viewer)
     }
 
-    /** 再読み込み: 1 枚だけキャッシュから消し、出している所はすぐ取り直す(サムネイルの長押し)。画面のスレッドから呼ぶ */
-    fun remove(url: String) {
+    /**
+     * 1 枚だけキャッシュから消す(サムネイルの長押しの「キャッシュを削除」、置き場から消したとき)。取り直さない。
+     * 状態は「まだ頼んでいない」に戻すので、出している所は「画像」の札に戻り、押せば取り直す。画面のスレッドから呼ぶ
+     */
+    fun evict(url: String) {
         if (stateOf(url) is State.Queued || stateOf(url) is State.Loading) lanes.cancel(url, null)
-        cell(url).value = State.Queued
+        cell(url).value = null
         val f = fileOf(url)
-        scope.launch {
-            f.delete()
-            withContext(Dispatchers.Main) { cell(url).value = null; request(url, retry = true) }
-        }
+        scope.launch { f.delete() }
     }
 
     /** 使っている量(バイト)と枚数(途中のファイルは数えない) */

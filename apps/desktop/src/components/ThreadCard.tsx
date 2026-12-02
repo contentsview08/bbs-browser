@@ -152,9 +152,9 @@ function ThreadCard({ highlight,
     </span>
   )
   /** スレタイの色: 開いたことのあるスレは既読の色、新着があれば強く、まだ開いていないスレはふつうの強さ */
-  const baseTitleColor = visited ? (unreadCount > 0 ? 'var(--c-text-strong)' : 'var(--c-thread-read-title, var(--c-text-body))') : 'var(--thread-list-title-color, var(--c-text-strong))'
-  // お気に入りのスレは、自分の配色の細かい色「お気に入りのスレのスレタイ」(--c-thread-fav-title)を選んでいればその色。選んでいなければふつうの色
-  const titleColor = isFavorite ? `var(--c-thread-fav-title, ${baseTitleColor})` : baseTitleColor
+  // 読んだスレの色は、お気に入りのスレなら細かい色「読んだお気に入りのスレのスレタイ」(--c-thread-fav-read-title)を選んでいればその色(選んでいなければ同じ)
+  const readColor = isFavorite ? 'var(--c-thread-fav-read-title, var(--c-thread-read-title, var(--c-text-body)))' : 'var(--c-thread-read-title, var(--c-text-body))'
+  const titleColor = visited ? (unreadCount > 0 ? 'var(--c-text-strong)' : readColor) : 'var(--thread-list-title-color, var(--c-text-strong))'
 
   const [thumbFailed, setThumbFailed] = useState(false)
   /** スレの画像のサムネイル(ふたば・4chan のカタログ)。size は一辺(px) */

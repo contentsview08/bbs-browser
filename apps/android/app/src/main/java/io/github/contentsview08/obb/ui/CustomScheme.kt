@@ -55,6 +55,7 @@ val EXTRA_COLORS = listOf(
     ExtraColor("bar", "上下の帯", "面・線"), ExtraColor("surface2", "重ねた面(札・入力欄)", "面・線"), ExtraColor("surface3", "選んだ面", "面・線"),
     ExtraColor("border", "線", "面・線"), ExtraColor("borderStrong", "濃い線", "面・線"),
     ExtraColor("textBody", "本文", "字"), ExtraColor("textMuted", "薄い字(日付・ID・補足)", "字"), ExtraColor("threadReadTitle", "読んだスレのスレタイ", "字"),
+    ExtraColor("threadFavTitle", "お気に入りのスレのスレタイ", "字"),
     ExtraColor("posterName", "名前", "字"), ExtraColor("link", "リンク・アンカー", "字"),
     ExtraColor("accentText", "強調の上の字", "強調・未読"), ExtraColor("unreadText", "未読の札の字", "強調・未読"),
     ExtraColor("newBadge", "スレ一覧の「新」の札", "強調・未読"), ExtraColor("newBadgeText", "「新」の札の字", "強調・未読"),
@@ -148,6 +149,8 @@ fun extraValue(d: CustomDef, key: String): Color {
     return when (key) {
         "bar" -> s.bar; "surface2" -> s.surface2; "surface3" -> s.surface3; "border" -> s.border; "borderStrong" -> s.borderStrong
         "textBody" -> s.textBody; "textMuted" -> s.textMuted; "threadReadTitle" -> s.threadReadTitle; "posterName" -> s.posterName; "link" -> s.link
+        // お気に入りのスレのスレタイは、選ばなければふつうのスレタイの色(字の色)
+        "threadFavTitle" -> s.textStrong
         "accentText" -> s.accentText; "unreadText" -> s.unreadText
         "heatWarm" -> s.heatWarm; "heatHot" -> s.heatHot; "heatVeryHot" -> s.heatVeryHot
         else -> Palette.extraOf(s, key)
@@ -188,6 +191,12 @@ fun SchemePreview(s: Scheme, own: Color, accent: Color = s.accent, accentText: C
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(s.border))
         Text("まだ開いていないスレ", Modifier.padding(horizontal = 15.dp, vertical = 8.dp), color = s.textStrong, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Box(Modifier.fillMaxWidth().height(1.dp).background(s.border))
+        // お気に入りのスレ(細かい色「お気に入りのスレのスレタイ」を選んでいればその色)
+        Row(Modifier.padding(horizontal = 15.dp, vertical = 8.dp)) {
+            Text("★ ", color = s.extra["markFav"] ?: Palette.extraOf(s, "markFav"), fontSize = 14.sp)
+            Text("お気に入りのスレ", color = s.extra["threadFavTitle"] ?: s.textStrong, fontSize = 14.sp)
+        }
         Box(Modifier.fillMaxWidth().height(1.dp).background(s.border))
         Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min).background(s.surface)) {
             Box(Modifier.width(3.dp).fillMaxHeight().background(own))

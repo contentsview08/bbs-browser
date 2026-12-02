@@ -50,6 +50,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.awaitAll
 
 import kotlinx.coroutines.withContext
 
@@ -236,6 +238,22 @@ sealed interface Page {
     class Boards : Page {
         var site by mutableStateOf<String?>(null)
         var category by mutableStateOf<String?>(null)
+    }
+
+    /** お気に入り板からスレ検索(左のメニュー)。お気に入りの板のスレ一覧を全部取り、スレタイに言葉を含むものを板ごとに並べる */
+    class FavSearch : Page {
+        var query by mutableStateOf("")
+        /** 当たったスレ(板の並びの順)。板 → スレ */
+        var results by mutableStateOf<List<Pair<Board, List<ThreadSummary>>>>(emptyList())
+        var loading by mutableStateOf(false)
+        /** 取り終えた板の数と、全部の板の数 */
+        var done by mutableStateOf(0)
+        var total by mutableStateOf(0)
+        /** 取れなかった板の名前 */
+        var failed by mutableStateOf<List<String>>(emptyList())
+        /** 一度でも探したか(探す前は案内を出す) */
+        var searched by mutableStateOf(false)
+        var job: kotlinx.coroutines.Job? = null
     }
 }
 
@@ -604,6 +622,40 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         openPanel(open)
     }
 
+    /**
+     * お気に入り板からスレ検索。板ごとにスレ一覧を取り(同時に 4 板まで)、スレタイに言葉(スレ一覧の検索と同じ分け方)を含むものを集める。
+     * 探している間に言葉を変えたら、前の探しは止める
+     */
+    fun searchFavorites(page: Page.FavSearch) {
+        val terms = io.github.contentsview08.obb.data.searchTerms(page.query)
+        page.job?.cancel()
+        page.results = emptyList(); page.failed = emptyList(); page.done = 0; page.searched = true
+        if (terms.isEmpty()) { page.loading = false; return }
+        val boards = favorites
+        page.total = boards.size
+        page.loading = true
+        page.job = viewModelScope.launch {
+            val gate = kotlinx.coroutines.sync.Semaphore(4)
+            val hits = java.util.concurrent.ConcurrentHashMap<String, List<ThreadSummary>>()
+            val failed = java.util.concurrent.ConcurrentLinkedQueue<String>()
+            boards.map { b ->
+                async(Dispatchers.IO) {
+                    gate.withPermit {
+                        val list = runCatching { TwoCh.listThreads(b) }.getOrElse { failed += (prefs.boardMeta[b.url]?.alias ?: b.name); emptyList() }
+                        val found = list.filter { io.github.contentsview08.obb.data.matchesTerms(it.title, terms) }
+                        if (found.isNotEmpty()) hits[b.url] = found
+                        withContext(Dispatchers.Main) {
+                            page.done++
+                            page.results = boards.mapNotNull { x -> hits[x.url]?.let { x to it } }
+                            page.failed = failed.toList()
+                        }
+                    }
+                }
+            }.awaitAll()
+            page.loading = false
+        }
+    }
+
     /** 書き込み履歴から 1 件消す(掲示板の書き込みは消えない) */
     fun deletePostHistory(e: PostHistoryEntry) {
         postHistory = postHistory.filter { it !== e }
@@ -611,6 +663,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** 上げた画像を履歴から外す(置き場のファイルは消えない) */
+    /**
+     * 上げた画像を置き場(imgbb)から消す。上げたときに返った削除ページ(delete_url)と同じ要求を送る(Uploader.deleteImgbb)。
+     * 消せたら履歴からも外し、手元のキャッシュも消す
+     */
+    fun deleteUploadRemote(url: String) {
+        val d = uploads.firstOrNull { it.url == url }?.deleteUrl ?: run { toast = "この画像は、アプリから消せる上げ方ではありません"; return }
+        viewModelScope.launch {
+            toast = "置き場から消しています…"
+            runCatching { withContext(Dispatchers.IO) { io.github.contentsview08.obb.data.Uploader.deleteImgbb(d, prefs.imgbbApiKey) } }
+                .onSuccess {
+                    db.userOps.removeUpload(url)
+                    uploads = db.listUploads()
+                    io.github.contentsview08.obb.data.ImageStore.remove(url)
+                    toast = "置き場から消しました"
+                }
+                .onFailure { toast = "消せませんでした: ${it.message}" }
+        }
+    }
+
     fun forgetUpload(url: String) {
         uploads = uploads.filter { it.url != url }
         viewModelScope.launch { db.userOps.removeUpload(url); uploads = db.listUploads() }
@@ -922,6 +993,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         is Page.Threads -> p.board.name
         is Page.Thread -> p.title.ifEmpty { p.summary.title }
         is Page.Boards -> "板を探す"
+        is Page.FavSearch -> "お気に入り板からスレ検索"
     }
 
     /** 戻る先の一覧から選んだ画面まで、まとめて戻る */

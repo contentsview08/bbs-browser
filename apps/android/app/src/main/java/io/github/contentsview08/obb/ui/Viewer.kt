@@ -34,6 +34,7 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ImageSearch
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.CircularProgressIndicator
@@ -108,6 +109,8 @@ fun ImageViewer(urls: List<String>, start: String, onClose: () -> Unit, posts: L
     var caption by remember { mutableStateOf(false) }
     var sheet by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
+    var confirmDelete by remember { mutableStateOf<String?>(null) }
+    confirmDelete?.let { u -> DeleteUploadDialog(u) { confirmDelete = null } }
     /** 保存中は次の保存を受け付けない(続けて長押ししても二重に保存しない) */
     var saving by remember { mutableStateOf(false) }
     fun save(url: String) {
@@ -227,6 +230,8 @@ fun ImageViewer(urls: List<String>, start: String, onClose: () -> Unit, posts: L
                         save(url)
                     }
                     SheetRow(Icons.Filled.Link, "URL をコピー") { sheet = false; copyText(context, url); notice = "URL をコピーしました" }
+                    // 自分が上げた画像(imgbb)なら、置き場ごと消せる
+                    if (ImageActions.deletable(url)) SheetRow(Icons.Filled.Delete, "置き場から消す") { sheet = false; confirmDelete = url }
                     SheetRow(Icons.AutoMirrored.Filled.OpenInNew, "ブラウザで開く") { sheet = false; openExternal(context, url, prefs.openLinksInApp) }
                     // 画像の URL を渡すだけで、画像そのものは送らない
                     SheetRow(Icons.Filled.ImageSearch, "画像で検索(Google レンズ)") {

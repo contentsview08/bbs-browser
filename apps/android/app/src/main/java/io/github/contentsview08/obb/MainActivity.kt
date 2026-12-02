@@ -5,6 +5,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import kotlinx.coroutines.launch
+import androidx.lifecycle.lifecycleScope
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
@@ -129,6 +131,20 @@ class MainActivity : ComponentActivity() {
             val p = vm.prefs
             io.github.contentsview08.obb.ui.Haptics.enabled = p.haptics
             io.github.contentsview08.obb.ui.Motion.pref = p.reduceMotion
+            // サムネイル・ビューアーからの画像への操作(保存・置き場から消す)。部品に ViewModel を渡さずに済むよう、ここで口を入れる
+            LaunchedEffect(Unit) {
+                io.github.contentsview08.obb.ui.ImageActions.notice = { vm.toast = it }
+                io.github.contentsview08.obb.ui.ImageActions.deletable = { url -> vm.uploads.any { it.url == url && it.deleteUrl != null } }
+                io.github.contentsview08.obb.ui.ImageActions.delete = { url -> vm.deleteUploadRemote(url) }
+                io.github.contentsview08.obb.ui.ImageActions.save = { url ->
+                    vm.toast = "保存しています…"
+                    lifecycleScope.launch {
+                        vm.toast = runCatching {
+                            io.github.contentsview08.obb.data.ImageSaver.save(this@MainActivity, url, io.github.contentsview08.obb.data.SaveTarget(p.imageSaveBase, p.imageSaveName), null)
+                        }.getOrElse { "保存できませんでした: ${it.message}" }
+                    }
+                }
+            }
             LaunchedEffect(Unit) { io.github.contentsview08.obb.ui.Motion.read(this@MainActivity) }
             LaunchedEffect(p.fontFamily) { io.github.contentsview08.obb.data.Fonts.apply(this@MainActivity, p.fontFamily) }
             // AI NG のモデルは、使う設定のときだけ動かす(取ってあれば通信しない)
@@ -215,6 +231,7 @@ class MainActivity : ComponentActivity() {
                                 is Page.Threads -> io.github.contentsview08.obb.ui.WithBackground(vm.prefs.backgroundFor(page.board.url, list = true), io.github.contentsview08.obb.ui.Palette.base) { ThreadListScreen(vm, page) }
                                 is Page.Thread -> io.github.contentsview08.obb.ui.WithBackground(vm.prefs.backgroundFor(page.summary.boardUrl, list = false), io.github.contentsview08.obb.ui.Palette.threadBg(vm.prefs.postStyle)) { ThreadScreen(vm, page) }
                                 is Page.Boards -> BoardsScreen(vm, page)
+                                is Page.FavSearch -> io.github.contentsview08.obb.ui.FavSearchScreen(vm, page)
                                 null -> {}
                             }
                             }

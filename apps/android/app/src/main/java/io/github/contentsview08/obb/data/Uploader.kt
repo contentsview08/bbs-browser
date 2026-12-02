@@ -8,6 +8,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
+import okhttp3.Request
+import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -154,6 +156,58 @@ object Uploader {
         val err = j?.opt("error")?.let { e -> (e as? JSONObject)?.optString("message") ?: e.toString() }.orEmpty()
         if (res.status == 403 || res.status == 401) throw UploadException("API キーが通りませんでした(${err.ifEmpty { "HTTP ${res.status}" }})")
         throw UploadException(explain(res.status, err))
+    }
+
+    /**
+     * imgbb に上げた画像を消す。公式の API にはなく、上げたときに返る削除ページ(delete_url: https://ibb.co/<id>/<hash>)の
+     * 削除ボタンが送るのと同じ POST を https://ibb.co/json へ送る(McCzarny/upload-image の test/uploadImage.test.js の形)。
+     * auth_token はまず API キーで試し、通らなければ削除ページを読んで埋め込みの auth_token を取り(同じ Cookie で)送り直す。
+     * 消えたかはこの応答でしか分からない(失敗なら例外。message は画面に出す文)
+     */
+    suspend fun deleteImgbb(deleteUrl: String, apiKey: String) {
+        val m = Regex("""^https://ibb\.co/([A-Za-z0-9]+)/([A-Za-z0-9]+)/?$""").find(deleteUrl.trim()) ?: throw UploadException("この削除ページの形は分かりません")
+        val (id, hash) = m.destructured
+        val jar = MemoryCookieJar()
+        val client = OkHttpClient.Builder().cookieJar(jar).followRedirects(true).build()
+        fun form(token: String) = okhttp3.FormBody.Builder()
+            .add("auth_token", token).add("pathname", "/$id/$hash").add("action", "delete").add("delete", "image").add("from", "resource")
+            .add("deleting[type]", "image").add("deleting[privacy]", "public").add("deleting[hash]", hash).add("deleting[id]", id)
+            .build()
+        suspend fun post(token: String): Pair<Int, String> = withContext(Dispatchers.IO) {
+            val req = Request.Builder().url("https://ibb.co/json").post(form(token))
+                .header("User-Agent", USER_AGENT).header("Accept", "application/json, text/javascript, */*; q=0.01")
+                .header("X-Requested-With", "XMLHttpRequest").header("Referer", deleteUrl).build()
+            client.newCall(req).execute().use { it.code to (it.body?.string() ?: "") }
+        }
+        fun ok(res: Pair<Int, String>): Boolean {
+            if (res.first !in 200..299) return false
+            val j = runCatching { JSONObject(res.second) }.getOrNull() ?: return false
+            return j.optInt("status_code", res.first) in 200..299 && !j.has("error")
+        }
+        fun errorOf(res: Pair<Int, String>): String {
+            val j = runCatching { JSONObject(res.second) }.getOrNull()
+            val msg = j?.optJSONObject("error")?.optString("message").orEmpty().ifEmpty { j?.optString("status_txt").orEmpty() }
+            return msg.ifEmpty { "HTTP ${res.first}" }
+        }
+        var res = if (apiKey.isNotBlank()) post(apiKey) else null
+        if (res == null || !ok(res)) {
+            // 削除ページに埋まっている auth_token(セッションに結び付く)で送り直す
+            val page = withContext(Dispatchers.IO) {
+                client.newCall(Request.Builder().url(deleteUrl).header("User-Agent", USER_AGENT).build()).execute().use { it.code to (it.body?.string() ?: "") }
+            }
+            if (page.first == 404) throw UploadException("削除ページがもうありません(消えているか、期限切れ)")
+            val token = Regex("""auth_token["']?\s*[:=]\s*["']([A-Za-z0-9]{16,})""").find(page.second)?.groupValues?.get(1)
+                ?: throw UploadException(if (res != null) errorOf(res) else "削除ページから認証の値を読めませんでした")
+            res = post(token)
+        }
+        if (!ok(res)) throw UploadException(errorOf(res))
+    }
+
+    /** 削除の要求のための、その場限りの Cookie の置き場(削除ページのセッションを POST に引き継ぐ) */
+    private class MemoryCookieJar : okhttp3.CookieJar {
+        private val store = HashMap<String, List<okhttp3.Cookie>>()
+        override fun saveFromResponse(url: okhttp3.HttpUrl, cookies: List<okhttp3.Cookie>) { store[url.host] = (store[url.host].orEmpty().filter { c -> cookies.none { it.name == c.name } } + cookies) }
+        override fun loadForRequest(url: okhttp3.HttpUrl): List<okhttp3.Cookie> = store[url.host].orEmpty().filter { it.expiresAt > System.currentTimeMillis() }
     }
 
     /** hono-bbs の画像の置き場: 受け付け(署名付きの送り先をもらう)→ 置き場へ送る → 確定(公開の URL をもらう) */

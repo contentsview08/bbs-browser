@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.Add
@@ -47,6 +48,9 @@ fun ToolbarPage(vm: AppViewModel, open: (String) -> Unit) {
         ScreenCard(vm, "thread", "スレッド表示画面", Modifier.weight(1f)) { open("bars_thread") }
         ScreenCard(vm, "list", "スレッド一覧画面", Modifier.weight(1f)) { open("bars_list") }
         ScreenCard(vm, "history", "履歴画面", Modifier.weight(1f)) { open("bars_history") }
+    }
+    Group("左のメニュー") {
+        NavRowPublic(Icons.Filled.Menu, Color(0xFF64748B), "左のメニューの項目", "並び・出す出さない・下に固定") { open("drawer") }
     }
     Group("ボタンの見た目") {
         ChoiceRow("ボタンの大きさ", p.toolbarIconSize, listOf("s" to "小", "m" to "標準", "l" to "大")) { p.toolbarIconSize = it }

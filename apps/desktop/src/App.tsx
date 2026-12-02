@@ -113,7 +113,7 @@ import { favUnread, threadUnread, treeFreshFrom, unreadCount } from './utils/unr
 import { backgroundError } from './utils/backgroundError'
 import { applyPresets } from './presets'
 import { backupDatabase, restoreDatabase } from './host/backup'
-import { deleteFromCatbox, type UploadedFile } from './host/uploader'
+import { deleteUpload, type UploadedFile } from './host/uploader'
 import { clearCookies } from './host/postCookies'
 import LinkPanelFrame from './components/LinkPanelFrame'
 import { setSavePlaceLookup } from './host/saveImage'
@@ -3498,11 +3498,12 @@ export default function App() {
           saveTo={imageSaveTo}
           postedIn={postedIn}
           onOpen={(url) => void (isMobile ? openUrlInApp(url) : openUrl(url))}
-          canDelete={settings.catboxUserhash.trim() !== ''}
           onDelete={async (url) => {
             if (!store) return
-            // サーバー上で消せてから、履歴からも外す
-            await deleteFromCatbox(url, settings.catboxUserhash.trim())
+            // 置き場で消せてから、履歴からも外す(Pixhost の manage_url・imgur の deletehash。公式の API)
+            const u = uploads.find((x) => x.url === url)
+            if (!u?.deleteUrl) throw new Error('この画像は、アプリからは消せません')
+            await deleteUpload(u.deleteUrl, { imgurClientId: settings.imgurClientId })
             await new UserOps(store).uploadRemove(url)
             setUploads(await store.listUploads())
           }}
@@ -3651,7 +3652,7 @@ export default function App() {
           onClose={() => setNewThreadOpen(false)}
           uploader={{
             maxDimension: settings.uploadMaxDimension,
-            userhash: settings.catboxUserhash.trim() || undefined,
+            tadaupAuth: settings.tadaupAuth.trim() || undefined,
             host: settings.uploadHost,
             imgbbApiKey: settings.imgbbApiKey.trim() || undefined,
             imgurClientId: settings.imgurClientId.trim() || undefined,

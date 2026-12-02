@@ -521,10 +521,12 @@ export interface AppSettings {
   // 画像のアップロード(上げる前にいつも描き直して EXIF(撮影場所など)を取り除く)
   /** 上げる前に、長い辺がこれを超える画像を縮小する(px)。0 なら縮小しない */
   uploadMaxDimension: number
-  /** catbox のアカウント(userhash)。あればアカウントで上げ、アップロード履歴からサーバー上のファイルも消せる */
-  catboxUserhash: string
   /** 画像の上げ先(host/uploader.ts の UploadHost) */
   uploadHost: UploadHost
+  /** 利用者が自分で上げ先を選んだ(0.1.18 で既定を Pixhost に改めたとき、選んでいない人の上げ先を既定へ戻すための印) */
+  uploadHostChosen: boolean
+  /** ただのうｐろだ(tadaup)の API の鍵(user:password)。空なら仕様ページで配られている共通の鍵 */
+  tadaupAuth: string
   /** imgbb の API キー(上げ先が imgbb のとき) */
   imgbbApiKey: string
   /** imgur の Client-ID(https://api.imgur.com/oauth2/addclient で利用者が登録したもの)。空なら imgur は使わない */
@@ -784,8 +786,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   lastLogPruneAt: 0,
   groupNg: true,
   uploadMaxDimension: 2560,
-  catboxUserhash: '',
   uploadHost: DEFAULT_UPLOAD_HOST,
+  uploadHostChosen: false,
+  tadaupAuth: '',
   imgbbApiKey: '',
   imgurClientId: '',
   presetsApplied: [],
@@ -1063,7 +1066,8 @@ export function migrateValues(s: Partial<AppSettings>): Partial<AppSettings> {
   const out: Partial<AppSettings> = {}
   // 今はない「タイムライン(X 風)」は、いちばん近い Discord 風に
   if (s.postStyle !== undefined) out.postStyle = (s.postStyle as string) === 'timeline' ? 'discord' : s.postStyle
-  if (s.uploadHost !== undefined) out.uploadHost = migrateUploadHost(s.uploadHost as string)
+  // 0.1.18 で上げ先の既定を Pixhost に改めた(catbox・サイトの画面で上げるものはなくなった)。利用者が自分で選ぶまでは、前の上げ先が残っていても既定にする
+  if (s.uploadHost !== undefined) out.uploadHost = s.uploadHostChosen ? migrateUploadHost(s.uploadHost as string) : DEFAULT_UPLOAD_HOST
   for (const k of ['scheme', 'lightScheme', 'darkScheme'] as const) {
     const v = s[k]
     if (v !== undefined) out[k] = withoutOldLight(v)

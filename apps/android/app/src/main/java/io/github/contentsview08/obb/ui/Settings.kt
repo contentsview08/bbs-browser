@@ -1000,14 +1000,15 @@ private fun WritePage(vm: AppViewModel) {
     Group("定型文", note = "レスを長押しすると「「草」とすぐ書き込む」のように、その言葉を >>番号 付きですぐ書き込めます") {
         EditableWordList(p.quickPhrases, "定型文", "定型文を足す", "定型文はありません", sortable = true) { p.quickPhrases = it }
     }
-    if (LocalAdvanced.current) Group("画像のアップロード", note = "画像を置き場に上げて、本文に URL を入れます。上げた画像は誰でも見られ、このアプリからは置き場から消せません(imgbb は履歴の長押しから削除ページを開けます)。撮影場所などの情報(EXIF)は描き直して取り除きます。hono-bbs の板では、いつもその掲示板の置き場に上げます。「サイトの画面」の上げ先は、画像を押すとそのサイトの画面が開き、上げたリンクを本文に入れますimgur・imgbb・catbox・imgbox は各サービスの商標で、OBB はどのサービスとも提携・承認の関係にありません。") {
+    if (LocalAdvanced.current) Group("画像のアップロード", note = "画像を置き場に上げて、本文に URL を入れます。上げた画像は誰でも見られます。どの置き場も、そのサイトが公開している API だけで上げ、消します。Pixhost に上げられない動画と 10MB を超える画像は、ただのうｐろだに上げます。成人向けの画像は、上げる前の確かめで「成人向けの画像として上げる」を付けてください(置き場の決まりで分類します)。Pixhost・ただのうｐろだ・imgur・imgbb は各サービスの商標で、OBB はどのサービスとも提携・承認の関係にありません。") {
         ChoiceRow(
             "上げ先", p.uploadHost,
-            io.github.contentsview08.obb.data.Uploader.HOSTS.map { h -> h.key to "${h.name}(${if (h.kind == "web") "サイトの画面" else "API"})・${h.note}" },
-        ) { p.uploadHost = it }
+            io.github.contentsview08.obb.data.Uploader.HOSTS.map { h -> h.key to "${h.name}\n${h.note}" },
+        ) { p.uploadHost = it; p.uploadHostChosen = true }
         // 鍵は画面をのぞかれても読めないよう伏せる
         if (p.uploadHost == "imgur") TextRow("imgur の Client-ID", p.imgurClientId, "api.imgur.com で登録した Client-ID", secret = true) { p.imgurClientId = it.trim() }
         if (p.uploadHost == "imgbb") TextRow("imgbb の API キー", p.imgbbApiKey, "api.imgbb.com で発行した API キー", secret = true) { p.imgbbApiKey = it.trim() }
+        if (p.uploadHost == "tadaup") TextRow("ただのうｐろだの API の鍵", p.tadaupAuth, "空なら仕様ページの共通の鍵(変わったときだけ入れる)", secret = true) { p.tadaupAuth = it.trim() }
         ChoiceRow(
             "大きい画像を縮める", p.uploadMaxDimension.toString(),
             listOf(0, 1280, 1920, 2560, 4096).map { it.toString() to if (it == 0) "縮めない" else "長い辺 ${it}px まで" },
@@ -1832,7 +1833,8 @@ internal fun ChoiceRow(label: String, value: String, options: List<Pair<String, 
     Box(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().clickable { open = true }.heightIn(min = 54.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label, Modifier.weight(1f), color = Palette.textStrong, fontSize = 15.sp)
-            Text(options.firstOrNull { it.first == value }?.second ?: value, color = Palette.textMuted, fontSize = 14.sp, maxLines = 1)
+            // 選択肢の名前に改行があれば、行には 1 行目(短い名前)だけを出し、説明は開いたときに見せる
+            Text((options.firstOrNull { it.first == value }?.second ?: value).substringBefore('\n'), color = Palette.textMuted, fontSize = 14.sp, maxLines = 1)
             Icon(Icons.Filled.ArrowDropDown, null, tint = Palette.textMuted)
         }
         androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {

@@ -36,7 +36,7 @@ import { GestureSettings } from '../settings/GestureSettings'
 import { ListTabsEditor, SettingsEmbed, type SettingsProps } from '../settings/common'
 import { NgTab } from '../settings/NgTab'
 import { ToolbarsTab } from '../settings/ToolbarsTab'
-import { UserhashInput } from '../settings/UploadTab'
+import { UPLOAD_HOSTS } from '../../host/uploader'
 import { ActionRow, ChoiceRow, Group, NavRow, SliderRow, SwitchRow, TextRow, WordList, SegmentRow } from './ui'
 import { postStyleName } from '../StyleMenu'
 import LicensesDialog from '../LicensesDialog'
@@ -418,11 +418,18 @@ function renderPage(page: PageId, props: SettingsProps, s: AppSettings, update: 
               options={[0, 1280, 1920, 2560, 4096].map((n) => ({ key: n, name: n === 0 ? '縮めない' : `長い辺 ${n}px まで` }))}
               onChange={(v) => update('uploadMaxDimension', v)}
             />
-            <div className="px-4 py-3">
-              <p className="mb-2 text-[15px] text-c-text-strong">アカウント(userhash)</p>
-              <p className="mb-2 text-[12.5px] leading-relaxed text-c-text-muted">登録すると、上げた画像をあとで消せます(なくても上げられます)</p>
-              <UserhashInput value={s.catboxUserhash} onChange={(v) => update('catboxUserhash', v)} />
-            </div>
+            <ChoiceRow
+              label="上げ先"
+              desc="どの置き場も、そのサイトが公開している API だけで上げます。動画と 10MB を超える画像は、ただのうｐろだへ"
+              value={s.uploadHost}
+              options={UPLOAD_HOSTS.map((h) => ({ key: h.key, name: h.name, desc: h.note }))}
+              onChange={(v) => {
+                update('uploadHost', v)
+                update('uploadHostChosen', true)
+              }}
+            />
+            {s.uploadHost === 'imgur' && <TextRow label="imgur の Client-ID" value={s.imgurClientId} placeholder="api.imgur.com で登録した Client-ID" type="password" onChange={(v) => update('imgurClientId', v.trim())} />}
+            {s.uploadHost === 'imgbb' && <TextRow label="imgbb の API キー" value={s.imgbbApiKey} placeholder="api.imgbb.com で発行した API キー" type="password" onChange={(v) => update('imgbbApiKey', v.trim())} />}
           </Group>
         </>
       )

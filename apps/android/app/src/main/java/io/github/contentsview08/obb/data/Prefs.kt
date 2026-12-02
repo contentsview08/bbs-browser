@@ -507,8 +507,19 @@ class Prefs(context: Context) {
     // 画像のアップロード(上げ先が選んであれば使える。EXIF はいつも取り除く)
     /** 上げる前に縮める、長い辺の大きさ(px。0 なら縮めない) */
     var uploadMaxDimension by pref("uploadMaxDimension", 4096)
-    /** 画像の上げ先(data/Uploader.kt の HOSTS): imgur-web(既定)/ imgur / catbox / imgbb / imgbox-web / imgbb-web。hono-bbs の板は、いつもその掲示板の置き場 */
+    /** 画像の上げ先(data/Uploader.kt の HOSTS): pixhost(既定)/ tadaup / imgur / imgbb。hono-bbs の板は、いつもその掲示板の置き場 */
     var uploadHost by pref("uploadHost", Uploader.DEFAULT_HOST)
+    /** 利用者が自分で上げ先を選んだ(0.1.18 で既定を Pixhost に改めたとき、選んでいない人の上げ先を既定へ戻すための印) */
+    var uploadHostChosen by pref("uploadHostChosen", false)
+    /** ただのうｐろだ(tadaup)の API の鍵(user:password)。空なら仕様ページで配られている共通の鍵 */
+    var tadaupAuth by pref("tadaupAuth", "")
+    /** 成人向けの画像として上げる(Pixhost の content_type=1・tadaup の r18=yes。上げる前の確かめで最後に選んだもの) */
+    var uploadAdult by pref("uploadAdult", false)
+    init {
+        // 0.1.18 で上げ先の既定を Pixhost に改めた(catbox・サイトの画面で上げるものはなくなった)。利用者が自分で選ぶまでは、前の上げ先が残っていても既定にする(1 度だけ)
+        if (!sp.contains("uploadHostChosen")) { uploadHost = Uploader.DEFAULT_HOST; uploadHostChosen = false }
+        else if (!Uploader.HOSTS.any { it.key == uploadHost }) uploadHost = Uploader.DEFAULT_HOST
+    }
     /** 画像の保存先の土台: pictures(ピクチャ)・download(ダウンロード) */
     var imageSaveBase by pref("imageSaveBase", "pictures")
     /** 土台の下のフォルダとファイル名の書き方(data/SaveName.kt の変数を使う。PC と同じ名前の設定) */
@@ -779,7 +790,7 @@ class Prefs(context: Context) {
          * 端末だけの状態・書きかけ(板を開いた回数・最近の板・スレ立ての下書き。PC の utils/backup.ts も boardVisits を除く)
          */
         private val NOT_IN_BACKUP = setOf(
-            "lastBoardUrl", "lastBoardName", "honoUser", "honoPassword", "imgbbApiKey", "imgurClientId",
+            "lastBoardUrl", "lastBoardName", "honoUser", "honoPassword", "imgbbApiKey", "imgurClientId", "tadaupAuth",
             "boardVisits", "recentBoards", "newThreadDrafts",
             // 畳んでいるキーワードの帯は端末ごと(PC も keywordBandsCollapsed を書き出さない)
             "keywordBandsCollapsed",

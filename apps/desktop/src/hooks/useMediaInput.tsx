@@ -1,4 +1,5 @@
 // 本文の欄に、画像をアップロードして URL を入れる(ボタン・貼り付け・ドラッグ)ことと、絵文字を入れること。
+// 上げる前に確かめの窓を出す(どれを上げるか・スレタイと URL の描き込み・成人向けの分類)。成人向けの分類は置き場の決まり(Pixhost・tadaup)なので、ボタンから選んだときも通す
 // 書き込みにファイルを付けられる掲示板(コネクタの attachments。ふたば)では、アップロードの代わりに、書き込みに付ける
 // (付けたファイルは小さく並べて × で外せる。書き込むときに takeFiles で中身を渡す)。
 // 書き込み欄とスレ立ての画面で共通に使う。
@@ -11,9 +12,7 @@ import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEve
 import { createPortal } from 'react-dom'
 import type { AttachmentRules, PostFile } from '@bbs-browser/connectors'
 import EmojiPicker from '../components/EmojiPicker'
-import { DEFAULT_UPLOAD_HOST, PRIMARY_HOST, UPLOAD_HOSTS, uploadHostProblem, uploadMedia, type UploadedFile, type UploadOptions } from '../host/uploader'
-import { closeWebUpload, openWebUpload } from '../host/webUpload'
-import { WEB_UPLOAD_SITES, type WebUploadSite } from '../utils/webUpload'
+import { DEFAULT_UPLOAD_HOST, UPLOAD_HOSTS, routeHost, uploadHostProblem, uploadMedia, type UploadedFile, type UploadOptions } from '../host/uploader'
 import { hashFile, lookupUploaded } from '../utils/uploadIndex'
 import { canStamp, stampImage, type StampCorner } from '../utils/stampImage'
 
@@ -55,10 +54,6 @@ function verifyImage(url: string, host: string, file: File): Promise<void> {
   })
 }
 
-/** サイトの画面を閉じるまで: 渡した画像のぶんのリンクがそろってから / 最後のリンクから */
-const WEB_CLOSE_SOON_MS = 1200
-const WEB_CLOSE_IDLE_MS = 4000
-
 let nextItemId = 1
 
 /** 覚えてある「画像にスレタイと URL を入れる」(left / right。入れないなら undefined) */
@@ -68,6 +63,15 @@ function readStamp(): StampCorner | undefined {
     return v === 'left' || v === 'right' ? v : undefined
   } catch {
     return undefined
+  }
+}
+
+/** 覚えてある「成人向けの画像として上げる」 */
+function readAdult(): boolean {
+  try {
+    return localStorage.getItem('bbs:upload-adult') === '1'
+  } catch {
+    return false
   }
 }
 
@@ -150,6 +154,18 @@ export function useMediaInput(o: {
     setStampCorner(corner)
     try {
       localStorage.setItem('bbs:upload-stamp', on ? corner : '')
+    } catch {
+      // 覚えられなくても困らない
+    }
+  }
+  /** 「成人向けの画像として上げる」(最後に選んだものを覚える: bbs:upload-adult = "1" / "")。Pixhost・tadaup の分類に使う */
+  const [adultOn, setAdultOn] = useState(readAdult)
+  const adultRef = useRef(adultOn)
+  const saveAdult = (on: boolean) => {
+    setAdultOn(on)
+    adultRef.current = on
+    try {
+      localStorage.setItem('bbs:upload-adult', on ? '1' : '')
     } catch {
       // 覚えられなくても困らない
     }
@@ -248,11 +264,13 @@ export function useMediaInput(o: {
             oRef.current.onUploaded?.({ url: known, name: next.file.name || 'image', size: next.file.size, withAccount: false, hash })
             continue
           }
-          const r = await uploadMedia(next.file, uploader)
+          const r = await uploadMedia(next.file, { ...uploader, adult: adultRef.current })
           // 上がったらすぐ URL を本文に入れる。上げた URL が本当に画像を返すかの確かめは裏で(待つと、上がってから URL が入るまでが長かった)
           patch(next.id, { state: 'done', url: r.url })
           oRef.current.insert(`${r.url}\n`, { ownLine: true })
-          oRef.current.onUploaded?.({ url: r.url, name: next.file.name || 'image', size: next.file.size, withAccount: !!uploader.userhash && r.host === PRIMARY_HOST, hash, deleteUrl: r.deleteUrl })
+          oRef.current.onUploaded?.({ url: r.url, name: next.file.name || 'image', size: next.file.size, withAccount: false, hash, deleteUrl: r.deleteUrl })
+          // 設定の上げ先に上げられないもの(Pixhost に動画・10MB 超)は別の置き場に回したので、そう知らせる
+          if (r.hostKey !== (uploader.host ?? DEFAULT_UPLOAD_HOST)) setNotice(`${next.file.type.startsWith('video/') ? '動画' : '大きい画像'}なので ${r.host} に上げました`)
           void verifyImage(r.url, r.host, next.file).catch((e: unknown) => {
             const msg = e instanceof Error ? e.message : String(e)
             patch(next.id, { state: 'failed', error: msg })
@@ -303,28 +321,21 @@ export function useMediaInput(o: {
       : undefined
   const localOf = (url: string) => items.find((i) => i.url === url)?.preview
 
-  // 上げ先(設定)。サイトの画面で上げるもの(imgur・imgbox・imgbb の画面)なら、画像ボタンでその画面を開く
-  const hostDef = UPLOAD_HOSTS.find((h) => h.key === (o.uploader?.host ?? DEFAULT_UPLOAD_HOST))
-  const webSiteDef = hostDef?.kind === 'web' ? WEB_UPLOAD_SITES.find((x) => x.key === hostDef.site) : undefined
+  // 上げ先(設定)
+  const hostKey = o.uploader?.host ?? DEFAULT_UPLOAD_HOST
+  const hostDef = UPLOAD_HOSTS.find((h) => h.key === hostKey)
   /** ボタン・貼り付け・ドラッグで選んだファイル: 付けられる掲示板なら付け、そうでなければアップロードする */
   const takeNow = (files: File[]) => {
     if (o.attach) return attach(files)
-    if (webSiteDef) {
-      // サイトの画面で上げる上げ先: 画面を開き、貼り付け・ドラッグした画像はそのページに貼り付けたことにして、そのまま上げてもらう
-      setNotice(`${webSiteDef.name}の画面で上げます`)
-      return void startWebUpload(webSiteDef, files)
-    }
     upload(files)
   }
-  /**
-   * 貼り付け・ドロップで来たファイル。API で上げるときは、上げる前に確かめる(枚数の選び直し・スレタイと URL の描き込み)。
-   * サイトの画面で上げるときは、その画面で選び直せるので確かめずにそのまま渡す(確かめと描き込みは画面での操作と合わず、手間だけ増えていた)
-   */
+  /** 選んだファイル。上げる前に確かめる(枚数の選び直し・スレタイと URL の描き込み・成人向けの分類) */
   const take = (files: File[]) => {
     if (files.length === 0) return
-    if (!o.attach && webSiteDef) return takeNow(files)
     setPending({ files, on: files.map(() => true), previews: files.map((f) => URL.createObjectURL(f)) })
   }
+  /** 確かめの窓に出す、成人向けの分類のある置き場(選んだファイルを実際に上げる先で決める) */
+  const adultApplies = (files: File[]) => !o.attach && files.some((f) => ['pixhost', 'tadaup'].includes(routeHost(hostKey, f.type, f.size)))
   const confirmView: ReactNode = pending
     ? createPortal(
         <div className="fixed inset-0 z-[9700] bg-black/40 flex items-center justify-center p-6" onClick={closePending}>
@@ -366,6 +377,22 @@ export function useMediaInput(o: {
                 </label>
               ))}
             </div>
+            {/* 成人向けの分類(Pixhost の content_type・tadaup の r18)。置き場の決まりなので、該当する画像はそう分類して上げる */}
+            {adultApplies(pending.files) && (
+              <div className="px-5 py-2 border-t border-c-border flex items-center gap-3 text-sm">
+                <label className="flex items-center gap-2 cursor-pointer text-c-text-body">
+                  <input type="checkbox" checked={adultOn} onChange={(e) => saveAdult(e.target.checked)} className="sr-only" />
+                  <span
+                    className="w-5 h-5 rounded flex items-center justify-center border flex-shrink-0"
+                    style={adultOn ? { background: 'var(--c-accent)', borderColor: 'var(--c-accent)', color: 'var(--c-accent-text)' } : { borderColor: 'var(--c-border-strong)' }}
+                  >
+                    {adultOn && <span className="material-symbols-outlined text-base leading-none font-bold">check</span>}
+                  </span>
+                  成人向けの画像として上げる
+                </label>
+                <span className="ml-auto text-[10px] text-c-text-muted">置き場の決まりで分類します</span>
+              </div>
+            )}
             {/* 画像の隅にスレタイと URL を描き込む(JPEG・PNG・WebP だけ。どこから来た画像か分かるように) */}
             {!o.attach && o.stamp?.() && pending.files.some(canStamp) && (
               <div className="px-5 py-2 border-t border-c-border flex items-center gap-3 text-sm">
@@ -421,50 +448,6 @@ export function useMediaInput(o: {
         document.body,
       )
     : null
-  // 置き場のサイトの画面で上げる(host/webUpload.ts)。開いている間、拾ったリンクを本文に入れる。
-  // 上げ終わったら(渡した画像の数だけリンクが来た、または最後のリンクから少し経った)画面を閉じる
-  const [webSite, setWebSite] = useState<WebUploadSite>()
-  const stopWeb = useRef<() => void>(undefined)
-  const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  useEffect(
-    () => () => {
-      stopWeb.current?.()
-      clearTimeout(closeTimer.current)
-    },
-    [],
-  )
-  const finishWebUpload = () => {
-    clearTimeout(closeTimer.current)
-    stopWeb.current?.()
-    stopWeb.current = undefined
-    setWebSite(undefined)
-    void closeWebUpload()
-  }
-  /** サイトの画面を見せて上げる。画像を渡すと(貼り付け・ドラッグ)そのページに貼り付けたことにして上がり、リンクが来たら本文に入れる */
-  const startWebUpload = async (site: WebUploadSite, files: File[] = []) => {
-    stopWeb.current?.()
-    clearTimeout(closeTimer.current)
-    let got = 0
-    try {
-      stopWeb.current = await openWebUpload(
-        site,
-        (url) => {
-          oRef.current.insert(`${url}\n`, { ownLine: true })
-          got++
-          const file = files[got - 1]
-          // どの上げ方でも、上げた画像の履歴に残す(大きさは渡した画像のもの。画面で選んだものは 0)
-          oRef.current.onUploaded?.({ url, name: file?.name || 'image', size: file?.size ?? 0, withAccount: false })
-          setNotice(`${site.name}のリンクを本文に入れました(${got} 件)`)
-          clearTimeout(closeTimer.current)
-          closeTimer.current = setTimeout(finishWebUpload, files.length > 0 && got >= files.length ? WEB_CLOSE_SOON_MS : WEB_CLOSE_IDLE_MS)
-        },
-        files,
-      )
-      setWebSite(site)
-    } catch (e) {
-      setNotice(`${site.name}の画面を開けませんでした: ${e instanceof Error ? e.message : String(e)}`)
-    }
-  }
   // 隠したファイルの選び口(buttons の中に置く。スマホの入力欄 chat は単独で置く)
   const fileInput = o.attach ? (
     <input
@@ -485,7 +468,7 @@ export function useMediaInput(o: {
       multiple
       hidden
       onChange={(e) => {
-        upload(mediaFiles(e.target.files))
+        take(mediaFiles(e.target.files))
         e.target.value = ''
       }}
     />
@@ -512,20 +495,13 @@ export function useMediaInput(o: {
           <button
             type="button"
             onClick={() => {
-              if (webSiteDef) return void startWebUpload(webSiteDef)
-              const problem = uploadHostProblem(o.uploader!.host ?? DEFAULT_UPLOAD_HOST, o.uploader!)
+              const problem = uploadHostProblem(hostKey, o.uploader!)
               if (problem) return setError(problem)
               fileRef.current?.click()
             }}
             disabled={o.disabled}
-            className={`flex-shrink-0 p-1 rounded hover:text-c-text-strong hover:bg-c-surface2 disabled:opacity-40 ${webSite ? 'text-c-accent' : 'text-c-text-muted'}`}
-            title={
-              webSiteDef
-                ? webSite
-                  ? `${webSite.name}の画面を開いています(上げたらリンクを本文に入れます)`
-                  : `画像をアップロード(${webSiteDef.name}の画面を開きます。上げたらリンクを本文に入れます)`
-                : `画像をアップロード(${hostDef?.name ?? ''})。本文の欄に貼り付け・ドラッグしても上げられます`
-            }
+            className="flex-shrink-0 p-1 rounded text-c-text-muted hover:text-c-text-strong hover:bg-c-surface2 disabled:opacity-40"
+            title={`画像をアップロード(${hostDef?.name ?? ''})。本文の欄に貼り付け・ドラッグしても上げられます`}
           >
             <span className={`material-symbols-outlined text-lg leading-none ${uploading > 0 ? 'animate-spin' : ''}`}>
               {uploading > 0 ? 'progress_activity' : 'add_photo_alternate'}
@@ -556,8 +532,8 @@ export function useMediaInput(o: {
     },
   }
 
-  // スマホの入力欄から: サイトの画面で上げる上げ先なら、その画面を開く
-  const pick = o.attach || o.uploader ? () => (webSiteDef && !o.attach ? void startWebUpload(webSiteDef) : fileRef.current?.click()) : undefined
+  // スマホの入力欄から
+  const pick = o.attach || o.uploader ? () => fileRef.current?.click() : undefined
 
   return { buttons, pick, fileInput, uploading, progress, items, localOf, retry, dismiss, notice, textareaProps, error, attachedView, confirmView, takeFiles, clearAttached: () => setAttached([]), clearUploaded }
 }

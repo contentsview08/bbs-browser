@@ -1,16 +1,16 @@
-import { UPLOAD_HOSTS, type UploadHost } from '../../host/uploader'
+import { TADAUP_DEFAULT_AUTH, UPLOAD_HOSTS, type UploadHost } from '../../host/uploader'
 import { useState } from 'react'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { ManagerDialog, TextSetting } from '../SettingParts'
 import { ICON_BTN } from '../DialogParts'
 import { type SettingsProps, Section, Choice } from './common'
 
-/** userhash の入力欄。ふだんは伏せて、目のボタンで見られるようにする */
-export function UserhashInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+/** 鍵の入力欄。ふだんは伏せて、目のボタンで見られるようにする */
+export function SecretInput({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
   const [shown, setShown] = useState(false)
   return (
     <div className="flex items-center gap-2">
-      <TextSetting type={shown ? 'text' : 'password'} autoComplete="off" value={value} onChange={onChange} placeholder="登録しない(匿名で上げる)" mono className="flex-1" />
+      <TextSetting type={shown ? 'text' : 'password'} autoComplete="off" value={value} onChange={onChange} placeholder={placeholder} mono className="flex-1" />
       <button type="button" className={ICON_BTN} title={shown ? '伏せる' : '見る'} onClick={() => setShown((v) => !v)}>
         <span className="material-symbols-outlined text-base">{shown ? 'visibility_off' : 'visibility'}</span>
       </button>
@@ -18,11 +18,11 @@ export function UserhashInput({ value, onChange }: { value: string; onChange: (v
   )
 }
 
-/** 上げ先ごとの登録(Client-ID・userhash・API キー)の小画面 */
+/** 上げ先ごとの登録(Client-ID・API キー・tadaup の鍵)の小画面 */
 function UploadHostDialog({ host, settings: s, update, onClose }: Pick<SettingsProps, 'settings' | 'update'> & { host: UploadHost; onClose: () => void }) {
   const def = UPLOAD_HOSTS.find((h) => h.key === host)!
   return (
-    <ManagerDialog title={`${def.name}(API)の登録`} onClose={onClose}>
+    <ManagerDialog title={`${def.name}の登録`} onClose={onClose}>
       <div className="space-y-3">
         {host === 'imgur' && (
           <>
@@ -32,29 +32,8 @@ function UploadHostDialog({ host, settings: s, update, onClose }: Pick<SettingsP
               <button type="button" className="text-c-link hover:underline" onClick={() => void openUrl('https://api.imgur.com/oauth2/addclient')}>
                 imgur でアプリを登録し
               </button>
-              (Authorization type は「Anonymous usage without user authorization」)、出てきた Client-ID を入れます
+              (Authorization type は「Anonymous usage without user authorization」)、出てきた Client-ID を入れます。上げた画像は、同じ Client-ID で imgur の API から消せます
             </p>
-          </>
-        )}
-        {host === 'catbox' && (
-          <>
-            <p className="text-sm text-c-text-body">userhash(なくても上げられます)</p>
-            <UserhashInput value={s.catboxUserhash} onChange={(v) => update('catboxUserhash', v)} />
-            <p className="text-xs text-c-text-muted leading-relaxed">
-              <button type="button" className="text-c-link hover:underline" onClick={() => void openUrl('https://catbox.moe/user/register.php')}>
-                catbox.moe でアカウントを作り
-              </button>
-              、ログインしたあとのアカウントの画面にある userhash を貼ります。登録すると、そのアカウントで上げ、履歴から catbox 上のファイルも消せます(登録してから上げたものだけ)。
-              userhash はこのパソコンの中に保存し、catbox に送るときだけ使います
-            </p>
-            <div className="p-3 text-xs leading-relaxed text-c-text-body bg-c-surface2 rounded-[var(--card-radius)]">
-              <p className="font-bold text-c-text-strong mb-1">catbox を使う前に</p>
-              <ul className="list-disc pl-4 space-y-0.5">
-                <li>匿名で上げたものはあとから消せません(2 年間アクセスがなければ消えます)</li>
-                <li>児童ポルノ・マルウェア・アニメやドラマの丸ごとの配信・ひどいグロなどは禁止です。利用規約: catbox.moe/legal.php</li>
-                <li>このアプリから上げられるのは 50MB まで(GIF は 20MB)</li>
-              </ul>
-            </div>
           </>
         )}
         {host === 'imgbb' && (
@@ -65,7 +44,20 @@ function UploadHostDialog({ host, settings: s, update, onClose }: Pick<SettingsP
               <button type="button" className="text-c-link hover:underline" onClick={() => void openUrl('https://api.imgbb.com/')}>
                 imgbb でアカウントを作って API キーを発行し
               </button>
-              、ここに入れます。キーはこのパソコンの中に保存し、imgbb に送るときだけ使います
+              、ここに入れます。キーはこのパソコンの中に保存し、imgbb に送るときだけ使います。消すときは imgbb の削除ページを開きます(API にはありません)
+            </p>
+          </>
+        )}
+        {host === 'tadaup' && (
+          <>
+            <p className="text-sm text-c-text-body">API の鍵(user:password)</p>
+            <SecretInput value={s.tadaupAuth} onChange={(v) => update('tadaupAuth', v)} placeholder={`空なら仕様ページの共通の鍵(${TADAUP_DEFAULT_AUTH.split(':')[0]}:…)`} />
+            <p className="text-xs text-c-text-muted leading-relaxed">
+              ふだんは何も入れなくて使えます。
+              <button type="button" className="text-c-link hover:underline" onClick={() => void openUrl('https://tadaup.jp/api/')}>
+                ただのうｐろだの API の仕様ページ
+              </button>
+              で配られている共通の鍵が変わったときに、新しい鍵をここに入れます
             </p>
           </>
         )}
@@ -74,34 +66,41 @@ function UploadHostDialog({ host, settings: s, update, onClose }: Pick<SettingsP
   )
 }
 
-/** 画像のアップロード: 使う・上げ先(サイトの画面か API。API は上げ先ごとの小画面で登録)・上げる前の処理 */
+/** 画像のアップロード: 上げ先(どれも API。鍵の要るものは上げ先ごとの小画面で登録)・上げる前の処理 */
 export function UploadTab({ settings: s, update }: Pick<SettingsProps, 'settings' | 'update'>) {
   const [editing, setEditing] = useState<UploadHost>()
   const registered = (h: (typeof UPLOAD_HOSTS)[number]) => (h.setting ? s[h.setting].trim() !== '' : false)
+  const choose = (key: UploadHost) => {
+    update('uploadHost', key)
+    // 利用者が自分で選んだ印(版を上げたときに既定へ戻さない)
+    update('uploadHostChosen', true)
+  }
   return (
     <>
-      <Section title="上げ先" note="書き込み欄の画像ボタン・貼り付け・ドラッグで画像を置き場に上げ、本文に URL を入れます。上げた画像は誰でも見られます。hono-bbs の板では、いつもその掲示板の置き場に上げます。「サイトの画面」は、画像ボタンを押すとそのサイトの画面が開き、そこで上げたリンクを本文に入れます。「API」は、キーを登録すると画像ボタンからそのまま上げますimgur・imgbb・catbox・imgbox は各サービスの商標で、OBB はどのサービスとも提携・承認の関係にありません。">
+      <Section
+        title="上げ先"
+        note="書き込み欄の画像ボタン・貼り付け・ドラッグで画像を置き場に上げ、本文に URL を入れます。上げた画像は誰でも見られます。どの置き場も、そのサイトが公開している API だけで上げ、消します。hono-bbs の板はいつもその掲示板の置き場に上げます。Pixhost・imgur・imgbb・ただのうｐろだ は各サービスの商標で、OBB はどのサービスとも提携・承認の関係にありません。"
+      >
         <div className="divide-y divide-c-border border border-c-border rounded-[var(--card-radius)]">
           {UPLOAD_HOSTS.map((h) => {
             const on = s.uploadHost === h.key
             return (
               <div key={h.key} className={`flex items-center gap-3 px-3 py-2 ${on ? 'bg-[var(--c-accent-wash)]' : ''}`}>
-                <input type="radio" name="uploadHost" checked={on} onChange={() => update('uploadHost', h.key)} className="accent-[var(--c-accent)]" />
-                <button type="button" onClick={() => update('uploadHost', h.key)} className="flex-1 min-w-0 text-left">
+                <input type="radio" name="uploadHost" checked={on} onChange={() => choose(h.key)} className="accent-[var(--c-accent)]" />
+                <button type="button" onClick={() => choose(h.key)} className="flex-1 min-w-0 text-left">
                   <span className={`block text-sm ${on ? 'text-c-accent font-bold' : 'text-c-text-strong'}`}>
                     {h.name}
-                    <span className="ml-1.5 text-[10px] font-normal px-1 py-px rounded bg-c-surface2 text-c-text-muted">{h.kind === 'web' ? 'サイトの画面' : 'API'}</span>
                     {h.setting && (
                       <span className={`ml-1.5 text-[10px] font-normal ${registered(h) ? 'text-mark-new' : 'text-c-text-muted'}`}>
-                        {registered(h) ? `${h.settingName} 登録済み` : h.key === 'catbox' ? `${h.settingName} なし` : `${h.settingName} が要ります`}
+                        {registered(h) ? `${h.settingName} 登録済み` : `${h.settingName} が要ります`}
                       </span>
                     )}
                   </span>
                   <span className="block text-xs text-c-text-muted">{h.note}</span>
                 </button>
-                {h.setting && (
+                {(h.setting || h.key === 'tadaup') && (
                   <button type="button" onClick={() => setEditing(h.key)} className="flex items-center gap-0.5 px-2 py-1 text-xs rounded border border-c-border text-c-text-body hover:border-c-accent hover:text-c-accent">
-                    登録
+                    {h.setting ? '登録' : '鍵'}
                     <span className="material-symbols-outlined text-base">chevron_right</span>
                   </button>
                 )}
@@ -109,6 +108,11 @@ export function UploadTab({ settings: s, update }: Pick<SettingsProps, 'settings
             )
           })}
         </div>
+        <ul className="mt-2 text-[11px] text-c-text-muted leading-relaxed list-disc pl-4 space-y-0.5">
+          <li>Pixhost に上げられない動画と 10MB を超える画像は、ただのうｐろだに上げます(上げたときに知らせます)</li>
+          <li>成人向けの画像は、上げる前の確かめで「成人向けの画像として上げる」を付けてください(Pixhost・ただのうｐろだ の決まりで分類します)</li>
+          <li>Pixhost と imgur に上げた画像は、アップロード履歴から置き場ごと消せます。ただのうｐろだ と imgbb は削除ページを開いて消します</li>
+        </ul>
       </Section>
       <Section advanced title="上げる前に" note="JPEG・PNG・WebP は描き直して、位置情報など(EXIF)をいつも取り除きます。GIF と動画は描き直すとアニメが崩れるので、そのまま上げます">
         <div className="mt-3">

@@ -105,7 +105,7 @@ function ReplyWindow({ settings, update }: { settings: ReturnType<typeof useSett
           onOpenUrl={(url) => void callMain('replyOpenUrl', url)}
           uploader={{
             maxDimension: settings.uploadMaxDimension,
-            userhash: settings.catboxUserhash.trim() || undefined,
+            tadaupAuth: settings.tadaupAuth.trim() || undefined,
             host: settings.uploadHost,
             imgbbApiKey: settings.imgbbApiKey.trim() || undefined,
             imgurClientId: settings.imgurClientId.trim() || undefined,

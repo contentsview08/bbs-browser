@@ -1,5 +1,5 @@
 // 設定と NG の書き出し・読み込み(JSON)。ファイルの読み書きは host/backup.ts、ここは中身を作る・確かめるだけ。
-// - 設定には、秘密の値(catbox のアカウント・書き込みの削除キー)と、その端末だけの状態(開いていたタブ・背景画像のパスなど)を入れない
+// - 設定には、秘密の値(置き場の鍵・書き込みの削除キー)と、その端末だけの状態(開いていたタブ・背景画像のパスなど)を入れない
 // - NG は、読み込むときに今のものへ足す(同じものは重ねない)
 // - 設定のファイルには、お気に入り板・お気に入りのスレ・サイト・上げた画像の履歴も入れる(Android 版のバックアップと同じ形。互いに読める)
 
@@ -23,7 +23,7 @@ export interface BackupExtras {
 
 /** 書き出さない設定。秘密の値と、その端末・そのときだけの状態 */
 const NOT_EXPORTED: readonly (keyof AppSettings)[] = [
-  'catboxUserhash',
+  'tadaupAuth',
   'imgbbApiKey',
   'imgurClientId',
   'openTabs',

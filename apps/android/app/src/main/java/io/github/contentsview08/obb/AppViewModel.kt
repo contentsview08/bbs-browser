@@ -115,8 +115,6 @@ class ReplyState(val boardUrl: String = "") {
     var sending by mutableStateOf(false)
     /** 選んだ画像の上げ具合(選んだ順。上げ終わったものも、本文のサムネイルを端末の画像で出すために残す) */
     val uploads = androidx.compose.runtime.mutableStateListOf<UploadItem>()
-    /** 開いているサイトの画面(ui/WebUpload.kt) */
-    var webUpload by mutableStateOf<io.github.contentsview08.obb.ui.WebUploadJob?>(null)
     /** 選んだばかりで、上げる前の確かめ(どれを上げるか・スレタイと URL を描き込むか)を待っている画像 */
     var pendingPick by mutableStateOf<List<android.net.Uri>?>(null)
     /** 画像を上げているところ(待っている画像も含む) */
@@ -662,13 +660,29 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { db.userOps.postRemove(e); postHistory = db.postHistory() }
     }
 
-    /** 上げた画像を履歴から外す(置き場のファイルは消えない) */
-    /**
-     * 上げた画像(imgbb)の削除ページ(上げたときに返った delete_url)。消すのはそのページの上で(サイトの規約により、アプリから直接は消さない)。
-     * 自分が上げた画像でなければ null
-     */
-    fun uploadDeletePageOf(url: String): String? = uploads.firstOrNull { it.url == url }?.deleteUrl
+    /** 自分が上げた画像なら、置き場から消す手立て(Uploader.deletionOf)。Api ならアプリから消せ、Page なら削除ページを開く。違えば null */
+    fun uploadDeletionOf(url: String): io.github.contentsview08.obb.data.Uploader.Deletion? =
+        io.github.contentsview08.obb.data.Uploader.deletionOf(uploads.firstOrNull { it.url == url }?.deleteUrl)
 
+    /** 上げた画像を置き場から消す(Pixhost・imgur。公式の API)。消せたら履歴からも外し、キャッシュも消す */
+    fun deleteUploadRemote(url: String) {
+        val rec = uploads.firstOrNull { it.url == url } ?: return
+        val d = io.github.contentsview08.obb.data.Uploader.deletionOf(rec.deleteUrl) as? io.github.contentsview08.obb.data.Uploader.Deletion.Api ?: return
+        toast = "${d.host} から消しています…"
+        viewModelScope.launch {
+            try {
+                io.github.contentsview08.obb.data.Uploader.delete(rec.deleteUrl!!, prefs.imgurClientId)
+                db.userOps.removeUpload(url)
+                uploads = db.listUploads()
+                io.github.contentsview08.obb.data.ImageStore.remove(url)
+                toast = "${d.host} から消しました"
+            } catch (e: Exception) {
+                toast = "消せませんでした: ${e.message ?: e.javaClass.simpleName}"
+            }
+        }
+    }
+
+    /** 上げた画像を履歴から外す(置き場のファイルは消えない) */
     fun forgetUpload(url: String) {
         uploads = uploads.filter { it.url != url }
         viewModelScope.launch { db.userOps.removeUpload(url); uploads = db.listUploads() }
@@ -2170,16 +2184,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         uploads = db.listUploads()
     }
 
-    /** サイトの画面で上げたリンクを履歴に残し、本文の終わりに 1 行で入れる(ui/WebUpload.kt)。hash は渡した画像と結びつくときだけ */
-    fun insertLink(r: ReplyState, url: String, hash: String? = null) {
-        val file = r.webUpload?.files?.firstOrNull { it.hash == hash && hash != null }
-        val old = uploads.firstOrNull { it.url == url }
-        viewModelScope.launch { addUpload(url, file?.name ?: old?.name ?: url.substringAfterLast('/'), file?.bytes?.size?.toLong() ?: old?.size ?: 0L, hash) }
-        if (r.body.contains(url)) return
-        r.body = withLine(r.body, url + "\n")
-        toast = "リンクを本文に入れました"
-    }
-
     /**
      * 選んだ画像(一度に 10 枚まで)を 1 枚ずつ順番に上げ、上げ終わるたびに本文の最後に URL を足す(書き込みとスレ立てで共通)。
      * 上げている途中に選び足したら、列の後ろに並べる。上げ先は板で決める(hono-bbs の板はその掲示板の置き場、ほかは設定の上げ先。data/Uploader.kt)
@@ -2187,8 +2191,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun attach(r: ReplyState, uris: List<android.net.Uri>, stamp: io.github.contentsview08.obb.data.Uploader.Stamp? = null) {
         if (uris.isEmpty()) return
         r.notice = null
-        val site = siteFor(r)
-        if (site != null) { attachViaSite(r, site, uris, stamp); return }
         val running = r.uploading
         if (!running) r.uploads.forEach { it.inBatch = false }
         r.uploads.removeAll { it.state is UploadItem.State.Failed }
@@ -2205,8 +2207,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     val (name, type, bytes) = up.prepareFor(getApplication(), item.uri, prefs.uploadMaxDimension, item.stamp)
                     // 同じ中身の画像を前に上げていれば、上げずにその URL を使う(履歴のハッシュで引く)
                     val hash = up.sha256(bytes)
-                    val sent = db.findUploadByHash(hash)?.let { it to null } ?: up.send(name, type, bytes, api, prefs.uploadHost, prefs.imgurClientId, prefs.imgbbApiKey).let { it.url to it.deleteUrl }
-                    val (url, deleteUrl) = sent
+                    val known = db.findUploadByHash(hash)
+                    val sent = if (known != null) null else up.send(name, type, bytes, api, io.github.contentsview08.obb.data.Uploader.Options(prefs.uploadHost, prefs.imgurClientId, prefs.imgbbApiKey, prefs.tadaupAuth, prefs.uploadAdult))
+                    val url = known ?: sent!!.url
+                    val deleteUrl = sent?.deleteUrl
+                    // 設定の上げ先に上げられないもの(Pixhost に動画・10MB 超)は別の置き場に回したので、そう知らせる
+                    if (sent != null && api == null && sent.hostKey != prefs.uploadHost) r.notice = "${if (type.startsWith("video/")) "動画" else "大きい画像"}なので ${sent.host} に上げました"
                     // いつも最新の本文に足す(前の画像の URL を消さない)
                     r.body = withLine(r.body, url + "\n")
                     addUpload(url, name, bytes.size.toLong(), hash, deleteUrl)
@@ -2219,9 +2225,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
-
-    /** この板の上げ先がサイトの画面ならそのサイト(hono-bbs の板はその掲示板の置き場) */
-    fun siteFor(r: ReplyState) = if (HonoBbs.isBoardUrl(r.boardUrl)) null else io.github.contentsview08.obb.ui.webUploadSiteFor(prefs.uploadHost)
 
     /** 思いがけない失敗(メモリが足りないなど)も、理由を出して次の画像へ進む */
     private fun uploadFailed(r: ReplyState, item: UploadItem, e: Exception) {
@@ -2236,56 +2239,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         r.notice = "画像が大きすぎて読めませんでした(メモリが足りません)。設定の「大きい画像を縮める」を小さくしてください"
     }
 
-    /**
-     * 選んだ画像を整えて、サイトの画面へ渡す。前に上げた画像はその URL を本文に入れ、渡さない。
-     * 合計が上限を超えたら理由を出し、画像を渡さずに開く(サイトの画面から手で選べる)
-     */
-    private fun attachViaSite(r: ReplyState, site: io.github.contentsview08.obb.ui.WebUploadSite, uris: List<android.net.Uri>, stamp: io.github.contentsview08.obb.data.Uploader.Stamp?) {
-        r.uploads.forEach { it.inBatch = false }
-        r.uploads.removeAll { it.state is UploadItem.State.Failed }
-        val items = uris.take(10).map { UploadItem(it, stamp) }
-        r.uploads += items
-        if (uris.size > 10) r.notice = "一度に上げられるのは 10 枚までです(先頭の 10 枚だけ上げます)"
-        viewModelScope.launch {
-            val up = io.github.contentsview08.obb.data.Uploader
-            val files = mutableListOf<io.github.contentsview08.obb.ui.WebUploadFile>()
-            val passing = mutableListOf<UploadItem>()
-            var total = 0L
-            var attempted = 0
-            for (item in items) {
-                item.state = UploadItem.State.Uploading
-                try {
-                    val (name, type, bytes) = up.prepareFor(getApplication(), item.uri, prefs.uploadMaxDimension, item.stamp)
-                    val hash = up.sha256(bytes)
-                    val known = db.findUploadByHash(hash)
-                    if (known != null) {
-                        if (!r.body.contains(known)) r.body = withLine(r.body, known + "\n")
-                        addUpload(known, name, bytes.size.toLong(), hash)
-                        item.state = UploadItem.State.Done(known)
-                        continue
-                    }
-                    attempted++
-                    passing += item
-                    total += bytes.size
-                    // 超えると分かったら、読んだ分を持ち続けない
-                    if (total > io.github.contentsview08.obb.ui.WEB_PASS_MAX_BYTES) files.clear()
-                    else files += io.github.contentsview08.obb.ui.WebUploadFile(name, type, bytes, hash)
-                } catch (e: Exception) {
-                    uploadFailed(r, item, e)
-                } catch (e: OutOfMemoryError) {
-                    uploadOutOfMemory(r, item)
-                }
-            }
-            r.uploads.removeAll(passing)
-            val problem = io.github.contentsview08.obb.ui.webPassProblem(total)
-            if (problem != null) r.notice = problem
-            if (attempted > 0) r.webUpload = io.github.contentsview08.obb.ui.WebUploadJob(site, files.toList(), problem)
-        }
-    }
-
     fun retryUpload(r: ReplyState, item: UploadItem) {
-        // サイトの画面へ渡す分は列にできない
-        if (siteFor(r) != null && r.uploading) return
         r.uploads.remove(item)
         attach(r, listOf(item.uri), item.stamp)
     }

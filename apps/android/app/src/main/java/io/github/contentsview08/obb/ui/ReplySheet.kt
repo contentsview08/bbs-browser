@@ -137,7 +137,6 @@ fun ThreadFooter(
     LaunchedEffect(r.done) { if (r.done != null) { kotlinx.coroutines.delay(4000); r.done = null } }
     val picker = rememberImagePicker(vm, r)
     PickConfirm(vm, r, page.title, io.github.contentsview08.obb.bbs.TwoCh.webUrl(page.summary))
-    r.webUpload?.let { job -> WebUploadScreen(job, onLink = { u, h -> vm.insertLink(r, u, h) }, onDismiss = { r.webUpload = null }) }
     val disabled = if (page.archived) "dat 落ちしたスレには書き込めません" else null
     var preview by remember { mutableStateOf(false) }
     val canSend = !r.sending && r.body.isNotBlank() && disabled == null
@@ -564,8 +563,7 @@ fun NewThreadSheet(vm: AppViewModel, page: Page.Threads) {
             LaunchedEffect(Unit) { rise.animateTo(0f, androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f))) }
             val picker = rememberImagePicker(vm, r)
             PickConfirm(vm, r, r.title, page.board.url)
-            r.webUpload?.let { job -> WebUploadScreen(job, onLink = { u, h -> vm.insertLink(r, u, h) }, onDismiss = { r.webUpload = null }) }
-            var options by remember { mutableStateOf(false) }
+                    var options by remember { mutableStateOf(false) }
             val titleFocus = remember { FocusRequester() }
             LaunchedEffect(Unit) { runCatching { titleFocus.requestFocus() } }
             val canSend = !r.sending && r.title.isNotBlank() && r.body.isNotBlank()
@@ -653,8 +651,7 @@ fun ReplyFullSheet(vm: AppViewModel, page: Page.Thread) {
         LaunchedEffect(page) { vm.loadDraft(page) }
         val picker = rememberImagePicker(vm, r)
         PickConfirm(vm, r, page.title, io.github.contentsview08.obb.bbs.TwoCh.webUrl(page.summary))
-        r.webUpload?.let { job -> WebUploadScreen(job, onLink = { u, h -> vm.insertLink(r, u, h) }, onDismiss = { r.webUpload = null }) }
-        var options by remember { mutableStateOf(r.name.isNotEmpty() || r.mail.isNotEmpty()) }
+            var options by remember { mutableStateOf(r.name.isNotEmpty() || r.mail.isNotEmpty()) }
         var phraseMenu by remember { mutableStateOf(false) }
         var snippetMenu by remember { mutableStateOf(false) }
         var clipMenu by remember { mutableStateOf(false) }
@@ -791,21 +788,13 @@ private fun startImagePick(vm: AppViewModel, r: io.github.contentsview08.obb.Rep
     if (problem != null) r.notice = problem else picker()
 }
 
-/** 画像のボタン: API で上げる上げ先は写真の選択画面(何枚でも。一度に 10 枚まで)、サイトの画面で上げる上げ先はそのままサイトの画面 */
+/** 画像のボタン: 写真の選択画面(何枚でも。一度に 10 枚まで)。選んだらすぐ上げずに確かめの窓(PickConfirm)へ(どれを上げるか・スレタイと URL の描き込み・成人向けの分類) */
 @Composable
 fun rememberImagePicker(vm: AppViewModel, r: io.github.contentsview08.obb.ReplyState): () -> Unit {
-    // API で上げる上げ先は、選んだらすぐ上げずに確かめの窓(PickConfirm)へ(どれを上げるか・スレタイと URL を描き込むか)。
-    // サイトの画面で上げる上げ先(imgur・imgbox・imgbb の画面)は、その画面で選び直せるので確かめずにそのまま渡す(PC 版と同じ)
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(10)) { uris ->
-        if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        if (vm.siteFor(r) != null) vm.attach(r, uris) else r.pendingPick = uris
+        if (uris.isNotEmpty()) r.pendingPick = uris
     }
-    return {
-        // サイトの画面で上げる上げ先なら、写真を選ばずにそのままサイトの画面を開く(画像はその画面の選び口で選ぶ。PC 版と同じ感覚)
-        val site = vm.siteFor(r)
-        if (site != null) r.webUpload = io.github.contentsview08.obb.ui.WebUploadJob(site, emptyList(), null)
-        else launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
-    }
+    return { launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) }
 }
 
 /**
@@ -833,6 +822,15 @@ fun PickConfirm(vm: AppViewModel, r: io.github.contentsview08.obb.ReplyState, ti
             }
         }
         HorizontalDivider(color = Palette.border)
+        // 成人向けの分類(Pixhost の content_type・tadaup の r18)。置き場の決まりなので、該当する画像はそう分類して上げる。hono-bbs の板(その掲示板の置き場)には関係ない
+        if (!HonoBbs.isBoardUrl(r.boardUrl) && vm.prefs.uploadHost in setOf("pixhost", "tadaup")) {
+            var adult by remember { mutableStateOf(p.uploadAdult) }
+            Row(Modifier.fillMaxWidth().clickable { adult = !adult; p.uploadAdult = adult }.padding(start = 12.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = adult, onCheckedChange = { adult = it; p.uploadAdult = it }, colors = accentBox)
+                Text("成人向けの画像として上げる", Modifier.weight(1f), color = Palette.textBody, fontSize = 14.sp)
+                Text("置き場の決まりで分類", color = Palette.textMuted, fontSize = 11.sp)
+            }
+        }
         // 画像の隅にスレタイと URL を描き込む(JPEG・PNG・WebP だけ)
         Row(Modifier.fillMaxWidth().clickable { stampOn = !stampOn; p.uploadStamp = if (stampOn) corner else "" }.padding(start = 12.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = stampOn, onCheckedChange = { stampOn = it; p.uploadStamp = if (it) corner else "" }, colors = accentBox)

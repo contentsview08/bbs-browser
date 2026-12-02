@@ -528,8 +528,6 @@ class Prefs(context: Context) {
     var imgbbApiKey by pref("imgbbApiKey", "")
     /** 最初から入れておく掲示板・板(assets の sites.json)のうち、もう足したものの id(カンマ区切りで渡す)。利用者が消したものを戻さないために覚える */
     var presetsApplied by wordsPref("presetsApplied", emptyList(), ",")
-    /** imgur の Client-ID(https://api.imgur.com/oauth2/addclient で登録したもの)。空なら imgur は使わない */
-    var imgurClientId by pref("imgurClientId", "")
 
     // ── 操作 ──
     var gesturesEnabled by pref("gesturesEnabled", true)
@@ -790,7 +788,7 @@ class Prefs(context: Context) {
          * 端末だけの状態・書きかけ(板を開いた回数・最近の板・スレ立ての下書き。PC の utils/backup.ts も boardVisits を除く)
          */
         private val NOT_IN_BACKUP = setOf(
-            "lastBoardUrl", "lastBoardName", "honoUser", "honoPassword", "imgbbApiKey", "imgurClientId", "tadaupAuth",
+            "lastBoardUrl", "lastBoardName", "honoUser", "honoPassword", "imgbbApiKey", "tadaupAuth",
             "boardVisits", "recentBoards", "newThreadDrafts",
             // 畳んでいるキーワードの帯は端末ごと(PC も keywordBandsCollapsed を書き出さない)
             "keywordBandsCollapsed",

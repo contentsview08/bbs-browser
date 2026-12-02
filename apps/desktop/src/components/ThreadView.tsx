@@ -2565,7 +2565,6 @@ export default function ThreadView(props: Props) {
       tadaupAuth: settings.tadaupAuth.trim() || undefined,
       host: settings.uploadHost,
       imgbbApiKey: settings.imgbbApiKey.trim() || undefined,
-      imgurClientId: settings.imgurClientId.trim() || undefined,
     },
     onOpenUrl: props.onUrl,
     fieldHistory: settings.fieldHistory,

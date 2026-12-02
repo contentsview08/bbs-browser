@@ -24,18 +24,6 @@ function UploadHostDialog({ host, settings: s, update, onClose }: Pick<SettingsP
   return (
     <ManagerDialog title={`${def.name}の登録`} onClose={onClose}>
       <div className="space-y-3">
-        {host === 'imgur' && (
-          <>
-            <p className="text-sm text-c-text-body">Client-ID</p>
-            <TextSetting value={s.imgurClientId} onChange={(v) => update('imgurClientId', v)} placeholder="api.imgur.com で登録した Client-ID" trim mono className="w-full" />
-            <p className="text-xs text-c-text-muted leading-relaxed">
-              <button type="button" className="text-c-link hover:underline" onClick={() => void openUrl('https://api.imgur.com/oauth2/addclient')}>
-                imgur でアプリを登録し
-              </button>
-              (Authorization type は「Anonymous usage without user authorization」)、出てきた Client-ID を入れます。上げた画像は、同じ Client-ID で imgur の API から消せます
-            </p>
-          </>
-        )}
         {host === 'imgbb' && (
           <>
             <p className="text-sm text-c-text-body">API キー</p>
@@ -79,7 +67,7 @@ export function UploadTab({ settings: s, update }: Pick<SettingsProps, 'settings
     <>
       <Section
         title="上げ先"
-        note="書き込み欄の画像ボタン・貼り付け・ドラッグで画像を置き場に上げ、本文に URL を入れます。上げた画像は誰でも見られます。どの置き場も、そのサイトが公開している API だけで上げ、消します。hono-bbs の板はいつもその掲示板の置き場に上げます。Pixhost・imgur・imgbb・ただのうｐろだ は各サービスの商標で、OBB はどのサービスとも提携・承認の関係にありません。"
+        note="書き込み欄の画像ボタン・貼り付け・ドラッグで画像を置き場に上げ、本文に URL を入れます。上げた画像は誰でも見られます。どの置き場も、そのサイトが公開している API だけで上げ、消します(API のない imgur は画面を開くだけ)。hono-bbs の板はいつもその掲示板の置き場に上げます。Pixhost・imgur・imgbb・ただのうｐろだ は各サービスの商標で、OBB はどのサービスとも提携・承認の関係にありません。"
       >
         <div className="divide-y divide-c-border border border-c-border rounded-[var(--card-radius)]">
           {UPLOAD_HOSTS.map((h) => {
@@ -98,7 +86,13 @@ export function UploadTab({ settings: s, update }: Pick<SettingsProps, 'settings
                   </span>
                   <span className="block text-xs text-c-text-muted">{h.note}</span>
                 </button>
-                {(h.setting || h.key === 'tadaup') && (
+                        {h.openPage && (
+                  <button type="button" onClick={() => void openUrl(h.openPage!)} className="flex items-center gap-0.5 px-2 py-1 text-xs rounded border border-c-border text-c-text-body hover:border-c-accent hover:text-c-accent">
+                    画面を開く
+                    <span className="material-symbols-outlined text-base">open_in_new</span>
+                  </button>
+                )}
+        {(h.setting || h.key === 'tadaup') && (
                   <button type="button" onClick={() => setEditing(h.key)} className="flex items-center gap-0.5 px-2 py-1 text-xs rounded border border-c-border text-c-text-body hover:border-c-accent hover:text-c-accent">
                     {h.setting ? '登録' : '鍵'}
                     <span className="material-symbols-outlined text-base">chevron_right</span>
@@ -111,7 +105,8 @@ export function UploadTab({ settings: s, update }: Pick<SettingsProps, 'settings
         <ul className="mt-2 text-[11px] text-c-text-muted leading-relaxed list-disc pl-4 space-y-0.5">
           <li>Pixhost に上げられない動画と 10MB を超える画像は、ただのうｐろだに上げます(上げたときに知らせます)</li>
           <li>成人向けの画像は、上げる前の確かめで「成人向けの画像として上げる」を付けてください(Pixhost・ただのうｐろだ の決まりで分類します)</li>
-          <li>Pixhost と imgur に上げた画像は、アップロード履歴やサムネイルの右クリックから置き場ごと消せます。ただのうｐろだ と imgbb は削除ページを開いて消します(ただのうｐろだ は削除パスをコピーしてから開きます)</li>
+          <li>Pixhost に上げた画像は、アップロード履歴やサムネイルの右クリックから置き場ごと消せます。ただのうｐろだ と imgbb は削除ページを開いて消します(ただのうｐろだ は削除パスをコピーしてから開きます)</li>
+          <li>imgur は API の登録(Client-ID)が今はできないので、ブラウザでアップロードの画面を開くだけです。上げたら、出てきたリンクを本文に貼ってください</li>
         </ul>
       </Section>
       <Section advanced title="上げる前に" note="JPEG・PNG・WebP は描き直して、位置情報など(EXIF)をいつも取り除きます。GIF と動画は描き直すとアニメが崩れるので、そのまま上げます">

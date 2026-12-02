@@ -784,7 +784,9 @@ fun shareText(context: Context, subject: String, text: String) {
 
 /** 画像を付ける: 写真を選ぶ。どこへ渡すかは選んだあとに決まる(AppViewModel.attach) */
 private fun startImagePick(vm: AppViewModel, r: io.github.contentsview08.obb.ReplyState, picker: () -> Unit) {
-    val problem = if (HonoBbs.isBoardUrl(r.boardUrl)) null else io.github.contentsview08.obb.data.Uploader.hostProblem(vm.prefs.uploadHost, vm.prefs.imgurClientId, vm.prefs.imgbbApiKey)
+    // ブラウザで開くだけの上げ先(imgur)は、写真を選ばずにアップロードの画面を開く
+    if (vm.openUploadPage(r)) return
+    val problem = if (HonoBbs.isBoardUrl(r.boardUrl)) null else io.github.contentsview08.obb.data.Uploader.hostProblem(vm.prefs.uploadHost, vm.prefs.imgbbApiKey)
     if (problem != null) r.notice = problem else picker()
 }
 

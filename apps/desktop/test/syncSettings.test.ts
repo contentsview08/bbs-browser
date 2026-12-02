@@ -11,7 +11,7 @@ describe('設定の許可リスト', () => {
   })
   it('秘密の項目・端末ごとの項目は許可していない', () => {
     for (const n of NEVER_SYNC_SETTINGS) expect(names, n).not.toContain(n)
-    for (const n of ['postName', 'postMail', 'postDeleteKey', 'tadaupAuth', 'imgbbApiKey', 'imgurClientId', 'postAccounts', 'honoUser', 'honoPassword', 'scheme', 'fontFamily', 'customFont']) {
+    for (const n of ['postName', 'postMail', 'postDeleteKey', 'tadaupAuth', 'imgbbApiKey', 'postAccounts', 'honoUser', 'honoPassword', 'scheme', 'fontFamily', 'customFont']) {
       expect(names, n).not.toContain(n)
       expect(settingOpsOf(n, '秘密', undefined), n).toEqual([])
       expect(settingFromWire(n, '秘密'), n).toBeUndefined()

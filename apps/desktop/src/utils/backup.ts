@@ -25,7 +25,6 @@ export interface BackupExtras {
 const NOT_EXPORTED: readonly (keyof AppSettings)[] = [
   'tadaupAuth',
   'imgbbApiKey',
-  'imgurClientId',
   'openTabs',
   'activeTab',
   'tabGroups',

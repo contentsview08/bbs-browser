@@ -31,8 +31,8 @@ class UploaderTest {
         // manage_url の形は公開されていないので、Pixhost のどのドメインでも API で消す
         assertTrue(Uploader.deletionOf("https://pixhost.cc/manage/AbC123xyz") is Uploader.Deletion.Api)
         assertTrue(Uploader.deletionOf("https://img1.pixhost.cc/images/1/a.jpg") is Uploader.Deletion.Api)
-        val im = Uploader.deletionOf("https://api.imgur.com/3/image/d3l3t3h4sh")
-        assertTrue(im is Uploader.Deletion.Api && im.host == "imgur")
+        // 前の版で imgur の API に上げたもの(deletehash)は、Client-ID がもう発行できないので消せない
+        assertNull(Uploader.deletionOf("https://api.imgur.com/3/image/d3l3t3h4sh"))
         val td = Uploader.deletionOf("https://tadaup.jp/022112141821995/#delete_pass=k9Qm2xWp") as Uploader.Deletion.Page
         assertEquals("ただのうｐろだ", td.host)
         assertEquals("https://tadaup.jp/022112141821995/", td.url)

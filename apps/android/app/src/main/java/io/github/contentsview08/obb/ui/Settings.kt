@@ -1000,13 +1000,12 @@ private fun WritePage(vm: AppViewModel) {
     Group("定型文", note = "レスを長押しすると「「草」とすぐ書き込む」のように、その言葉を >>番号 付きですぐ書き込めます") {
         EditableWordList(p.quickPhrases, "定型文", "定型文を足す", "定型文はありません", sortable = true) { p.quickPhrases = it }
     }
-    if (LocalAdvanced.current) Group("画像のアップロード", note = "画像を置き場に上げて、本文に URL を入れます。上げた画像は誰でも見られます。どの置き場も、そのサイトが公開している API だけで上げ、消します。Pixhost に上げられない動画と 10MB を超える画像は、ただのうｐろだに上げます。成人向けの画像は、上げる前の確かめで「成人向けの画像として上げる」を付けてください(置き場の決まりで分類します)。Pixhost・ただのうｐろだ・imgur・imgbb は各サービスの商標で、OBB はどのサービスとも提携・承認の関係にありません。") {
+    if (LocalAdvanced.current) Group("画像のアップロード", note = "画像を置き場に上げて、本文に URL を入れます。上げた画像は誰でも見られます。どの置き場も、そのサイトが公開している API だけで上げ、消します(API の登録が今はできない imgur は、ブラウザでアップロードの画面を開くだけ。上げたリンクは本文に貼ってください)。Pixhost に上げられない動画と 10MB を超える画像は、ただのうｐろだに上げます。成人向けの画像は、上げる前の確かめで「成人向けの画像として上げる」を付けてください(置き場の決まりで分類します)。Pixhost・ただのうｐろだ・imgur・imgbb は各サービスの商標で、OBB はどのサービスとも提携・承認の関係にありません。") {
         ChoiceRow(
             "上げ先", p.uploadHost,
             io.github.contentsview08.obb.data.Uploader.HOSTS.map { h -> h.key to "${h.name}\n${h.note}" },
         ) { p.uploadHost = it; p.uploadHostChosen = true }
         // 鍵は画面をのぞかれても読めないよう伏せる
-        if (p.uploadHost == "imgur") TextRow("imgur の Client-ID", p.imgurClientId, "api.imgur.com で登録した Client-ID", secret = true) { p.imgurClientId = it.trim() }
         if (p.uploadHost == "imgbb") TextRow("imgbb の API キー", p.imgbbApiKey, "api.imgbb.com で発行した API キー", secret = true) { p.imgbbApiKey = it.trim() }
         if (p.uploadHost == "tadaup") TextRow("ただのうｐろだの API の鍵", p.tadaupAuth, "空なら仕様ページの共通の鍵(変わったときだけ入れる)", secret = true) { p.tadaupAuth = it.trim() }
         ChoiceRow(

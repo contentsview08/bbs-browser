@@ -529,8 +529,6 @@ export interface AppSettings {
   tadaupAuth: string
   /** imgbb の API キー(上げ先が imgbb のとき) */
   imgbbApiKey: string
-  /** imgur の Client-ID(https://api.imgur.com/oauth2/addclient で利用者が登録したもの)。空なら imgur は使わない */
-  imgurClientId: string
   /** 最初から入れておく掲示板・板(packages/presets/sites.json)のうち、もう足したものの id。利用者が消したものを戻さないために覚える */
   presetsApplied: string[]
   /** 書き込むときにアカウント(BE など)を使うか。アカウントの id → 使うか。書いていなければ使う(登録してあれば) */
@@ -790,7 +788,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   uploadHostChosen: false,
   tadaupAuth: '',
   imgbbApiKey: '',
-  imgurClientId: '',
   presetsApplied: [],
   replyCollapsed: false,
   postAccounts: {},

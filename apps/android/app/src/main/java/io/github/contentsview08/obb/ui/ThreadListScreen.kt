@@ -711,7 +711,8 @@ private fun ThreadRow(
             Spacer(Modifier.width(10.dp))
         }
         Column(Modifier.weight(1f).align(Alignment.CenterVertically).padding(vertical = if (thumb != null) (pad - 2.dp).coerceAtLeast(0.dp) else 0.dp)) {
-            val titleColor = if (visited) Palette.threadReadTitle else Palette.textStrong
+            // 読んだスレの色は、お気に入りのスレなら細かい色「読んだお気に入りのスレのスレタイ」(選んでいなければ同じ色)
+            val titleColor = if (!visited) Palette.textStrong else if (isFavorite) Palette.threadFavReadTitle else Palette.threadReadTitle
             Text(
                 threadTitleText(t, isNew, isFavorite).withHighlight(highlight),
                 maxLines = 3, overflow = TextOverflow.Ellipsis, fontSize = (15 * k).sp, lineHeight = (20 * k).sp, inlineContent = chipInlineContent(),

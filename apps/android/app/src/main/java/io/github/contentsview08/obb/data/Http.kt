@@ -110,6 +110,13 @@ object Http {
         execute(req.build())
     }
 
+    /** 消す(imgur の API の DELETE) */
+    suspend fun delete(url: String, headers: Map<String, String> = emptyMap()): HttpResponse = fake?.invoke("DELETE", url, headers, null) ?: withContext(Dispatchers.IO) {
+        val req = Request.Builder().url(url).header("User-Agent", USER_AGENT).delete()
+        for ((k, v) in headers) req.header(k, v)
+        execute(req.build())
+    }
+
     /** 置き場(R2 などの署名付き URL)へファイルをそのまま送る(hono-bbs の画像のアップロード) */
     suspend fun put(url: String, body: ByteArray, contentType: String): HttpResponse = withContext(Dispatchers.IO) {
         client.newCall(Request.Builder().url(url).header("User-Agent", USER_AGENT).put(body.toRequestBody(contentType.toMediaType())).build()).execute().use { toResponse(it) }

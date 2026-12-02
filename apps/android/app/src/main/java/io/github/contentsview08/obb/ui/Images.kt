@@ -111,10 +111,26 @@ object ImageActions {
     var notice: (String) -> Unit = {}
     /** 画像ビューアーの保存と同じ保存先へ保存する */
     var save: (url: String) -> Unit = {}
-    /** その URL が自分の上げた画像(imgbb)なら、置き場の削除ページ(削除はそのページの上で。アプリから直接は消さない) */
-    var deletePageOf: (url: String) -> String? = { null }
-    /** 削除ページを開く(ブラウザか、アプリの中のブラウザ) */
-    var openDeletePage: (deleteUrl: String) -> Unit = {}
+    /** その URL が自分の上げた画像なら、置き場から消す手立て(AppViewModel.uploadDeletionOf) */
+    var deletionOf: (url: String) -> io.github.contentsview08.obb.data.Uploader.Deletion? = { null }
+    /** 置き場から API で消す(AppViewModel.deleteUploadRemote。Pixhost・imgur) */
+    var delete: (url: String) -> Unit = {}
+    /** 削除ページを開く(ブラウザか、アプリの中のブラウザ)。削除パスがあれば先にコピーして知らせる */
+    var openDeletePage: (page: io.github.contentsview08.obb.data.Uploader.Deletion.Page) -> Unit = {}
+}
+
+/** 上げた画像を置き場から消す前の確かめ(取り返しがつかないので) */
+@Composable
+fun DeleteUploadDialog(url: String, onDismiss: () -> Unit) {
+    val host = (ImageActions.deletionOf(url) as? io.github.contentsview08.obb.data.Uploader.Deletion.Api)?.host ?: "置き場"
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("$host から消しますか？") },
+        text = { Text("置き場からも消えるので、貼ったスレからも見られなくなります。元に戻せません。", color = Palette.textBody) },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { onDismiss(); ImageActions.delete(url) }) { Text("消す", color = Palette.heatVeryHot) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("やめる", color = Palette.textMuted) } },
+        containerColor = Palette.surface, titleContentColor = Palette.textStrong,
+    )
 }
 
 /**
@@ -190,6 +206,8 @@ internal fun Thumbnail(url: String, autoLoad: Boolean, onOpen: (String) -> Unit,
     // 読み終えた画像の長押し: 再読み込み(キャッシュから消して取り直す)・保存・URL をコピー・削除ページを開く(自分が上げた画像)。読んでいる間の長押しは取り消し
     val done by remember(url) { androidx.compose.runtime.derivedStateOf { io.github.contentsview08.obb.data.ImageStore.stateOf(url) is io.github.contentsview08.obb.data.ImageStore.State.Done } }
     var menu by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    if (confirmDelete) DeleteUploadDialog(url) { confirmDelete = false }
     Box(
         box.combinedClickable(
             onLongClick = when {
@@ -218,13 +236,19 @@ internal fun Thumbnail(url: String, autoLoad: Boolean, onOpen: (String) -> Unit,
                 leadingIcon = { Icon(Icons.Filled.Link, null) },
                 onClick = { menu = false; copyText(context, url); ImageActions.notice("URL をコピーしました") },
             )
-            // 自分が上げた画像(imgbb)は、置き場の削除ページを開ける(消すのはそのページの上で)
-            ImageActions.deletePageOf(url)?.let { d ->
-                androidx.compose.material3.DropdownMenuItem(
-                    text = { Text("置き場の削除ページを開く") },
+            // 自分が上げた画像は置き場からも消せる: Pixhost・imgur はアプリから(確かめてから)、imgbb・ただのうｐろだ は削除ページを開いて
+            when (val d = ImageActions.deletionOf(url)) {
+                is io.github.contentsview08.obb.data.Uploader.Deletion.Api -> androidx.compose.material3.DropdownMenuItem(
+                    text = { Text("${d.host} から消す", color = Palette.heatVeryHot) },
+                    leadingIcon = { Icon(Icons.Filled.Delete, null, tint = Palette.heatVeryHot) },
+                    onClick = { menu = false; confirmDelete = true },
+                )
+                is io.github.contentsview08.obb.data.Uploader.Deletion.Page -> androidx.compose.material3.DropdownMenuItem(
+                    text = { Text("置き場の削除ページを開く(${d.host})") },
                     leadingIcon = { Icon(Icons.Filled.Delete, null) },
                     onClick = { menu = false; ImageActions.openDeletePage(d) },
                 )
+                null -> {}
             }
         }
         StoredImage(url, Modifier.matchParentSize(), blurred = blurred)

@@ -13,8 +13,8 @@ const rule = (pattern: string, target: NgRule['target'] = 'content'): NgRule => 
 
 describe('設定の書き出しと読み込み', () => {
   it('秘密の値と、その端末だけの状態は書き出さない', () => {
-    const f = settingsFile({ ...DEFAULT_SETTINGS, catboxUserhash: 'ひみつ', openTabs: [], scheme: 'rose' as never })
-    expect(f.settings).not.toHaveProperty('catboxUserhash')
+    const f = settingsFile({ ...DEFAULT_SETTINGS, tadaupAuth: 'ひみつ', openTabs: [], scheme: 'rose' as never })
+    expect(f.settings).not.toHaveProperty('tadaupAuth')
     expect(f.settings).not.toHaveProperty('openTabs')
     expect(f.settings.scheme).toBe('rose')
   })
@@ -46,7 +46,7 @@ describe('設定の書き出しと読み込み', () => {
         kind: 'settings',
         version: 1,
         exportedAt: '',
-        settings: { autoRefreshSec: 'たくさん', nanika: 1, catboxUserhash: 'x', keywords: ['実況'], panelAlpha: null },
+        settings: { autoRefreshSec: 'たくさん', nanika: 1, tadaupAuth: 'x', keywords: ['実況'], panelAlpha: null },
       }),
     )
     if (parsed.kind !== 'settings') throw new Error(parsed.kind)

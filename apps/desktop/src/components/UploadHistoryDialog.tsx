@@ -1,6 +1,6 @@
 // 画像のアップロード履歴。
-// 削除できるのは catbox のアカウント(userhash)で上げたものだけ。匿名で上げたものはサーバー上で消せないので、削除ボタンを出さない。
-// imgbb は API で消せないが、上げたときに消すためのページ(delete_url)が返るので、それをブラウザで開くボタンを出す
+// 置き場から消す手立ては上げ先で違う(host/uploader.ts の uploadDeletion): Pixhost と imgur はアプリから API で消す、
+// imgbb と ただのうｐろだ は削除ページを開いて消す(ただのうｐろだ は削除パスをコピーしてから開く)。手立てのないものは履歴から外すだけ
 
 import { useMemo, useRef, useState } from 'react'
 import { useFocusTrap } from '../hooks/useFocusTrap'
@@ -15,6 +15,7 @@ import { dayLabel } from '../utils/thread'
 import ActionSheet from './ActionSheet'
 import Lightbox from './Lightbox'
 import { isVideoFileUrl, toImageUrl } from '../utils/postBody'
+import { uploadDeletion } from '../host/uploader'
 import { DEFAULT_SAVE_TO, type SaveTo } from '../host/saveImage'
 
 const TOOL = 'p-1.5 rounded text-c-text-muted hover:text-c-text-strong hover:bg-c-surface3 transition-colors'
@@ -26,12 +27,12 @@ function formatSize(bytes: number): string {
 
 interface Props {
   uploads: UploadRecord[]
-  /** アカウント(userhash)を登録しているか。していなければ、どれも消せない */
-  canDelete: boolean
-  /** サーバー上のファイルを消して、履歴からも外す */
+  /** 置き場のファイルを API で消して、履歴からも外す(uploadDeletion が api のもの) */
   onDelete: (url: string) => Promise<void>
   /** 履歴からだけ外す(置き場のファイルはそのまま。匿名で上げたもの・置き場で消したものの行を片づける) */
   onForget: (url: string) => Promise<void>
+  /** 削除ページを開く前に削除パスをコピーする(ただのうｐろだ)。なければ navigator.clipboard */
+  onCopy?: (text: string) => void
   /** その画像を貼ったレス(書き込み履歴から探したもの)。分かればスレタイと番号を出し、押すとそのレスへ */
   postedIn?: (url: string) => { title: string; no?: number; open: () => void } | undefined
   onOpen: (url: string) => void
@@ -55,13 +56,22 @@ export function UploadGrid(props: Omit<Props, 'onClose'>) {
   const [viewing, setViewing] = useState<number>()
   const viewable = (url: string) => !!toImageUrl(url) && !isVideoFileUrl(url) && !broken.has(url)
   const viewerUrls = props.uploads.map((u) => u.url).filter(viewable)
-  // 置き場からも消せるもの(アカウントで上げた)と、消せないもの(匿名で上げた)を分けて並べる
-  const deletable = props.uploads.filter((u) => u.withAccount)
-  const fixed = props.uploads.filter((u) => !u.withAccount)
+  // 置き場からも消せるもの(消す手立てがある)と、消せないものを分けて並べる
+  const deletable = props.uploads.filter((u) => uploadDeletion(u.deleteUrl))
+  const fixed = props.uploads.filter((u) => !uploadDeletion(u.deleteUrl))
+  /** 削除ページを開く(ただのうｐろだ は先に削除パスをコピーして知らせる) */
+  const openDeletePage = (d: { url: string; pass?: string }) => {
+    if (d.pass) {
+      ;(props.onCopy ?? ((t: string) => void navigator.clipboard.writeText(t)))(d.pass)
+      setError('削除パスをコピーしました。開いたページの「削除パスワード」に貼って消してください')
+    }
+    props.onOpen(d.url)
+  }
   // 書き込み履歴を全文で探すので、コピーの印などこの画面の中の変化では探し直さない
   const postedOf = useMemo(() => new Map(props.uploads.map((u) => [u.url, props.postedIn?.(u.url)])), [props.uploads, props.postedIn])
   const card = (u: UploadRecord) => {
     const posted = postedOf.get(u.url)
+    const del = uploadDeletion(u.deleteUrl)
     return (
       <div key={u.url} className="group flex flex-col bg-c-surface2 border border-c-border rounded-[var(--card-radius)] overflow-hidden">
         <button
@@ -111,8 +121,8 @@ export function UploadGrid(props: Omit<Props, 'onClose'>) {
           <button type="button" className={TOOL} title="ブラウザで開く" onClick={() => props.onOpen(u.url)}>
             <span className="material-symbols-outlined text-base leading-none">open_in_new</span>
           </button>
-          {u.deleteUrl && (
-            <button type="button" className={`${TOOL} hover:text-c-heat-very-hot`} title="置き場の削除ページをブラウザで開く(imgbb)" onClick={() => props.onOpen(u.deleteUrl!)}>
+          {del?.kind === 'page' && (
+            <button type="button" className={`${TOOL} hover:text-c-heat-very-hot`} title={`置き場の削除ページを開く(${del.host}${del.pass ? '。削除パスをコピーします' : ''})`} onClick={() => openDeletePage(del)}>
               <span className="material-symbols-outlined text-base leading-none">delete_forever</span>
             </button>
           )}
@@ -124,11 +134,11 @@ export function UploadGrid(props: Omit<Props, 'onClose'>) {
           >
             <span className="material-symbols-outlined text-base leading-none">playlist_remove</span>
           </button>
-          {u.withAccount && props.canDelete && (
+          {del?.kind === 'api' && (
             <button
               type="button"
               className={`${TOOL} hover:text-c-heat-very-hot`}
-              title="catbox から削除"
+              title={`${del.host} から消す`}
               disabled={deleting === u.url}
               onClick={async () => {
                 setDeleting(u.url)
@@ -168,8 +178,8 @@ export function UploadGrid(props: Omit<Props, 'onClose'>) {
           <p className="text-sm text-c-text-muted">まだありません</p>
         ) : (
           <>
-            {group('消せる画像', props.canDelete ? 'アカウントで上げたもの。置き場からも消せます' : 'アカウントで上げたもの。消すには userhash の登録が要ります', deletable)}
-            {group('消せない画像', '匿名で上げたもの。置き場から消せません', fixed)}
+            {group('消せる画像', 'Pixhost・imgur はここから消せます。imgbb・ただのうｐろだ は削除ページを開いて消します', deletable)}
+            {group('消せない画像', '消す手立てのない置き場に上げたもの。履歴から外せるだけです', fixed)}
           </>
         )}
       </div>
@@ -226,11 +236,7 @@ function MobileUploadHistory(props: Props) {
       title="アップロード履歴"
       count={props.uploads.length}
       onClose={props.onClose}
-      note={
-        props.canDelete
-          ? '長押しで URL のコピー・履歴から消す・置き場からの削除ができます。置き場から消せるのは、アカウント(userhash)で上げたものだけです'
-          : '長押しで URL のコピー・履歴から消すができます。置き場から消すには、設定 → 書き込み で catbox のアカウント(userhash)を登録してください'
-      }
+      note="長押しで URL のコピー・履歴から消す・置き場からの削除ができます。Pixhost・imgur はアプリから消し、imgbb・ただのうｐろだ は削除ページを開いて消します"
     >
       {error && <p className="px-4 py-2 text-xs text-c-heat-very-hot">{error}</p>}
       {props.uploads.length === 0 ? (
@@ -254,11 +260,27 @@ function MobileUploadHistory(props: Props) {
           items={[
             { label: '開く', icon: 'open_in_new', onClick: () => props.onOpen(sheet.url) },
             { label: 'URL をコピー', icon: 'content_copy', onClick: () => void navigator.clipboard.writeText(sheet.url) },
-            ...(sheet.deleteUrl ? [{ label: '置き場の削除ページを開く', icon: 'delete_forever', danger: true, onClick: () => props.onOpen(sheet.deleteUrl!) }] : []),
-            ...(props.canDelete && sheet.withAccount
-              ? [
+            ...(() => {
+              const d = uploadDeletion(sheet.deleteUrl)
+              if (d?.kind === 'page')
+                return [
                   {
-                    label: 'catbox から削除',
+                    label: `置き場の削除ページを開く(${d.host}${d.pass ? '。削除パスをコピーします' : ''})`,
+                    icon: 'delete_forever',
+                    danger: true,
+                    onClick: () => {
+                      if (d.pass) {
+                        ;(props.onCopy ?? ((t: string) => void navigator.clipboard.writeText(t)))(d.pass)
+                        setError('削除パスをコピーしました。開いたページの「削除パスワード」に貼って消してください')
+                      }
+                      props.onOpen(d.url)
+                    },
+                  },
+                ]
+              if (d?.kind === 'api')
+                return [
+                  {
+                    label: `${d.host} から消す`,
                     icon: 'delete',
                     danger: true,
                     onClick: () => {
@@ -267,7 +289,8 @@ function MobileUploadHistory(props: Props) {
                     },
                   },
                 ]
-              : []),
+              return []
+            })(),
             {
               label: '履歴から消す(置き場のファイルは消えません)',
               icon: 'playlist_remove',
@@ -289,8 +312,8 @@ function UploadTile(props: { upload: UploadRecord; onOpen: () => void; onMenu: (
   return (
     <button type="button" {...longPress} onClick={props.onOpen} className="relative aspect-square bg-c-surface3 overflow-hidden rounded-md active:opacity-80">
       <img src={props.upload.url} alt="" loading="lazy" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
-      {!props.upload.withAccount && (
-        <span className="absolute bottom-1 left-1 px-1 rounded bg-black/60 text-white text-[9px] leading-tight">匿名</span>
+      {!uploadDeletion(props.upload.deleteUrl) && (
+        <span className="absolute bottom-1 left-1 px-1 rounded bg-black/60 text-white text-[9px] leading-tight">消せない</span>
       )}
     </button>
   )

@@ -2552,7 +2552,7 @@ export default function ThreadView(props: Props) {
     onImage: (urls: string[], index: number) => setLightbox({ urls, index }),
     uploader: {
       maxDimension: settings.uploadMaxDimension,
-      userhash: settings.catboxUserhash.trim() || undefined,
+      tadaupAuth: settings.tadaupAuth.trim() || undefined,
       host: settings.uploadHost,
       imgbbApiKey: settings.imgbbApiKey.trim() || undefined,
       imgurClientId: settings.imgurClientId.trim() || undefined,

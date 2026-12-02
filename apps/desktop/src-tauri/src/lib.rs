@@ -20,7 +20,6 @@ mod save_name;
 mod sql_batch;
 mod sync_http;
 mod sync_key;
-mod web_upload;
 #[cfg(desktop)]
 mod window_state;
 mod link_panel;
@@ -868,8 +867,6 @@ pub fn run() {
             sync_key::sync_key_clear,
             chosen_paths::pick_save_path,
             chosen_paths::pick_open_path,
-            web_upload::open_web_upload,
-            web_upload::close_web_upload,
             link_panel::open_link_panel,
             link_panel::move_link_panel,
             link_panel::close_link_panel,

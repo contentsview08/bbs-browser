@@ -108,6 +108,8 @@ fun ImageViewer(urls: List<String>, start: String, onClose: () -> Unit, posts: L
     // 開いた直後は画像を広く見せるため、本文の帯は出さない(たたくと出る)
     var caption by remember { mutableStateOf(false) }
     var sheet by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf<String?>(null) }
+    confirmDelete?.let { u -> DeleteUploadDialog(u) { confirmDelete = null } }
     var notice by remember { mutableStateOf<String?>(null) }
     /** 保存中は次の保存を受け付けない(続けて長押ししても二重に保存しない) */
     var saving by remember { mutableStateOf(false) }
@@ -228,8 +230,12 @@ fun ImageViewer(urls: List<String>, start: String, onClose: () -> Unit, posts: L
                         save(url)
                     }
                     SheetRow(Icons.Filled.Link, "URL をコピー") { sheet = false; copyText(context, url); notice = "URL をコピーしました" }
-                    // 自分が上げた画像(imgbb)なら、置き場の削除ページを開ける(消すのはそのページの上で)
-                    ImageActions.deletePageOf(url)?.let { d -> SheetRow(Icons.Filled.Delete, "置き場の削除ページを開く") { sheet = false; ImageActions.openDeletePage(d) } }
+                    // 自分が上げた画像は置き場からも消せる(Pixhost・imgur はアプリから。imgbb・ただのうｐろだ は削除ページで)
+                    when (val d = ImageActions.deletionOf(url)) {
+                        is io.github.contentsview08.obb.data.Uploader.Deletion.Api -> SheetRow(Icons.Filled.Delete, "${d.host} から消す") { sheet = false; confirmDelete = url }
+                        is io.github.contentsview08.obb.data.Uploader.Deletion.Page -> SheetRow(Icons.Filled.Delete, "置き場の削除ページを開く(${d.host})") { sheet = false; ImageActions.openDeletePage(d) }
+                        null -> {}
+                    }
                     SheetRow(Icons.AutoMirrored.Filled.OpenInNew, "ブラウザで開く") { sheet = false; openExternal(context, url, prefs.openLinksInApp) }
                     // 画像の URL を渡すだけで、画像そのものは送らない
                     SheetRow(Icons.Filled.ImageSearch, "画像で検索(Google レンズ)") {

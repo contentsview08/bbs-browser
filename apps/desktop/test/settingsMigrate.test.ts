@@ -66,8 +66,11 @@ describe('migrateValues: やめた値を今の値に読み替える', () => {
   })
 
   it('やめたアップロード先は既定に。今のものはそのまま', () => {
-    expect(migrateValues({ uploadHost: '0x0' as never }).uploadHost).toBe(DEFAULT_UPLOAD_HOST)
-    expect(migrateValues({ uploadHost: 'catbox' }).uploadHost).toBe('catbox')
+    expect(migrateValues({ uploadHost: '0x0' as never, uploadHostChosen: true }).uploadHost).toBe(DEFAULT_UPLOAD_HOST)
+    expect(migrateValues({ uploadHost: 'catbox' as never, uploadHostChosen: true }).uploadHost).toBe(DEFAULT_UPLOAD_HOST)
+    expect(migrateValues({ uploadHost: 'imgur', uploadHostChosen: true }).uploadHost).toBe('imgur')
+    // 自分で選んでいない人は、前の上げ先が何であっても既定(Pixhost)へ
+    expect(migrateValues({ uploadHost: 'imgur' }).uploadHost).toBe(DEFAULT_UPLOAD_HOST)
   })
 
   it('スレ表示の ←↑「タブを閉じる」は「ログを削除して閉じる」に。ほかの割り当ては残す', () => {

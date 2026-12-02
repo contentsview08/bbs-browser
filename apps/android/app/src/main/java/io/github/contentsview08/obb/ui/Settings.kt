@@ -1000,7 +1000,7 @@ private fun WritePage(vm: AppViewModel) {
     Group("定型文", note = "レスを長押しすると「「草」とすぐ書き込む」のように、その言葉を >>番号 付きですぐ書き込めます") {
         EditableWordList(p.quickPhrases, "定型文", "定型文を足す", "定型文はありません", sortable = true) { p.quickPhrases = it }
     }
-    if (LocalAdvanced.current) Group("画像のアップロード", note = "画像を置き場に上げて、本文に URL を入れます。上げた画像は誰でも見られ、このアプリからは置き場から消せません(imgbb は履歴の長押しから削除ページを開けます)。撮影場所などの情報(EXIF)は描き直して取り除きます。hono-bbs の板では、いつもその掲示板の置き場に上げます。「サイトの画面」の上げ先は、画像を押すとそのサイトの画面が開き、上げたリンクを本文に入れます") {
+    if (LocalAdvanced.current) Group("画像のアップロード", note = "画像を置き場に上げて、本文に URL を入れます。上げた画像は誰でも見られ、このアプリからは置き場から消せません(imgbb は履歴の長押しから削除ページを開けます)。撮影場所などの情報(EXIF)は描き直して取り除きます。hono-bbs の板では、いつもその掲示板の置き場に上げます。「サイトの画面」の上げ先は、画像を押すとそのサイトの画面が開き、上げたリンクを本文に入れますimgur・imgbb・catbox・imgbox は各サービスの商標で、OBB はどのサービスとも提携・承認の関係にありません。") {
         ChoiceRow(
             "上げ先", p.uploadHost,
             io.github.contentsview08.obb.data.Uploader.HOSTS.map { h -> h.key to "${h.name}(${if (h.kind == "web") "サイトの画面" else "API"})・${h.note}" },
@@ -1645,6 +1645,9 @@ private fun AboutPage(vm: AppViewModel, open: (String) -> Unit) {
     }
     Group("ライセンス", note = "このアプリに入っているオープンソースのソフトウェアと、そのライセンスを見られます") {
         ActionRow("使っているソフトウェア") { open("licenses") }
+    }
+    Group("商標") {
+        Text("5ちゃんねる・エッヂ・ふたば・したらば・まちBBS、imgur・imgbb・catbox・imgbox は各サービスの商標で、OBB はどのサービスとも提携・承認の関係にありません。OBB は個人が作っている無料のアプリです", Modifier.padding(horizontal = 16.dp, vertical = 12.dp), color = Palette.textMuted, fontSize = 13.sp, lineHeight = 19.sp)
     }
     Group {
         InfoRow("名前", "OBB(Open BBS Browser)")

@@ -80,7 +80,7 @@ export function UploadTab({ settings: s, update }: Pick<SettingsProps, 'settings
   const registered = (h: (typeof UPLOAD_HOSTS)[number]) => (h.setting ? s[h.setting].trim() !== '' : false)
   return (
     <>
-      <Section title="上げ先" note="書き込み欄の画像ボタン・貼り付け・ドラッグで画像を置き場に上げ、本文に URL を入れます。上げた画像は誰でも見られます。hono-bbs の板では、いつもその掲示板の置き場に上げます。「サイトの画面」は、画像ボタンを押すとそのサイトの画面が開き、そこで上げたリンクを本文に入れます。「API」は、キーを登録すると画像ボタンからそのまま上げます">
+      <Section title="上げ先" note="書き込み欄の画像ボタン・貼り付け・ドラッグで画像を置き場に上げ、本文に URL を入れます。上げた画像は誰でも見られます。hono-bbs の板では、いつもその掲示板の置き場に上げます。「サイトの画面」は、画像ボタンを押すとそのサイトの画面が開き、そこで上げたリンクを本文に入れます。「API」は、キーを登録すると画像ボタンからそのまま上げますimgur・imgbb・catbox・imgbox は各サービスの商標で、OBB はどのサービスとも提携・承認の関係にありません。">
         <div className="divide-y divide-c-border border border-c-border rounded-[var(--card-radius)]">
           {UPLOAD_HOSTS.map((h) => {
             const on = s.uploadHost === h.key

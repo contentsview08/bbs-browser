@@ -300,6 +300,8 @@ private fun PastRow(
     archived: Boolean = false, own: String? = null, ownNo: Int? = null, checked: Boolean? = null,
     /** 読んだスレ(未読なし)のスレタイを薄くするか。閲覧履歴では読んだものが混ざるので薄くし、お気に入り・未読ではほとんど読んだものなので薄くしない */
     dimRead: Boolean = true,
+    /** お気に入りのスレ(細かい色「お気に入りのスレのスレタイ」を選んでいればその色で) */
+    favorite: Boolean = false,
     onLongClick: ((androidx.compose.ui.geometry.Rect?) -> Unit)? = null, onClick: (() -> Unit)? = null,
 ) = WithoutBaseFont {
     // のぞく窓をこの行の位置から広げる
@@ -318,7 +320,7 @@ private fun PastRow(
         // 字を小さくしたら余白も一緒に狭く(スレ一覧の行と同じ)
         Column(Modifier.weight(1f).padding(start = (13 * k).dp, end = (12 * k).dp, top = (10 * k).dp, bottom = (10 * k).dp)) {
             Text(
-                t.title.ifEmpty { t.key }, color = if (unread > 0 || !dimRead) Palette.textStrong else Palette.threadReadTitle, fontSize = (15 * k).sp, lineHeight = (20 * k).sp,
+                t.title.ifEmpty { t.key }, color = (if (favorite) Palette.threadFavTitle else null) ?: if (unread > 0 || !dimRead) Palette.textStrong else Palette.threadReadTitle, fontSize = (15 * k).sp, lineHeight = (20 * k).sp,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = if (unread > 0) FontWeight.SemiBold else FontWeight.Normal,
             )
             if (own != null) Row(Modifier.padding(top = (5 * k).dp), verticalAlignment = Alignment.Top) {
@@ -390,6 +392,8 @@ fun ThreadEntryList(vm: AppViewModel, tab: String, entries: List<HistoryEntry>, 
     var selected by remember(tab) { mutableStateOf(emptySet<String>()) }
     var confirmDel by remember(tab) { mutableStateOf(false) }
     val picked = remember(shown, selected) { shown.filter { it.thread.id in selected }.map { it.thread } }
+    // お気に入りのスレ(閲覧・未読のタブに混ざっているものも、お気に入りのスレタイの色で)
+    val favIds = remember(vm.favThreads) { vm.favThreads.map { it.thread.id }.toSet() }
     fun stopSelecting() { selecting = false; selected = emptySet() }
     androidx.activity.compose.BackHandler(enabled = selecting) { stopSelecting() }
     if (confirmDel) ConfirmDeleteDialog(vm.prefs, count = picked.size, onDelete = { vm.deleteLogsOf(picked); stopSelecting() }) { confirmDel = false }
@@ -439,9 +443,10 @@ fun ThreadEntryList(vm: AppViewModel, tab: String, entries: List<HistoryEntry>, 
                 ).joinToString(" ・ ")
                 val id = h.thread.id
                 fun toggle() { selected = if (id in selected) selected - id else selected + id }
-                if (selecting) PastRow(vm, h.thread, meta, total, unread, archived = remote == -1, checked = id in selected, dimRead = dim, onLongClick = { toggle() }, onClick = { toggle() })
+                val fav = tab == "fav" || id in favIds
+                if (selecting) PastRow(vm, h.thread, meta, total, unread, archived = remote == -1, checked = id in selected, dimRead = dim, favorite = fav, onLongClick = { toggle() }, onClick = { toggle() })
                 // のぞく窓が掲示板で分かったレス数を使えるように(新着を取りに行くかの目安)
-                else PastRow(vm, h.thread, meta, total, unread, archived = remote == -1, dimRead = dim, onLongClick = { from -> Haptics.longPress(hv); menuFor = PeekTarget(h.thread, from, knownCount = total) })
+                else PastRow(vm, h.thread, meta, total, unread, archived = remote == -1, dimRead = dim, favorite = fav, onLongClick = { from -> Haptics.longPress(hv); menuFor = PeekTarget(h.thread, from, knownCount = total) })
             }
             item { Spacer(Modifier.navigationBarsPadding()) }
         }}

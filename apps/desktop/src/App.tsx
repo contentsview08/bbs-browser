@@ -83,7 +83,7 @@ import { HISTORY_LIST_TABS, NOTIFICATION_LOG_MAX, NOTIFY_KIND_BY_ICON, COLOR_SCH
 import type { PaletteItem } from './components/CommandPalette'
 import { useNarrow } from './hooks/useNarrow'
 import { useEvent } from './hooks/useEvent'
-import { setUploadLookup } from './utils/uploadIndex'
+import { ownUploadDeleteUrl, setOwnUploads, setUploadLookup } from './utils/uploadIndex'
 import { useViewState } from './hooks/useViewState'
 import { canBack, canForward, forget, nextAfterClose, selectQuietly, showList, showThread, step, updateNearest } from './utils/viewState'
 import { useAccounts } from './hooks/useAccounts'
@@ -113,7 +113,7 @@ import { favUnread, threadUnread, treeFreshFrom, unreadCount } from './utils/unr
 import { backgroundError } from './utils/backgroundError'
 import { applyPresets } from './presets'
 import { backupDatabase, restoreDatabase } from './host/backup'
-import { deleteUpload, type UploadedFile } from './host/uploader'
+import { deleteUpload, uploadDeletion, type UploadedFile } from './host/uploader'
 import { clearCookies } from './host/postCookies'
 import LinkPanelFrame from './components/LinkPanelFrame'
 import { setSavePlaceLookup } from './host/saveImage'
@@ -2912,7 +2912,21 @@ export default function App() {
       confirmDeleteLogs([id], [], { stayOnList: true, after: returnToList })
     }),
     uploaded: useEvent((u: UploadedFile) => {
-      if (store) void new UserOps(store).uploadAdd(u).catch(backgroundError('アップロード履歴の保存'))
+      if (store) void new UserOps(store).uploadAdd(u).then(refreshOwnUploads).catch(backgroundError('アップロード履歴の保存'))
+    }),
+    // サムネイルの右クリック「置き場から消す」: API で消せるものは確かめてから消す。削除ページのものは(削除パスをコピーして)開く
+    deleteUpload: useEvent((url: string) => {
+      const d = uploadDeletion(ownUploadDeleteUrl(url))
+      if (!d) return
+      if (d.kind === 'page') {
+        if (d.pass) {
+          void navigator.clipboard.writeText(d.pass)
+          notify({ icon: 'content_copy', title: '削除パスをコピーしました', body: '開いたページの「削除パスワード」に貼って消してください' })
+        }
+        void openUrl(d.url)
+        return
+      }
+      setUploadDeleteConfirm({ url, host: d.host })
     }),
     openNextUnread: useEvent(() => {
       const next = nextUnreadRef.current
@@ -2990,11 +3004,18 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store, settings.boardMeta, favorites])
   const imageSaveTo = useMemo(() => ({ dir: settings.imageSaveDir, pattern: settings.imageSaveName }), [settings.imageSaveDir, settings.imageSaveName])
-  // 同じ画像をもう一度貼ったら上げない(アップロード履歴の hash で引く。utils/uploadIndex)
+  // 同じ画像をもう一度貼ったら上げない(アップロード履歴の hash で引く。utils/uploadIndex)。自分が上げた画像の写しも(右クリックで消すため)
+  const refreshOwnUploads = useEvent(async () => {
+    if (!store) return setOwnUploads([])
+    setOwnUploads(await store.listUploads(2000))
+  })
   useEffect(() => {
     setUploadLookup(store ? (h) => store.findUploadByHash(h) : undefined)
+    void refreshOwnUploads()
     return () => setUploadLookup(undefined)
-  }, [store])
+  }, [store, refreshOwnUploads])
+  /** サムネイルの右クリックから、置き場(Pixhost・imgur)の画像を消す前の確かめ */
+  const [uploadDeleteConfirm, setUploadDeleteConfirm] = useState<{ url: string; host: string }>()
 
   const historyStates = useMemo(() => new Map(history?.map((h) => [threadId(h.thread), h as ThreadState])), [history])
   /** 板の URL → 画面に出す名前(別名 → お気に入り板の名前 → URL の最後) */
@@ -3506,11 +3527,13 @@ export default function App() {
             await deleteUpload(u.deleteUrl, { imgurClientId: settings.imgurClientId })
             await new UserOps(store).uploadRemove(url)
             setUploads(await store.listUploads())
+            void refreshOwnUploads()
           }}
           onForget={async (url) => {
             if (!store) return
             await new UserOps(store).uploadRemove(url)
             setUploads(await store.listUploads())
+            void refreshOwnUploads()
           }}
           onClose={() => setUploads(undefined)}
         />
@@ -3546,6 +3569,28 @@ export default function App() {
           onOpen={(url) => {
             setUrlPrompt(undefined)
             void openUrlInApp(url)
+          }}
+        />
+      )}
+      {uploadDeleteConfirm && (
+        <ConfirmDialog
+          title={`${uploadDeleteConfirm.host} から消す`}
+          message="置き場からも消えるので、貼ったスレからも見られなくなります。元に戻せません。"
+          okLabel="消す"
+          onClose={(ok) => {
+            const { url, host } = uploadDeleteConfirm
+            setUploadDeleteConfirm(undefined)
+            if (!ok || !store) return
+            const deleteUrl = ownUploadDeleteUrl(url)
+            if (!deleteUrl) return
+            void deleteUpload(deleteUrl, { imgurClientId: settings.imgurClientId })
+              .then(async () => {
+                await new UserOps(store).uploadRemove(url)
+                await refreshOwnUploads()
+                if (uploads) setUploads(await store.listUploads())
+                notify({ icon: 'delete', title: `${host} から消しました` })
+              })
+              .catch((e: unknown) => notify({ icon: 'error', title: '消せませんでした', body: e instanceof Error ? e.message : String(e) }))
           }}
         />
       )}

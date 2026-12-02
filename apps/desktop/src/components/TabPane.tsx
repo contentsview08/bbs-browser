@@ -46,6 +46,8 @@ export interface Tab {
 export interface TabEvents {
   /** 短い知らせ(画像を保存した、など) */
   notice?: (n: { icon: string; title: string; body?: string }) => void
+  /** 自分が上げた画像を置き場から消す(サムネイルの右クリック) */
+  deleteUpload?: (url: string) => void
   savePosition: (id: string, pos: ScrollPosition) => void
   markRead: (t: ThreadSummary, no: number) => void
   refresh: () => void
@@ -233,6 +235,7 @@ function TabPane({
       onOpenInBrowser={onOpenInBrowser}
       onUrl={ev.openUrl}
       onNotice={ev.notice}
+      onDeleteUpload={ev.deleteUpload}
       onAddNg={ev.addNg}
       onRemoveNg={ev.removeNg}
       onEditNg={ev.editNg}

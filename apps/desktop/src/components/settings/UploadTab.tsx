@@ -111,7 +111,7 @@ export function UploadTab({ settings: s, update }: Pick<SettingsProps, 'settings
         <ul className="mt-2 text-[11px] text-c-text-muted leading-relaxed list-disc pl-4 space-y-0.5">
           <li>Pixhost に上げられない動画と 10MB を超える画像は、ただのうｐろだに上げます(上げたときに知らせます)</li>
           <li>成人向けの画像は、上げる前の確かめで「成人向けの画像として上げる」を付けてください(Pixhost・ただのうｐろだ の決まりで分類します)</li>
-          <li>Pixhost と imgur に上げた画像は、アップロード履歴から置き場ごと消せます。ただのうｐろだ と imgbb は削除ページを開いて消します</li>
+          <li>Pixhost と imgur に上げた画像は、アップロード履歴やサムネイルの右クリックから置き場ごと消せます。ただのうｐろだ と imgbb は削除ページを開いて消します(ただのうｐろだ は削除パスをコピーしてから開きます)</li>
         </ul>
       </Section>
       <Section advanced title="上げる前に" note="JPEG・PNG・WebP は描き直して、位置情報など(EXIF)をいつも取り除きます。GIF と動画は描き直すとアニメが崩れるので、そのまま上げます">

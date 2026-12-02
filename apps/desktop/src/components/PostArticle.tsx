@@ -91,6 +91,9 @@ export interface PostHandlers extends BodyHandlers {
   onSaveImage?: (url: string, post: Post) => void
   /** PC: サムネイルの右クリック「再読み込み」。手元に置いた画像を消して取り直す */
   onRemoveCache?: (url: string) => void
+  /** PC: 自分が上げた画像を置き場から消す(サムネイルの右クリック)。label は項目の言葉(「Pixhost から消す」「置き場の削除ページを開く」)。自分の画像でなければ undefined */
+  uploadDeleteLabel?: (url: string) => string | undefined
+  onDeleteUpload?: (url: string) => void
   /** レスの共有の小項目 */
   shareOf?: (post: Post) => MenuItem[]
   /** 自分の書き込みを消す。消せない掲示板は undefined */
@@ -610,6 +613,11 @@ function PostArticle(props: Props) {
     ...(handlers.onSaveImage ? [{ label: '保存', icon: 'download', onClick: () => handlers.onSaveImage!(url, post) }] : []),
     { label: 'URL をコピー', icon: 'link', onClick: () => copy(url) },
     ...(handlers.onRemoveCache ? [{ label: '再読み込み', icon: 'refresh', onClick: () => handlers.onRemoveCache!(url) }] : []),
+    // 自分が上げた画像は、置き場からも消せる(Pixhost・imgur は API で。ただのうｐろだ・imgbb は削除ページを開いて)
+    ...((): MenuItem[] => {
+      const label = handlers.onDeleteUpload && handlers.uploadDeleteLabel?.(url)
+      return label ? [{ label, icon: 'delete_forever', iconColor: 'var(--c-heat-very-hot)', onClick: () => handlers.onDeleteUpload!(url) }] : []
+    })(),
     ...(handlers.onOpenExternal
       ? [
           { label: 'ブラウザで開く', icon: 'open_in_browser', onClick: () => handlers.onOpenExternal!(url) },

@@ -19,8 +19,8 @@ class UploaderTest {
     }
 
     @Test fun old_hosts_fall_back_to_default() {
-        for (v in listOf("catbox", "imgur-web", "imgbox-web", "imgbb-web", "0x0", null, "")) assertEquals(v, "pixhost", Uploader.migrateHost(v))
-        assertEquals("tadaup", Uploader.migrateHost("tadaup"))
+        for (v in listOf("catbox", "imgur-web", "imgbox-web", "imgbb-web", "0x0", null, "")) assertEquals(v, "tadaup", Uploader.migrateHost(v))
+        assertEquals("pixhost", Uploader.migrateHost("pixhost"))
         assertEquals("imgur", Uploader.migrateHost("imgur"))
     }
 
@@ -28,6 +28,9 @@ class UploaderTest {
         val px = Uploader.deletionOf("https://api.pixhost.cc/management/AbC123xyz")
         assertTrue(px is Uploader.Deletion.Api && px.host == "Pixhost")
         assertTrue(Uploader.deletionOf("https://api.pixhost.to/management/AbC123xyz/") is Uploader.Deletion.Api)
+        // manage_url の形は公開されていないので、Pixhost のどのドメインでも API で消す
+        assertTrue(Uploader.deletionOf("https://pixhost.cc/manage/AbC123xyz") is Uploader.Deletion.Api)
+        assertTrue(Uploader.deletionOf("https://img1.pixhost.cc/images/1/a.jpg") is Uploader.Deletion.Api)
         val im = Uploader.deletionOf("https://api.imgur.com/3/image/d3l3t3h4sh")
         assertTrue(im is Uploader.Deletion.Api && im.host == "imgur")
         val td = Uploader.deletionOf("https://tadaup.jp/022112141821995/#delete_pass=k9Qm2xWp") as Uploader.Deletion.Page

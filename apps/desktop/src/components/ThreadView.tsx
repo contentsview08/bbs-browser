@@ -5,6 +5,8 @@
 // - 書き込み欄は下か右に置き、境界をドラッグして大きさを変えられる
 
 import { removeMediaCache, saveImage, type SaveThread } from '../host/saveImage'
+import { uploadDeletion } from '../host/uploader'
+import { ownUploadDeleteUrl } from '../utils/uploadIndex'
 import { THUMB_RELOAD_EVENT } from './MediaFailed'
 import { countIconKeys, iconKeyOf, watchoiOf } from '../utils/watchoi'
 import { isMobile } from '../utils/platform'
@@ -116,6 +118,8 @@ interface Props {
   onUrl: (url: string) => void
   /** 短い知らせ(画像を保存した、など)。なければ出さない */
   onNotice?: (n: { icon: string; title: string; body?: string }) => void
+  /** 自分が上げた画像を置き場から消す(サムネイルの右クリック。App が確かめて消す) */
+  onDeleteUpload?: (url: string) => void
   onAddNg: (rule: NgRule) => void
   onRemoveNg?: (rules: NgRule[]) => void
   onEditNg?: (rule: NgRule, values: Partial<Record<NgTarget, string>>) => void
@@ -2160,6 +2164,12 @@ export default function ThreadView(props: Props) {
             (e: unknown) => props.onNotice?.({ icon: 'error', title: '読み直せませんでした', body: e instanceof Error ? e.message : String(e) }),
           )
         },
+        // 自分が上げた画像の右クリック「置き場から消す」。消す手立ては置き場で違う(host/uploader.ts の uploadDeletion)
+        uploadDeleteLabel: (url) => {
+          const d = uploadDeletion(ownUploadDeleteUrl(url))
+          return d?.kind === 'api' ? `${d.host} から消す` : d?.kind === 'page' ? `置き場の削除ページを開く(${d.host})` : undefined
+        },
+        onDeleteUpload: props.onDeleteUpload,
         toNo: (n: number) => d().resolveAnchor(n),
         urls: { shorten: settings.urlShorten, omitImages: settings.urlShorten, collapseImageRuns: settings.urlShorten },
         // ID ごとの色は配色の明るさで変える。LINE ライトの LINE 風は空色の地なので、白っぽい字に合う淡い色(スマホのアプリと同じ)

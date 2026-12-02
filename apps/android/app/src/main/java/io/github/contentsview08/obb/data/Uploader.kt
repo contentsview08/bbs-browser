@@ -17,8 +17,8 @@ import java.io.ByteArrayOutputStream
  * 画像のアップロード(PC 版の host/uploader.ts・hono-bbs の web と同じ考え方)。上げ先は板で決める:
  * - hono-bbs の板: その掲示板の画像の置き場(web の書き込み欄と同じ。受け付け → 置き場へ送る → 確定。Turnstile は書き込みと同じつなぎの Cookie)
  * - ほかの板: 設定の上げ先(uploadHost)。どれも、その置き場が公開している API だけを使う(サイトの画面を自動で操作しない。規約で禁じられている):
- *   - Pixhost(既定。https://api.pixhost.to/ の API v2。鍵なし。規約 7 条が API からの利用を認め、削除も API にある)。画像だけ・10MB まで
- *   - tadaup(ただのうｐろだ。https://tadaup.jp/api/ の公開 API。鍵は仕様ページで配られている共通のもの。画像・動画・音声 100MB まで。削除はページで)
+ *   - tadaup(既定。ただのうｐろだ。https://tadaup.jp/api/ の公開 API。鍵は仕様ページで配られている共通のもの。画像・動画・音声 100MB まで。削除はページで)
+ *   - Pixhost(https://api.pixhost.to/ の API v2。鍵なし。規約 7 条が API からの利用を認め、削除も API にある)。画像だけ・10MB まで
  *   - imgur(https://api.imgur.com)は利用者が登録した Client-ID、imgbb(https://api.imgbb.com)は利用者が登録した API キーで使う
  *   Pixhost に上げられないもの(動画・10MB 超)は tadaup に回す(routeHost)
  * どこに上げても、返ってきた URL を開いて画像が返るかを確かめる(verify)。
@@ -77,12 +77,12 @@ object Uploader {
         }
     }
 
-    const val DEFAULT_HOST = "pixhost"
+    const val DEFAULT_HOST = "tadaup"
     /** 上げ先(設定に出す並び・言葉。PC 版の UPLOAD_HOSTS と同じ)。setting は登録する鍵の名前(なければ登録なしで上げられる) */
     data class HostDef(val key: String, val name: String, val note: String, val setting: String? = null)
     val HOSTS = listOf(
-        HostDef("pixhost", "Pixhost", "登録なし。画像だけ(10MB まで)。消えない。アプリから消せる"),
-        HostDef("tadaup", "ただのうｐろだ", "登録なし。画像・動画(100MB まで)。残る期間の決まりはない。削除はページで"),
+        HostDef("tadaup", "ただのうｐろだ", "登録なし。画像・動画(100MB まで)。国内。削除はページで(削除パスをコピーして開く)"),
+        HostDef("pixhost", "Pixhost", "登録なし。画像だけ(10MB まで)。消えない。アプリから消せる。動画はただのうｐろだへ"),
         HostDef("imgur", "imgur", "Client-ID を登録して使う。画像・動画。アプリから消せる", "Client-ID"),
         HostDef("imgbb", "imgbb", "API キーを登録して使う。画像だけ。削除はページで", "API キー"),
     )
@@ -213,7 +213,8 @@ object Uploader {
         class Api(host: String) : Deletion(host)
         class Page(host: String, val url: String, val pass: String? = null) : Deletion(host)
     }
-    private val PIXHOST_MANAGE = Regex("^https://api\\.(?:pixhost\\.(?:to|cc)|pixho\\.st)/management/[^/?#]+/?$")
+    /** Pixhost のドメイン(manage_url の形は公開されていないので、Pixhost のどのドメインでも「最後の区切りがトークン」として扱う。Pixhost の delete_url は manage_url だけ) */
+    private val PIXHOST_MANAGE = Regex("^https://(?:[a-z0-9-]+\\.)*(?:pixhost\\.(?:to|cc)|pixho\\.st)/.*")
     private val IMGUR_DELETE = Regex("^https://api\\.imgur\\.com/3/image/[^/?#]+$")
     private val TADAUP_PAGE = Regex("^(https://tadaup\\.jp/[^#]*)#delete_pass=([^&#]+)$")
     fun deletionOf(deleteUrl: String?): Deletion? {
@@ -233,7 +234,8 @@ object Uploader {
         val d = deletionOf(deleteUrl) as? Deletion.Api ?: throw UploadException("この置き場は、削除ページで消します")
         val res = try {
             if (d.host == "Pixhost") {
-                val token = deleteUrl.trimEnd('/').substringAfterLast('/')
+                // トークンは manage_url の最後の区切り(? や # の前)
+                val token = deleteUrl.substringBefore('?').substringBefore('#').trimEnd('/').substringAfterLast('/')
                 Http.postForm("$PIXHOST/management/${java.net.URLEncoder.encode(token, "UTF-8")}/delete", ByteArray(0), mapOf("Accept" to "application/json"))
             } else {
                 if (imgurClientId.isBlank()) throw UploadException("imgur の Client-ID が登録されていません(設定 → 書き込み → 画像のアップロード)")

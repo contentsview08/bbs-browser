@@ -1,5 +1,6 @@
-// 上げた画像の「同じ画像ならもう一度上げない」ための引き当て。
-// App が DB(アップロード履歴の hash 列)を結び付け、useMediaInput が上げる前に引く(部品に DB を渡して回さなくて済むように、ここに置く)
+// 上げた画像の引き当て(部品に DB を渡して回さなくて済むように、ここに置く):
+// - 「同じ画像ならもう一度上げない」: App が DB(アップロード履歴の hash 列)を結び付け、useMediaInput が上げる前に引く
+// - 「自分が上げた画像か(置き場から消す URL)」: App が履歴を写しておき、サムネイルの右クリック(PostArticle)が同期で引く
 
 let lookup: ((hash: string) => Promise<string | undefined>) | undefined
 
@@ -25,4 +26,18 @@ export async function hashFile(file: File): Promise<string | undefined> {
   } catch {
     return undefined
   }
+}
+
+/** 自分が上げた画像(URL → 置き場から消す URL)。App が履歴を読んで写し、上げた・消したときに写し直す */
+let own = new Map<string, string | undefined>()
+export function setOwnUploads(list: { url: string; deleteUrl?: string }[]) {
+  own = new Map(list.map((u) => [u.url, u.deleteUrl]))
+}
+/** 自分が上げた画像なら true(消す URL がなくても) */
+export function isOwnUpload(url: string): boolean {
+  return own.has(url)
+}
+/** 自分が上げた画像の、置き場から消す URL(なければ undefined) */
+export function ownUploadDeleteUrl(url: string): string | undefined {
+  return own.get(url)
 }

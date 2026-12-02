@@ -58,7 +58,7 @@ export interface UploadOptions {
 }
 
 /**
- * 上げ先。どれも API で上げる。既定は Pixhost(鍵なし・残る・削除も API)。
+ * 上げ先。どれも API で上げる。既定は ただのうｐろだ(鍵なし・動画も・国内)。
  * Pixhost に上げられないもの(動画・10MB 超)は tadaup に回す(routeHost)
  */
 export type UploadHost = 'pixhost' | 'tadaup' | 'imgur' | 'imgbb'
@@ -72,12 +72,12 @@ export interface UploadHostDef {
 }
 /** 設定に出す上げ先(スマホ版の設定と同じ並び・言葉) */
 export const UPLOAD_HOSTS: UploadHostDef[] = [
-  { key: 'pixhost', name: 'Pixhost', note: '登録なし。画像だけ(10MB まで)。消えない。アプリから消せる' },
-  { key: 'tadaup', name: 'ただのうｐろだ(tadaup)', note: '登録なし。画像・動画(100MB まで)。残る期間の決まりはない。削除はページで' },
+  { key: 'tadaup', name: 'ただのうｐろだ(tadaup)', note: '登録なし。画像・動画(100MB まで)。国内。削除はページで(削除パスをコピーして開く)' },
+  { key: 'pixhost', name: 'Pixhost', note: '登録なし。画像だけ(10MB まで)。消えない。アプリから消せる。動画はただのうｐろだへ' },
   { key: 'imgur', name: 'imgur', setting: 'imgurClientId', settingName: 'Client-ID', note: 'Client-ID を登録して使う。画像・動画。アプリから消せる' },
   { key: 'imgbb', name: 'imgbb', setting: 'imgbbApiKey', settingName: 'API キー', note: 'API キーを登録して使う。画像だけ。削除はページで' },
 ]
-export const DEFAULT_UPLOAD_HOST: UploadHost = 'pixhost'
+export const DEFAULT_UPLOAD_HOST: UploadHost = 'tadaup'
 /** 今はない上げ先(catbox・サイトの画面で上げるもの・自動・0x0.st・uguu.se)の保存値は、既定に読み替える */
 export function migrateUploadHost(v: string | undefined): UploadHost {
   if (UPLOAD_HOSTS.some((h) => h.key === v)) return v as UploadHost
@@ -386,9 +386,12 @@ export async function uploadMedia(file: File, options: UploadOptions): Promise<U
  * - page: 置き場の削除ページを開いて消す(imgbb の delete_url・tadaup の投稿ページ。tadaup は削除パスを一緒に渡す)
  */
 export type UploadDeletion = { kind: 'api'; host: 'Pixhost' | 'imgur' } | { kind: 'page'; host: string; url: string; pass?: string }
+/** Pixhost のドメイン(manage_url の形は公開されていないので、Pixhost のどのドメインでも「最後の区切りがトークン」として扱う) */
+const PIXHOST_HOST = /^https:\/\/(?:[a-z0-9-]+\.)*(?:pixhost\.(?:to|cc)|pixho\.st)\//
 export function uploadDeletion(deleteUrl: string | undefined): UploadDeletion | undefined {
   if (!deleteUrl) return undefined
-  if (/^https:\/\/api\.(?:pixhost\.(?:to|cc)|pixho\.st)\/management\/[^/?#]+\/?$/.test(deleteUrl)) return { kind: 'api', host: 'Pixhost' }
+  // Pixhost の delete_url は上げたときの manage_url だけなので、Pixhost のドメインならアプリから消せる
+  if (PIXHOST_HOST.test(deleteUrl)) return { kind: 'api', host: 'Pixhost' }
   if (/^https:\/\/api\.imgur\.com\/3\/image\/[^/?#]+$/.test(deleteUrl)) return { kind: 'api', host: 'imgur' }
   const tadaup = /^(https:\/\/tadaup\.jp\/[^#]*)#delete_pass=([^&#]+)$/.exec(deleteUrl)
   if (tadaup) return { kind: 'page', host: 'ただのうｐろだ', url: tadaup[1], pass: tadaup[2] }
@@ -407,7 +410,8 @@ export async function deleteUpload(deleteUrl: string, o: { imgurClientId?: strin
   let res: Response
   try {
     if (d.host === 'Pixhost') {
-      const token = deleteUrl.replace(/\/$/, '').split('/').pop()!
+      // トークンは manage_url の最後の区切り(? や # の前)
+      const token = deleteUrl.split(/[?#]/)[0].replace(/\/+$/, '').split('/').pop()!
       res = await fetch(`${PIXHOST}/management/${encodeURIComponent(token)}/delete`, { method: 'POST', headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' } })
     } else {
       const clientId = o.imgurClientId?.trim()

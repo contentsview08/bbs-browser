@@ -507,7 +507,7 @@ class Prefs(context: Context) {
     // 画像のアップロード(上げ先が選んであれば使える。EXIF はいつも取り除く)
     /** 上げる前に縮める、長い辺の大きさ(px。0 なら縮めない) */
     var uploadMaxDimension by pref("uploadMaxDimension", 4096)
-    /** 画像の上げ先(data/Uploader.kt の HOSTS): pixhost(既定)/ tadaup / imgur / imgbb。hono-bbs の板は、いつもその掲示板の置き場 */
+    /** 画像の上げ先(data/Uploader.kt の HOSTS): tadaup(既定)/ pixhost / imgur / imgbb。hono-bbs の板は、いつもその掲示板の置き場 */
     var uploadHost by pref("uploadHost", Uploader.DEFAULT_HOST)
     /** 利用者が自分で上げ先を選んだ(0.1.18 で既定を Pixhost に改めたとき、選んでいない人の上げ先を既定へ戻すための印) */
     var uploadHostChosen by pref("uploadHostChosen", false)
@@ -517,8 +517,8 @@ class Prefs(context: Context) {
     var uploadAdult by pref("uploadAdult", false)
     init {
         // 0.1.18 で上げ先の既定を Pixhost に改めた(catbox・サイトの画面で上げるものはなくなった)。利用者が自分で選ぶまでは、前の上げ先が残っていても既定にする(1 度だけ)
-        if (!sp.contains("uploadHostChosen")) { uploadHost = Uploader.DEFAULT_HOST; uploadHostChosen = false }
-        else if (!Uploader.HOSTS.any { it.key == uploadHost }) uploadHost = Uploader.DEFAULT_HOST
+        // 選んでいない人は、既定が変わったときも付いてくる(PC の migrateValues と同じ)
+        if (!uploadHostChosen || !Uploader.HOSTS.any { it.key == uploadHost }) uploadHost = Uploader.DEFAULT_HOST
     }
     /** 画像の保存先の土台: pictures(ピクチャ)・download(ダウンロード) */
     var imageSaveBase by pref("imageSaveBase", "pictures")

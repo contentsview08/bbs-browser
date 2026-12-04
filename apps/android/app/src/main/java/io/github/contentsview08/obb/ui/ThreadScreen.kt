@@ -202,6 +202,8 @@ fun ThreadScreen(vm: AppViewModel, page: Page.Thread, modifier: Modifier = Modif
     /** 長押しで「AAとして表示」「文字列として表示」を選んだレス */
     var aaOverride by remember { mutableStateOf(mapOf<Int, Boolean>()) }
     var aaZoom by remember { mutableStateOf<Int?>(null) }
+    /** 「選んでコピー」で開いているレスの番号 */
+    var pickCopy by remember { mutableStateOf<Int?>(null) }
     var pinchLabel by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(pinchLabel) { if (pinchLabel != null) { delay(900); pinchLabel = null } }
     val swipe = rememberSwipeState()
@@ -991,6 +993,17 @@ fun ThreadScreen(vm: AppViewModel, page: Page.Thread, modifier: Modifier = Modif
         ) { menu = false }
     }
     aaZoom?.let { n -> page.rendered[n]?.let { AaZoom(it) { aaZoom = null } } }
+    pickCopy?.let { n ->
+        page.index.posts.firstOrNull { it.no == n }?.let { p ->
+            PickCopyPanel(
+                header = "${p.no} ${p.name} ${p.date}${p.id?.let { " ID:$it" } ?: ""}",
+                body = p.body,
+                onCopyHeader = { copyText(context, it); vm.toast = "コピーしました" },
+                onCopyBody = { copyClip(vm, context, "body", it) },
+                onDismiss = { pickCopy = null },
+            )
+        }
+    }
     if (styleSheet) StyleSheet(vm.prefs, thread = true, onOpenSkins = { vm.openSkins() }, boardUrl = page.summary.boardUrl, onNotice = { vm.toast = it }) { styleSheet = false }
 
     if (ngEditing != null) {
@@ -1031,7 +1044,8 @@ fun ThreadScreen(vm: AppViewModel, page: Page.Thread, modifier: Modifier = Modif
                     MenuItem("ヘッダ含めてコピー", Icons.Filled.ContentCopy) {
                         copyText(context, "${p.no} ${p.name} ${p.date}${p.id?.let { " ID:$it" } ?: ""}\n${p.body}"); vm.toast = "コピーしました"
                     },
-                    MenuItem("本文のみコピー", Icons.Filled.ContentCopy) { copyClip(vm, context, "body", p.body) },
+                    // 本文だけ・一部だけは、選ぶ画面で(ヘッダーと本文を別の欄に出し、それぞれで選べる)
+                    MenuItem("選んでコピー", Icons.Filled.ContentCopy) { pickCopy = p.no },
                     MenuItem("共有", Icons.Filled.Share, children = TwoCh.postWebUrl(TwoCh.webUrl(page.summary), p.no).let { url ->
                         listOf(
                             MenuItem("共有する", Icons.Filled.Share) { shareText(context, page.title, "${page.title}\n$url") },

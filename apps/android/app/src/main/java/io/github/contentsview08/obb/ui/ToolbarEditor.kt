@@ -131,6 +131,9 @@ fun ToolbarAreaPage(vm: AppViewModel, area: String) {
             look = { item, placed -> ToolbarChipLook(vm, item, placed) },
         )
     }
+    if (area == "list") Group {
+        SwitchRow("右下の「スレを立てる」の丸いボタン", p.listNewThreadFab, desc = "消しても、︙ のメニューや、ボタン・ジェスチャーに割り当てた「スレを立てる」から立てられます") { p.listNewThreadFab = it }
+    }
 }
 
 /** 履歴の画面のタブ(並び・置き場) */

@@ -11,6 +11,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.CollectionsBookmark
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.ManageSearch
+import androidx.compose.material.icons.filled.MarkEmailUnread
+import androidx.compose.material.icons.filled.RateReview
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Delete
@@ -53,6 +60,40 @@ enum class ToolbarBar(val key: String, val label: String) { HEADER("header", "�
 
 class ToolbarPartDef(val id: String, val name: String, val icon: ImageVector, /** 残りの幅を埋める(チャット欄・空き) */ val fills: Boolean = false, /** スレ一覧のタブ(並べ方・絞り込み)。フッターにだけ置ける */ val tab: Boolean = false)
 
+/**
+ * どの画面のヘッダー・フッターにも置ける「開く」部品(左のメニューの項目と同じ行き先)。ジェスチャーにも同じ鍵で割り当てられる(NAV_GESTURES)
+ */
+val NAV_PARTS = listOf(
+    ToolbarPartDef("unread", "未読", Icons.Filled.MarkEmailUnread),
+    ToolbarPartDef("history", "閲覧履歴", Icons.Filled.History),
+    ToolbarPartDef("favThreads", "お気に入りのスレ", Icons.Filled.CollectionsBookmark),
+    ToolbarPartDef("posts", "書き込み履歴", Icons.Filled.RateReview),
+    ToolbarPartDef("uploads", "上げた画像", Icons.Filled.CloudUpload),
+    ToolbarPartDef("favSearch", "お気に入り板からスレ検索", Icons.Filled.ManageSearch),
+    ToolbarPartDef("settings", "設定", Icons.Filled.Settings),
+)
+
+/** 「開く」部品・ジェスチャーを動かす。扱った鍵なら true */
+fun runNavAction(vm: io.github.contentsview08.obb.AppViewModel, id: String): Boolean {
+    when (id) {
+        "unread" -> vm.openPast("unread")
+        "history" -> vm.openPast("history")
+        "favThreads" -> vm.openPast("fav")
+        "posts" -> vm.openPast("posts")
+        "uploads" -> vm.openPast("uploads")
+        "favSearch" -> vm.openRoot(io.github.contentsview08.obb.Page.FavSearch())
+        "settings" -> vm.openSettings()
+        else -> return false
+    }
+    return true
+}
+
+/** ジェスチャーに割り当てられる「開く」操作(鍵 → 名前)。GESTURE_ACTIONS の両方の画面に足す */
+val NAV_GESTURES: List<Pair<String, String>> get() = NAV_PARTS.map { it.id to it.name }
+
+/** ジェスチャーの動きの表に足す「開く」操作 */
+fun navGestureActions(vm: io.github.contentsview08.obb.AppViewModel): Map<String, () -> Unit> = NAV_PARTS.associate { d -> d.id to { runNavAction(vm, d.id); Unit } }
+
 /** スレ表示の部品 */
 val THREAD_PARTS = listOf(
     ToolbarPartDef("replyField", "チャット欄", Icons.Filled.ChatBubbleOutline, fills = true),
@@ -72,7 +113,7 @@ val THREAD_PARTS = listOf(
     ToolbarPartDef("openBrowser", "ブラウザ", Icons.AutoMirrored.Filled.OpenInNew),
     ToolbarPartDef("style", "表示スタイル", Icons.Filled.Palette),
     ToolbarPartDef("delete", "ログ削除", Icons.Filled.Delete),
-)
+) + NAV_PARTS
 
 /** スレ一覧のタブ(フッターに並ぶ並べ方・絞り込み)。id は "tab:" + ListTab の key。並びと出すかどうかは Prefs.listTabs が元 */
 val LIST_TAB_PARTS: List<ToolbarPartDef> get() = ListTab.entries.map { ToolbarPartDef("tab:${it.key}", it.label, it.icon, tab = true) }
@@ -87,8 +128,9 @@ val LIST_PARTS = LIST_TAB_PARTS + listOf(
     ToolbarPartDef("favorite", "お気に入り板", Icons.Filled.Star),
     ToolbarPartDef("style", "表示スタイル", Icons.Filled.Palette),
     ToolbarPartDef("top", "先頭へ", Icons.Filled.VerticalAlignTop),
+    ToolbarPartDef("bottom", "一番下へ", Icons.Filled.VerticalAlignBottom),
     ToolbarPartDef("openBrowser", "ブラウザ", Icons.AutoMirrored.Filled.OpenInNew),
-)
+) + NAV_PARTS
 
 fun toolbarPartsOf(area: String): List<ToolbarPartDef> = if (area == "thread") THREAD_PARTS else LIST_PARTS
 fun toolbarPart(area: String, id: String): ToolbarPartDef? = toolbarPartsOf(area).firstOrNull { it.id == id }

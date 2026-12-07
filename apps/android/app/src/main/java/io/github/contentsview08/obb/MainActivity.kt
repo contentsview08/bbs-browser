@@ -60,6 +60,20 @@ import io.github.contentsview08.obb.ui.ThreadScreen
 import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
+    /** 音量ボタンでスクロール(設定でオンのとき。押したときだけ動かし、離したときも音量に渡さない) */
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        val code = event.keyCode
+        if ((code == android.view.KeyEvent.KEYCODE_VOLUME_UP || code == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) &&
+            // 設定・履歴のパネル・左のメニューを出している間は、後ろの一覧を動かさない(音量のまま)
+            vm.prefs.volumeScroll && !vm.settingsOpen && !vm.unreadOpen && !vm.drawerOpen
+        ) {
+            val h = io.github.contentsview08.obb.ui.VolumeScroll.handlers.lastOrNull() ?: return super.dispatchKeyEvent(event)
+            if (event.action == android.view.KeyEvent.ACTION_DOWN) h(code == android.view.KeyEvent.KEYCODE_VOLUME_DOWN)
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     private val vm: AppViewModel by viewModels()
 
     /** ネットワークの復帰を、前面の間だけ見る */

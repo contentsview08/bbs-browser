@@ -118,21 +118,23 @@ fun ToolbarAreaPage(vm: AppViewModel, area: String) {
             docks = listOf(
                 DockSpec("header", "ヘッダー", layout.header.mapNotNull(::item), fixedLeading = if (area == "list") "≡  板の名前" else "≡  スレタイ"),
                 DockSpec("footer", "フッター", layout.footer.mapNotNull(::item), emptyHint = "ここに入れる", atBottom = true),
-            ),
+            ) + (if (area == "list") listOf(
+                // 左下・右下の丸いボタン(1 つずつ)。既定は右下に「スレを立てる」
+                DockSpec("fabStart", "左下の丸", layout.fabStart.mapNotNull(::item), corner = "start"),
+                DockSpec("fabEnd", "右下の丸", layout.fabEnd.mapNotNull(::item), corner = "end"),
+            ) else emptyList()),
             screenMock = if (area == "list") "ここにスレが並びます" else "ここにレスが並びます",
             palette = layout.unplaced(area).map { DockItem(it.id, it.name, it.icon, it.fills) },
             onPlace = { dock, id, index -> placeToolbarPart(p, area, id, ToolbarBar.entries.first { it.key == dock }, index) },
             onMove = { dock, from, to -> moveToolbarPart(p, area, ToolbarBar.entries.first { it.key == dock }, from, to) },
             onRemove = { dock, index -> removeToolbarPart(p, area, ToolbarBar.entries.first { it.key == dock }, index) },
             // チャット欄・空き・タブはフッターにだけ(ヘッダーは題名が幅を取る)
-            allowIn = { item, dock -> !(dock == "header" && (item.fills || item.id.startsWith("tab:"))) },
+            // 丸いボタンにはボタンだけ(タブ・幅を埋める部品は入れない)
+            allowIn = { item, dock -> !((dock == "header" || dock.startsWith("fab")) && (item.fills || item.id.startsWith("tab:"))) },
             paletteTitle = "使える部品",
             plainPlaced = true,
             look = { item, placed -> ToolbarChipLook(vm, item, placed) },
         )
-    }
-    if (area == "list") Group {
-        SwitchRow("右下の「スレを立てる」の丸いボタン", p.listNewThreadFab, desc = "消しても、︙ のメニューや、ボタン・ジェスチャーに割り当てた「スレを立てる」から立てられます") { p.listNewThreadFab = it }
     }
 }
 

@@ -587,19 +587,23 @@ fun ThreadListScreen(vm: AppViewModel, page: Page.Threads, modifier: Modifier = 
 
         SwipeLabel(swipe)
 
-        // 右下の「スレを立てる」の丸いボタン(設定 → ボタンの配置 → スレッド一覧画面 で消せる)
-        if (vm.prefs.listNewThreadFab) FloatingActionButton(
-            onClick = { vm.openNewThread(page) },
-            containerColor = Palette.accent, contentColor = Palette.accentText, shape = CircleShape,
-            // 下へスクロールしてフッターが隠れるときは、一緒に画面の下へ沈めて消す
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 20.dp).navigationBarsPadding()
-                .padding(bottom = with(density) { bars.bottomHeight.toDp() })
-                .graphicsLayer {
-                    val f = bars.footerHidden
-                    translationY = f * (bars.bottomHeight + size.height + 40.dp.toPx())
-                    alpha = 1f - f
-                },
-        ) { Icon(Icons.Filled.EditNote, "スレを立てる") }
+        // 左下・右下の丸いボタン(設定 → ボタンの配置 → スレッド一覧画面 で、ほかの部品と同じように入れ替え・外せる。既定は右下に「スレを立てる」)
+        for ((ids, start) in listOf(listToolbar.fabStart to true, listToolbar.fabEnd to false)) {
+            val d = ids.firstOrNull()?.let { toolbarPart("list", it) } ?: continue
+            FloatingActionButton(
+                onClick = { runListBarAction(d.id) },
+                containerColor = Palette.accent, contentColor = Palette.accentText, shape = CircleShape,
+                // 下へスクロールしてフッターが隠れるときは、一緒に画面の下へ沈めて消す
+                modifier = Modifier.align(if (start) Alignment.BottomStart else Alignment.BottomEnd)
+                    .padding(start = if (start) 20.dp else 0.dp, end = if (start) 0.dp else 20.dp, bottom = 20.dp).navigationBarsPadding()
+                    .padding(bottom = with(density) { bars.bottomHeight.toDp() })
+                    .graphicsLayer {
+                        val f = bars.footerHidden
+                        translationY = f * (bars.bottomHeight + size.height + 40.dp.toPx())
+                        alpha = 1f - f
+                    },
+            ) { Icon(d.icon, d.name) }
+        }
         pinchLabel?.let {
             Text(
                 it, Modifier.align(Alignment.Center).background(Palette.surface3.copy(alpha = 0.95f), RoundedCornerShape(8.dp)).padding(horizontal = 16.dp, vertical = 10.dp),

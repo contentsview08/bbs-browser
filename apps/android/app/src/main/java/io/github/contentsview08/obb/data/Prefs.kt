@@ -534,6 +534,8 @@ class Prefs(context: Context) {
     var gesturesEnabled by pref("gesturesEnabled", true)
     /** 操作が決まったときなどに軽く振動する */
     var haptics by pref("haptics", true)
+    /** 音量ボタンで、スレ表示・スレ一覧を 1 画面ずつ送る(上げると上へ、下げると下へ)。既定はオフ(音量を変えられなくなるので) */
+    var volumeScroll by pref("volumeScroll", false)
     /** なぞる操作の感度(1 鈍い〜5 敏感) */
     var gestureSensitivity by pref("gestureSensitivity", 3)
     /** なぞる操作の割り当て(PC の swipeGestures と同じ形。{list: {向き: 操作}, thread: {…}}) */

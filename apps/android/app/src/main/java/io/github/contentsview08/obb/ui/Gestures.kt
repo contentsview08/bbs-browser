@@ -1,5 +1,9 @@
 package io.github.contentsview08.obb.ui
 
+import androidx.compose.foundation.gestures.animateScrollBy
+
+import kotlinx.coroutines.launch
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -221,3 +225,27 @@ fun buildGestures(assign: Map<String, String>, screen: String, actions: Map<Stri
     return assign.mapNotNull { (seq, key) -> actions[key]?.let { run -> seq to SwipeAction(names[key] ?: key, run) } }.toMap()
 }
 
+/**
+ * 音量ボタンでスクロールする(設定 → ジェスチャー「音量ボタンでスクロール」)。いま前に出ている画面(スレ表示・スレ一覧)が handler を入れ、
+ * MainActivity.dispatchKeyEvent が音量のキーを渡す。down = true は下へ。扱ったら true(音量は変わらない)
+ */
+object VolumeScroll {
+    /** 出ている画面の受け口。後から出た画面(スレ一覧の上に開いたスレ)が最後で、それが受ける。閉じれば下の画面に戻る */
+    val handlers = ArrayList<(down: Boolean) -> Unit>()
+}
+
+/** この画面が出ている間、音量ボタンで list を 1 画面ずつ送る(少し重ねて、読んでいた所を見失わないように) */
+@androidx.compose.runtime.Composable
+fun VolumeScrollEffect(list: androidx.compose.foundation.lazy.LazyListState, enabled: Boolean = true) {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    androidx.compose.runtime.DisposableEffect(list, enabled) {
+        val h: (Boolean) -> Unit = { down ->
+            scope.launch {
+                val page = list.layoutInfo.viewportSize.height * 0.85f
+                list.animateScrollBy(if (down) page else -page)
+            }
+        }
+        if (enabled) VolumeScroll.handlers += h
+        onDispose { VolumeScroll.handlers.remove(h) }
+    }
+}

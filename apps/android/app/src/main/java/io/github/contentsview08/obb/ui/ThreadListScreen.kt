@@ -267,6 +267,8 @@ fun ThreadListScreen(vm: AppViewModel, page: Page.Threads, modifier: Modifier = 
             "style" -> styleSheet = true
             "top" -> scope.launch { listState.scrollToItem(0); bars.show() }
             "openBrowser" -> openExternal(barContext, page.board.url, false)
+            "bottom" -> scope.launch { listState.scrollToItem(maxOf(0, listState.layoutInfo.totalItemsCount - 1)) }
+            else -> runNavAction(vm, id)
         }
     }
     /** スレ一覧のフッターのボタン 1 つ(設定「ボタンの配置」)。空きは何もしない */
@@ -294,7 +296,7 @@ fun ThreadListScreen(vm: AppViewModel, page: Page.Threads, modifier: Modifier = 
     val prefs = vm.prefs
     val gestures = if (!prefs.gesturesEnabled) emptyMap() else buildGestures(
         prefs.gestures("list"), "list",
-        mapOf(
+        mapOf<String, () -> Unit>(
             // 絞り込み(未読など)・並べ替え・検索をしていれば、まずそれを外す。外れていればメニュー
             "drawer" to {
                 if (page.tab != null || page.reversed || searching || query.isNotEmpty() || page.only != null) { page.tab = null; page.reversed = false; page.only = null; searching = false; query = ""; scope.launch { listState.scrollToItem(0) } }
@@ -307,7 +309,7 @@ fun ThreadListScreen(vm: AppViewModel, page: Page.Threads, modifier: Modifier = 
             "newThread" to { vm.openNewThread(page) },
             "search" to { searching = true; bars.show() },
             "quick" to { vm.openQuick() },
-        ),
+        ) + navGestureActions(vm),
     )
     bars.enabled = prefs.hideBarsOnScroll
     bars.atTop = { !listState.canScrollBackward }
@@ -585,7 +587,8 @@ fun ThreadListScreen(vm: AppViewModel, page: Page.Threads, modifier: Modifier = 
 
         SwipeLabel(swipe)
 
-        FloatingActionButton(
+        // 右下の「スレを立てる」の丸いボタン(設定 → ボタンの配置 → スレッド一覧画面 で消せる)
+        if (vm.prefs.listNewThreadFab) FloatingActionButton(
             onClick = { vm.openNewThread(page) },
             containerColor = Palette.accent, contentColor = Palette.accentText, shape = CircleShape,
             // 下へスクロールしてフッターが隠れるときは、一緒に画面の下へ沈めて消す

@@ -473,6 +473,7 @@ fun ThreadScreen(vm: AppViewModel, page: Page.Thread, modifier: Modifier = Modif
             "openBrowser" -> openExternal(context, TwoCh.webUrl(page.summary), false)
             "style" -> styleSheet = true
             "delete" -> askDeleteLog()
+            else -> runNavAction(vm, id)
         }
     }
 
@@ -658,7 +659,7 @@ fun ThreadScreen(vm: AppViewModel, page: Page.Thread, modifier: Modifier = Modif
             "quick" to { vm.openQuick() },
             "favorite" to { vm.toggleFavoriteThread(page) },
             "next" to { vm.findNext(page); nextSheet = true },
-        ),
+        ) + navGestureActions(vm),
     )
     bars.enabled = prefs.hideBarsOnScroll
     bars.atTop = { !listState.canScrollBackward }

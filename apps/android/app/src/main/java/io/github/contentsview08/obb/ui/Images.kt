@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.ImageSearch
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
@@ -236,6 +237,12 @@ internal fun Thumbnail(url: String, autoLoad: Boolean, onOpen: (String) -> Unit,
                 text = { Text("URL をコピー") },
                 leadingIcon = { Icon(Icons.Filled.Link, null) },
                 onClick = { menu = false; copyText(context, url); ImageActions.notice("URL をコピーしました") },
+            )
+            // 画像で検索(ビューアーの ︙ と同じ。画像の URL を渡すだけで、画像そのものは送らない)
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Text("画像で検索(Google レンズ)") },
+                leadingIcon = { Icon(Icons.Filled.ImageSearch, null) },
+                onClick = { menu = false; openExternal(context, "https://lens.google.com/uploadbyurl?url=" + java.net.URLEncoder.encode(url, "UTF-8"), false) },
             )
             // 自分が上げた画像は置き場からも消せる: Pixhost・imgur はアプリから(確かめてから)、imgbb・ただのうｐろだ は削除ページを開いて
             when (val d = ImageActions.deletionOf(url)) {

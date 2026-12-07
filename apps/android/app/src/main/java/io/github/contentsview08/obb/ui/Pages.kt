@@ -596,6 +596,7 @@ private fun pastGestures(vm: AppViewModel, toBottom: suspend () -> Unit, toTop: 
             put("top") { scope.launch { toTop() }; Unit }
             if (refresh != null) put("refresh", refresh)
             put("quick") { vm.openQuick() }
+            putAll(navGestureActions(vm))
         },
     )
     return Modifier.swipeGestures(swipe, g, sensitivity = prefs.gestureSensitivity)

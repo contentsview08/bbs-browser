@@ -236,10 +236,10 @@ private class LayoutPreset(val key: String, val name: String, val desc: String, 
 
 private val TABS = listOf("tab:unread", "tab:momentum", "tab:newest")
 private val LAYOUT_PRESETS = listOf(
-    LayoutPreset("standard", "標準", "上に検索、下にチャット欄と更新。スレ一覧は下にタブと更新", ToolbarLayout(listOf("search"), listOf("replyField", "refresh")), ToolbarLayout(listOf("search"), TABS + listOf("spacer", "refresh"))),
+    LayoutPreset("standard", "標準", "上に検索、下にチャット欄と更新。スレ一覧は下にタブと更新", ToolbarLayout(listOf("search"), listOf("replyField", "refresh")), ToolbarLayout(listOf("search"), TABS + listOf("spacer", "refresh"), fabEnd = listOf("newThread"))),
     LayoutPreset("rich", "ボタンを多めに", "下にクイックアクセスも。スレ一覧にはスレを立てるも", ToolbarLayout(listOf("search", "favorite"), listOf("replyField", "quickAccess", "refresh")), ToolbarLayout(listOf("search"), TABS + listOf("spacer", "quickAccess", "newThread", "refresh"))),
-    LayoutPreset("buttons", "チャット欄なし", "書き込みは別の画面で。下はボタンだけ", ToolbarLayout(listOf("search"), listOf("quickAccess", "spacer", "reply", "refresh")), ToolbarLayout(listOf("search"), TABS + listOf("spacer", "quickAccess", "refresh"))),
-    LayoutPreset("bottom", "下にまとめる", "上は題名だけ。片手で届く下に全部", ToolbarLayout(emptyList(), listOf("replyField", "search", "refresh")), ToolbarLayout(emptyList(), TABS + listOf("spacer", "search", "refresh"))),
+    LayoutPreset("buttons", "チャット欄なし", "書き込みは別の画面で。下はボタンだけ", ToolbarLayout(listOf("search"), listOf("quickAccess", "spacer", "reply", "refresh")), ToolbarLayout(listOf("search"), TABS + listOf("spacer", "quickAccess", "refresh"), fabEnd = listOf("newThread"))),
+    LayoutPreset("bottom", "下にまとめる", "上は題名だけ。片手で届く下に全部", ToolbarLayout(emptyList(), listOf("replyField", "search", "refresh")), ToolbarLayout(emptyList(), TABS + listOf("spacer", "search", "refresh"), fabEnd = listOf("newThread"))),
 )
 
 /** いまの並びがどの候補と同じか(タブは並びの位置だけ見る)。どれとも違えば null */

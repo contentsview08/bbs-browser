@@ -1019,6 +1019,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** 左のメニューから開く(積み重ねを入れ替える) */
+    /** ページを今の画面の上に積む(戻るで前の画面へ)。パネル・左のメニューは閉じる */
+    fun openPage(page: Page) {
+        drawerOpen = false
+        settingsOpen = false
+        unreadOpen = false
+        skinOpen = false
+        quickOpen = false
+        navDir = 1
+        stack.add(page)
+    }
+
     fun openRoot(page: Page) {
         drawerOpen = false
         settingsOpen = false

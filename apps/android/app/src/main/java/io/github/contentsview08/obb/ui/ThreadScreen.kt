@@ -313,7 +313,7 @@ fun ThreadScreen(vm: AppViewModel, page: Page.Thread, modifier: Modifier = Modif
     /** 広げたまとまり(先頭のレス番号) */
     var openRuns by remember { mutableStateOf(emptySet<Int>()) }
     val listState = page.listState
-    VolumeScrollEffect(listState)
+    VolumeScrollEffect(listState, enabled = vm.stack.lastOrNull() === page)
 
     val ctl = page.scroll
     var footerH by remember { mutableFloatStateOf(0f) }

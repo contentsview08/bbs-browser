@@ -10,8 +10,9 @@ export const GESTURE_ONLY_ACTIONS: { key: string; name: string }[] = [
 /** タブの操作。スマホはタブを使わない(スレは 1 つだけ開き、前の画面へは「戻る」で行く)ので、割り当てない */
 const TAB_ACTIONS = new Set(['nextTab', 'prevTab', 'closeTab', 'reopenTab'])
 
-/** スワイプに割り当てられる操作の一覧(設定の画面で選ぶ) */
-export const GESTURE_ACTIONS: { key: string; name: string }[] = [...GESTURE_ONLY_ACTIONS, ...KEY_ACTIONS.filter((a) => !TAB_ACTIONS.has(a.key))]
+/** スワイプにも出す「開く」操作の鍵 */
+const OPEN_FOR_SWIPE_KEYS = new Set(['unread', 'history', 'favThreads', 'postHistory', 'uploads', 'favSearch', 'settings'])
+
 
 /** なぞっている間に出す、操作の短い名前(説明の括弧書きを除く) */
 export function gestureActionName(action: string): string | undefined {
@@ -25,9 +26,21 @@ export const MOUSE_OPEN_ACTIONS: { key: string; name: string }[] = [
   { key: 'favThreads', name: 'お気に入りのスレを開く' },
   { key: 'postHistory', name: '書き込み履歴を開く' },
   { key: 'uploads', name: '上げた画像を開く' },
+  { key: 'unread', name: '未読を開く' },
+  { key: 'favSearch', name: 'お気に入り板からスレ検索' },
   { key: 'notifications', name: '通知を開く' },
   { key: 'openUrl', name: 'URL を開く(入力欄)' },
   { key: 'newThread', name: 'スレを立てる(いまの板)' },
+]
+
+const OPEN_FOR_SWIPE = MOUSE_OPEN_ACTIONS.filter((a) => OPEN_FOR_SWIPE_KEYS.has(a.key))
+
+/** スワイプに割り当てられる操作の一覧(設定の画面で選ぶ) */
+export const GESTURE_ACTIONS: { key: string; name: string }[] = [
+  ...GESTURE_ONLY_ACTIONS,
+  ...KEY_ACTIONS.filter((a) => !TAB_ACTIONS.has(a.key)),
+  // 画面を開く(スマホのアプリのジェスチャーと同じ鍵。マウスジェスチャーと共通)。URL を開く・通知・スレを立てるはスワイプには出さない
+  ...OPEN_FOR_SWIPE,
 ]
 
 /** PC: マウスジェスチャー(円盤)だけの操作: スレ一覧の上のタブ(listTab:キー は設定で出しているタブだけ効く) */

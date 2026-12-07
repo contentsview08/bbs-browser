@@ -236,12 +236,14 @@ object VolumeScroll {
 
 /** この画面が出ている間、音量ボタンで list を 1 画面ずつ送る(少し重ねて、読んでいた所を見失わないように) */
 @androidx.compose.runtime.Composable
-fun VolumeScrollEffect(list: androidx.compose.foundation.lazy.LazyListState, enabled: Boolean = true) {
+fun VolumeScrollEffect(list: androidx.compose.foundation.lazy.LazyListState, /** いちばん前の画面か(戻るのなぞりで後ろに見えている画面は受けない) */ enabled: Boolean = true) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     androidx.compose.runtime.DisposableEffect(list, enabled) {
         val h: (Boolean) -> Unit = { down ->
             scope.launch {
-                val page = list.layoutInfo.viewportSize.height * 0.85f
+                // 上下の帯の下に隠れている所(contentPadding)を除いた、見えている高さの 85%(少し重ねて読んだ所を見失わない)
+                val info = list.layoutInfo
+                val page = (info.viewportSize.height - info.beforeContentPadding - info.afterContentPadding).coerceAtLeast(1) * 0.85f
                 list.animateScrollBy(if (down) page else -page)
             }
         }

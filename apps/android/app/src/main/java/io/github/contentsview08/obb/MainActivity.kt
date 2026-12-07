@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity() {
         val code = event.keyCode
         if ((code == android.view.KeyEvent.KEYCODE_VOLUME_UP || code == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) &&
             // 設定・履歴のパネル・左のメニューを出している間は、後ろの一覧を動かさない(音量のまま)
-            vm.prefs.volumeScroll && !vm.settingsOpen && !vm.unreadOpen && !vm.drawerOpen
+            vm.prefs.volumeScroll && !vm.settingsOpen && !vm.unreadOpen && !vm.drawerOpen && !vm.quickOpen && !vm.skinOpen && !vm.setupOpen
         ) {
             val h = io.github.contentsview08.obb.ui.VolumeScroll.handlers.lastOrNull() ?: return super.dispatchKeyEvent(event)
             if (event.action == android.view.KeyEvent.ACTION_DOWN) h(code == android.view.KeyEvent.KEYCODE_VOLUME_DOWN)

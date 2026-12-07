@@ -71,7 +71,7 @@ val NAV_PARTS = listOf(
     ToolbarPartDef("unread", "未読", Icons.Filled.MarkEmailUnread),
     ToolbarPartDef("history", "閲覧履歴", Icons.Filled.History),
     ToolbarPartDef("favThreads", "お気に入りのスレ", Icons.Filled.CollectionsBookmark),
-    ToolbarPartDef("posts", "書き込み履歴", Icons.Filled.RateReview),
+    ToolbarPartDef("postHistory", "書き込み履歴", Icons.Filled.RateReview),
     ToolbarPartDef("uploads", "上げた画像", Icons.Filled.CloudUpload),
     ToolbarPartDef("favSearch", "お気に入り板からスレ検索", Icons.Filled.ManageSearch),
     ToolbarPartDef("settings", "設定", Icons.Filled.Settings),
@@ -83,9 +83,10 @@ fun runNavAction(vm: io.github.contentsview08.obb.AppViewModel, id: String): Boo
         "unread" -> vm.openPast("unread")
         "history" -> vm.openPast("history")
         "favThreads" -> vm.openPast("fav")
-        "posts" -> vm.openPast("posts")
+        "postHistory" -> vm.openPast("posts")
         "uploads" -> vm.openPast("uploads")
-        "favSearch" -> vm.openRoot(io.github.contentsview08.obb.Page.FavSearch())
+        // ボタン・ジェスチャーからは積む(戻るで読んでいたスレへ戻れるように。左のメニューからは今までどおり最初の画面として開く)
+        "favSearch" -> vm.openPage(io.github.contentsview08.obb.Page.FavSearch())
         "settings" -> vm.openSettings()
         else -> return false
     }
@@ -202,7 +203,11 @@ private fun toolbarLayoutRaw(prefs: Prefs, area: String): ToolbarLayout {
         val o = all.optJSONObject(area) ?: return defaultLayout(area)
         // 丸いボタンは 1 つずつ。まだ決めていなければ既定(前の版から上げた人も、右下に「スレを立てる」)
         fun fab(k: String, def: List<String>) = (ids(o.optJSONArray(k)) ?: def).filter { !it.startsWith("tab:") && it != "spacer" }.take(1)
-        return ToolbarLayout(ids(o.optJSONArray("header")) ?: emptyList(), ids(o.optJSONArray("footer")) ?: emptyList(), fab("fabStart", emptyList()), fab("fabEnd", defaultFabEnd(area)))
+        val header = ids(o.optJSONArray("header")) ?: emptyList()
+        val footer = ids(o.optJSONArray("footer")) ?: emptyList()
+        // 前の版から上げた人: スレを立てるをもうヘッダー・フッターに置いていれば、右下の丸には足さない(同じ部品が 2 つの箱に入らないように)
+        val fabDefault = defaultFabEnd(area).filter { it !in header && it !in footer }
+        return ToolbarLayout(header, footer, fab("fabStart", emptyList()), fab("fabEnd", fabDefault))
     }
     // v1 からの読み替え(0.1.14 のあとの試しの版だけ。置き場 header/footer と並び <area>_order)
     val places = all.optJSONObject(area) ?: return defaultLayout(area).let { d ->

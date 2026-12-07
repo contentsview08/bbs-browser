@@ -162,7 +162,7 @@ fun ThreadListScreen(vm: AppViewModel, page: Page.Threads, modifier: Modifier = 
     var menu by remember { mutableStateOf(false) }
     val now = remember(page.threads) { System.currentTimeMillis() }
     val listState = page.listState
-    VolumeScrollEffect(listState)
+    VolumeScrollEffect(listState, enabled = vm.stack.lastOrNull() === page)
     // タブを切り替えたら先頭から(前の位置のままだと、上に増えた分が隠れて見落とす)
     var lastTab by remember(page) { mutableStateOf(page.tab) }
     LaunchedEffect(page.tab) { if (page.tab != lastTab) { lastTab = page.tab; listState.scrollToItem(0) } }

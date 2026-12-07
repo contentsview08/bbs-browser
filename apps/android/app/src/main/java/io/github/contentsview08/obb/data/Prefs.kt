@@ -548,8 +548,6 @@ class Prefs(context: Context) {
     /** 開いているスレの自動更新(秒。0 ならしない) */
     var autoRefreshSec by pref("autoRefreshSec", 0)
     var showRefreshFab by pref("showRefreshFab", true)
-    /** スレ一覧の右下の「スレを立てる」の丸いボタンを出す */
-    var listNewThreadFab by pref("listNewThreadFab", true)
     /** スレ表示・スレ一覧の操作ボタンの置き場(JSON。ui/BarActions.kt。変えたものだけ) */
     var barLayout by pref("barLayout", "{}")
     /** (前の版の読み替え用。今は barLayout v2 の「チャット欄」がフッターにあるかで決まる) */

@@ -56,7 +56,11 @@ import org.json.JSONObject
  * 画面いっぱいの書き込み画面(ReplyFullSheet)で行う。
  * 保存は Prefs.barLayout(JSON v2: {"v": 2, "thread": {"header": [id...], "footer": [id...]}, "list": {...}})
  */
-enum class ToolbarBar(val key: String, val label: String) { HEADER("header", "ヘッダー"), FOOTER("footer", "フッター") }
+enum class ToolbarBar(val key: String, val label: String) {
+    HEADER("header", "ヘッダー"), FOOTER("footer", "フッター"),
+    /** スレ一覧の左下・右下の丸いボタン(1 つずつ。既定は右下に「スレを立てる」) */
+    FAB_START("fabStart", "左下の丸"), FAB_END("fabEnd", "右下の丸"),
+}
 
 class ToolbarPartDef(val id: String, val name: String, val icon: ImageVector, /** 残りの幅を埋める(チャット欄・空き) */ val fills: Boolean = false, /** スレ一覧のタブ(並べ方・絞り込み)。フッターにだけ置ける */ val tab: Boolean = false)
 
@@ -137,14 +141,24 @@ fun toolbarPart(area: String, id: String): ToolbarPartDef? = toolbarPartsOf(area
 
 /** 既定の並び。スレ表示のフッターはチャット欄が幅を埋め、右端に更新 */
 private fun defaultLayout(area: String): ToolbarLayout =
-    if (area == "thread") ToolbarLayout(listOf("search"), listOf("replyField", "refresh")) else ToolbarLayout(listOf("search"), listOf("refresh"))
+    if (area == "thread") ToolbarLayout(listOf("search"), listOf("replyField", "refresh")) else ToolbarLayout(listOf("search"), listOf("refresh"), fabEnd = defaultFabEnd(area))
 
-class ToolbarLayout(val header: List<String>, val footer: List<String>) {
-    fun of(bar: ToolbarBar) = if (bar == ToolbarBar.HEADER) header else footer
-    fun with(bar: ToolbarBar, ids: List<String>) = if (bar == ToolbarBar.HEADER) ToolbarLayout(ids, footer) else ToolbarLayout(header, ids)
+/** 右下の丸の既定(スレ一覧は「スレを立てる」。前の版の見え方のまま) */
+private fun defaultFabEnd(area: String) = if (area == "list") listOf("newThread") else emptyList()
+
+class ToolbarLayout(val header: List<String>, val footer: List<String>, val fabStart: List<String> = emptyList(), val fabEnd: List<String> = emptyList()) {
+    fun of(bar: ToolbarBar) = when (bar) { ToolbarBar.HEADER -> header; ToolbarBar.FOOTER -> footer; ToolbarBar.FAB_START -> fabStart; ToolbarBar.FAB_END -> fabEnd }
+    fun with(bar: ToolbarBar, ids: List<String>) = when (bar) {
+        ToolbarBar.HEADER -> ToolbarLayout(ids, footer, fabStart, fabEnd)
+        ToolbarBar.FOOTER -> ToolbarLayout(header, ids, fabStart, fabEnd)
+        ToolbarBar.FAB_START -> ToolbarLayout(header, footer, ids, fabEnd)
+        ToolbarBar.FAB_END -> ToolbarLayout(header, footer, fabStart, ids)
+    }
+    /** 部品をどこからも外した並び */
+    fun without(id: String) = ToolbarLayout(header.filter { it != id }, footer.filter { it != id }, fabStart.filter { it != id }, fabEnd.filter { it != id })
     /** どの箱にも入っていない部品(︙ にだけ出る)。空きは何度でも入れられるので、いつも出す */
     /** 境目(spacer)はフッターにいつも 1 つあるので、使える部品には出さない */
-    fun unplaced(area: String): List<ToolbarPartDef> = toolbarPartsOf(area).filter { it.id != "spacer" && it.id !in header && it.id !in footer }
+    fun unplaced(area: String): List<ToolbarPartDef> = toolbarPartsOf(area).filter { it.id != "spacer" && it.id !in header && it.id !in footer && it.id !in fabStart && it.id !in fabEnd }
 }
 
 /**
@@ -165,7 +179,7 @@ private fun withGap(area: String, footer: List<String>): List<String> {
 /** 保存してある並び。スレ一覧のタブは、出すかどうかとタブどうしの順を Prefs.listTabs(PC 版・スキン・同期と共通)に合わせ、ボタンとの並びはここで持つ */
 fun toolbarLayout(prefs: Prefs, area: String): ToolbarLayout {
     val l = toolbarLayoutRaw(prefs, area)
-    if (area != "list") return ToolbarLayout(l.header.filter { it != "spacer" }, withGap(area, l.footer))
+    if (area != "list") return ToolbarLayout(l.header.filter { it != "spacer" }, withGap(area, l.footer), l.fabStart, l.fabEnd)
     val tabs = prefs.listTabs.split(',').filter { k -> ListTab.entries.any { it.key == k } }.map { "tab:$it" }
     // 並びの中のタブの枠に、listTabs のタブを順に入れる。余ったタブは最後のタブの後ろ(なければ左端)、足りなければ枠を減らす
     val out = ArrayList<String>()
@@ -177,7 +191,7 @@ fun toolbarLayout(prefs: Prefs, area: String): ToolbarLayout {
         val at = out.indexOfLast { it.startsWith("tab:") }.let { if (it < 0) 0 else it + 1 }
         out.addAll(at, tabs.subList(ti, tabs.size))
     }
-    return ToolbarLayout(l.header.filter { !it.startsWith("tab:") && it != "spacer" }, withGap(area, out))
+    return ToolbarLayout(l.header.filter { !it.startsWith("tab:") && it != "spacer" }, withGap(area, out), l.fabStart, l.fabEnd)
 }
 
 private fun toolbarLayoutRaw(prefs: Prefs, area: String): ToolbarLayout {
@@ -186,7 +200,9 @@ private fun toolbarLayoutRaw(prefs: Prefs, area: String): ToolbarLayout {
     fun ids(a: JSONArray?): List<String>? = a?.let { arr -> List(arr.length()) { arr.getString(it) }.filter { it in known } }
     if (all.optInt("v") == 2) {
         val o = all.optJSONObject(area) ?: return defaultLayout(area)
-        return ToolbarLayout(ids(o.optJSONArray("header")) ?: emptyList(), ids(o.optJSONArray("footer")) ?: emptyList())
+        // 丸いボタンは 1 つずつ。まだ決めていなければ既定(前の版から上げた人も、右下に「スレを立てる」)
+        fun fab(k: String, def: List<String>) = (ids(o.optJSONArray(k)) ?: def).filter { !it.startsWith("tab:") && it != "spacer" }.take(1)
+        return ToolbarLayout(ids(o.optJSONArray("header")) ?: emptyList(), ids(o.optJSONArray("footer")) ?: emptyList(), fab("fabStart", emptyList()), fab("fabEnd", defaultFabEnd(area)))
     }
     // v1 からの読み替え(0.1.14 のあとの試しの版だけ。置き場 header/footer と並び <area>_order)
     val places = all.optJSONObject(area) ?: return defaultLayout(area).let { d ->
@@ -197,7 +213,7 @@ private fun toolbarLayoutRaw(prefs: Prefs, area: String): ToolbarLayout {
     fun placeOf(id: String): String = places.optString(id, "").ifEmpty { if (id == "search") "header" else if (id == "refresh") (if (area == "thread" && !prefs.showRefreshFab) "menu" else "footer") else "menu" }
     val header = ordered.filter { it != "replyField" && it != "spacer" && placeOf(it) == "header" }
     val footer = ordered.filter { it != "replyField" && it != "spacer" && placeOf(it) == "footer" }
-    return ToolbarLayout(header, if (area == "thread" && prefs.replyChat) listOf("replyField") + footer else footer)
+    return ToolbarLayout(header, if (area == "thread" && prefs.replyChat) listOf("replyField") + footer else footer, fabEnd = defaultFabEnd(area))
 }
 
 fun saveToolbarLayout(prefs: Prefs, area: String, layout: ToolbarLayout) {
@@ -207,7 +223,7 @@ fun saveToolbarLayout(prefs: Prefs, area: String, layout: ToolbarLayout) {
     // 両方の画面を v2 の形で持つ(片方だけ新しい形にならないように)
     for (a in listOf("thread", "list")) if (!all.has(a) || a == area) {
         val l = if (a == area) layout else toolbarLayoutRaw(prefs, a)
-        all.put(a, JSONObject().put("header", JSONArray(l.header)).put("footer", JSONArray(l.footer)))
+        all.put(a, JSONObject().put("header", JSONArray(l.header)).put("footer", JSONArray(l.footer)).put("fabStart", JSONArray(l.fabStart)).put("fabEnd", JSONArray(l.fabEnd)))
     }
     prefs.barLayout = all.toString()
 }
@@ -221,8 +237,9 @@ fun saveToolbarLayouts(prefs: Prefs, thread: ToolbarLayout, list: ToolbarLayout)
 /** 部品を箱に入れる(index の所。ほかの箱にあれば外してから)。空き以外は 1 つだけ */
 fun placeToolbarPart(prefs: Prefs, area: String, id: String, bar: ToolbarBar, index: Int) {
     if (id == "spacer") return
-    var l = toolbarLayout(prefs, area)
-    l = ToolbarLayout(l.header.filter { it != id }, l.footer.filter { it != id })
+    var l = toolbarLayout(prefs, area).without(id)
+    // 丸いボタンは 1 つだけ(入っていたものは使える部品に戻る)
+    if (bar == ToolbarBar.FAB_START || bar == ToolbarBar.FAB_END) { saveToolbarLayout(prefs, area, l.with(bar, listOf(id))); return }
     val ids = l.of(bar).toMutableList()
     val gap = ids.indexOf("spacer")
     // チャット欄は境目そのものになる(境目の所に入る)

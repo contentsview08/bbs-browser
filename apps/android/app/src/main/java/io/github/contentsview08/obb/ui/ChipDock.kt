@@ -76,6 +76,8 @@ class DockSpec(
     val flexGroup: ((DockItem) -> Boolean)? = null,
     /** 画面の見本の中で、下の帯(フッター)に置く */
     val atBottom: Boolean = false,
+    /** 画面の見本の中身の隅に置く丸い箱(1 つだけ入る)。"start" は左下、"end" は右下 */
+    val corner: String? = null,
 )
 
 private class DockDrag(val id: String, val from: String?, val fromIndex: Int, val size: IntSize) {
@@ -188,6 +190,24 @@ fun ChipDock(
         }
     }
 
+    /** 丸い箱(スレ一覧の左下・右下の丸いボタン)。入っている部品をそのまま丸の中に、空なら点線の丸 */
+    @Composable
+    fun CornerBox(dock: DockSpec) {
+        val d = dragging
+        val over = d != null && dockBounds[dock.key]?.inflate(16f)?.contains(d.pos) == true && itemOf(d.id)?.let { allowIn(it, dock.key) } == true
+        Box(
+            Modifier.size(64.dp).onGloballyPositioned { dockBounds[dock.key] = it.boundsInRoot() }
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .background(if (over) Palette.accentWash else if (dock.items.isEmpty()) Palette.bar.copy(alpha = 0.6f) else Palette.accent)
+                .border(BorderStroke(if (over) 2.dp else 1.dp, if (over || dock.items.isNotEmpty()) Palette.accent else Palette.borderStrong), androidx.compose.foundation.shape.CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            val item = dock.items.firstOrNull()
+            if (item == null) Text(dock.label.removeSuffix("の丸"), color = Palette.textMuted, fontSize = 10.sp)
+            else androidx.compose.runtime.CompositionLocalProvider(LocalChipCompact provides true) { Chip(item, dock, 0) }
+        }
+    }
+
     @Composable
     fun DockBox(dock: DockSpec) {
         val d = dragging
@@ -280,14 +300,20 @@ fun ChipDock(
                         pl.placeWithLayer(0, 0) { scaleX = sc; scaleY = sc; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f) }
                     }
                 }.clip(RoundedCornerShape(18.dp)).border(2.dp, Palette.borderStrong, RoundedCornerShape(18.dp)).background(Palette.base)) {
-                    for (dk in docks.filter { !it.atBottom }) DockBox(dk)
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (w in listOf(0.9f, 0.6f, 0.8f)) Box(Modifier.fillMaxWidth(w).height(10.dp).clip(RoundedCornerShape(5.dp)).background(Palette.surface2))
-                        Text(screenMock, color = Palette.textMuted, fontSize = 11.sp)
+                    for (dk in docks.filter { !it.atBottom && it.corner == null }) DockBox(dk)
+                    val corners = docks.filter { it.corner != null }
+                    Box(Modifier.fillMaxWidth()) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            for (w in listOf(0.9f, 0.6f, 0.8f)) Box(Modifier.fillMaxWidth(w).height(10.dp).clip(RoundedCornerShape(5.dp)).background(Palette.surface2))
+                            Text(screenMock, color = Palette.textMuted, fontSize = 11.sp)
+                            // 丸い箱の分の高さ(中身の下の隅に置く)
+                            if (corners.isNotEmpty()) Spacer(Modifier.height(64.dp))
+                        }
+                        for (dk in corners) Box(Modifier.align(if (dk.corner == "start") Alignment.BottomStart else Alignment.BottomEnd).padding(12.dp)) { CornerBox(dk) }
                     }
-                    for (dk in docks.filter { it.atBottom }) DockBox(dk)
+                    for (dk in docks.filter { it.atBottom && it.corner == null }) DockBox(dk)
                 }
-            } else for (dk in docks) DockBox(dk)
+            } else for (dk in docks) if (dk.corner == null) DockBox(dk) else Row(Modifier.padding(start = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) { CornerBox(dk); Text(dk.label, Modifier.padding(start = 8.dp), color = Palette.textMuted, fontSize = 12.sp) }
             Row(Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.DragIndicator, null, tint = Palette.textMuted, modifier = Modifier.size(16.dp))
                 Text("$paletteTitle ── 長押しして掴み、上の箱へ動かします(押すとメニューでも入れられます)", Modifier.padding(start = 4.dp), color = Palette.textMuted, fontSize = 12.sp)

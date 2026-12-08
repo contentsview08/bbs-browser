@@ -119,6 +119,8 @@ object ImageStore {
         data class Failed(val message: String) : State
         /** 長押しで取り消した。押すまで読み直さない */
         data object Canceled : State
+        /** キャッシュから消した(サムネイルの長押し・画像一覧の「キャッシュを削除」)。どこのサムネイルも「消しました / 押して読み込む」になり、押すまで読み直さない */
+        data object Evicted : State
     }
 
     /** URL → 状態(書き換えは画面のスレッドで)。1 枚の進み具合でほかの画像の画面まで組み直さないよう、URL ごとに別の State に持つ */
@@ -187,6 +189,8 @@ object ImageStore {
      * 家の中のアドレスなど、表示しただけでは読まない URL は、押すまで「取り消し」と同じ扱い(どの画面から来ても、ここで止める)
      */
     fun request(url: String, viewer: Boolean = false, retry: Boolean = false) {
+        // 消したものは、押す(retry)かビューアーで開くまで読み直さない(消している途中のファイルを Done にもしない)
+        if (stateOf(url) is State.Evicted && !viewer && !retry) return
         cached(url)?.let { f -> if (stateOf(url) !is State.Done) cell(url).value = State.Done(f); return }
         refreshLimit()
         val s = stateOf(url)
@@ -210,7 +214,7 @@ object ImageStore {
      */
     fun evict(url: String) {
         if (stateOf(url) is State.Queued || stateOf(url) is State.Loading) lanes.cancel(url, null)
-        cell(url).value = null
+        cell(url).value = State.Evicted
         val f = fileOf(url)
         scope.launch { f.delete() }
     }

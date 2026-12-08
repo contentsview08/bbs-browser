@@ -1,11 +1,28 @@
 // 本文を選んでコピー(Ctrl+C・右クリックのコピー)したとき、短く見せた URL(「画像」の札・…で省いた URL)を元の URL に戻して写す。
+// 複数のレスをまたいで選んだときは、かかったレスのヘッダーと本文だけを写す(画面の写しをそのまま取ると、空になったりボタンの字が混ざったりする)。
 // 短くした所は postBody が data-copy に元の文字を持たせている。選んだ範囲にそれがなければ、ふつうのコピーのまま
 const COPY_ATTR = 'data-copy'
+
+const POST_ATTR = 'data-copy-post'
+
+/**
+ * 選んだ範囲が 2 つ以上のレスにかかっていれば、かかったレスのヘッダーと本文を順に(空行で区切って)。
+ * 画面の写し(ボタン・アイコンの字・畳んだ所)を拾わず、URL も元のまま写す。1 つのレスの中だけなら undefined
+ */
+function multiPostText(sel: Selection, range: Range): string | undefined {
+  const root = range.commonAncestorContainer instanceof Element ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement
+  if (!root || root.closest(`[${POST_ATTR}]`)) return undefined
+  const posts = [...root.querySelectorAll<HTMLElement>(`[${POST_ATTR}]`)].filter((el) => sel.containsNode(el, true))
+  if (posts.length < 2) return undefined
+  return posts.map((el) => el.getAttribute(POST_ATTR) ?? '').join('\n\n')
+}
 
 /** 選んだ範囲を、data-copy を元の文字に置き換えた文字にする。置き換えるものがなければ undefined */
 export function selectionTextWithFullUrls(sel: Selection | null): string | undefined {
   if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return undefined
   const range = sel.getRangeAt(0)
+  const multi = multiPostText(sel, range)
+  if (multi !== undefined) return multi
   // 札の中だけを選んだとき: その札の元の文字
   const startEl = range.commonAncestorContainer instanceof Element ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement
   const inside = startEl?.closest(`[${COPY_ATTR}]`)

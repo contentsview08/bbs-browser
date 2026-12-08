@@ -109,14 +109,30 @@ export default function MediaGallery(props: {
     noticeTimer.current = setTimeout(() => setNotice(undefined), 2500)
   }
   const copyUrls = (list: MediaItem[]) => {
-    void navigator.clipboard.writeText(list.map((m) => m.url).join('\n'))
-    flash(list.length > 1 ? `${list.length} 件の URL をコピーしました` : 'URL をコピーしました')
-  }
-  /** キャッシュから消す(取り直さず、押して読み込む形に戻す) */
-  const evict = (list: MediaItem[]) => {
-    void Promise.all(list.map((m) => removeMediaCache(m.url).then(() => evictThumbsOf(m.url)).catch(() => undefined))).then(() =>
-      flash(list.length > 1 ? `${list.length} 件をキャッシュから消しました` : 'キャッシュから消しました'),
+    navigator.clipboard.writeText(list.map((m) => m.url).join('\n')).then(
+      () => flash(list.length > 1 ? `${list.length} 件の URL をコピーしました` : 'URL をコピーしました'),
+      () => flash('コピーできませんでした'),
     )
+  }
+  /** キャッシュから消す(取り直さず、押して読み込む形に戻す)。消せたもの・なかったもの・失敗したものを数えて知らせる */
+  const evict = (list: MediaItem[]) => {
+    void Promise.all(
+      list.map((m) =>
+        removeMediaCache(m.url).then(
+          (bytes) => {
+            evictThumbsOf(m.url)
+            return bytes > 0 ? 'removed' : 'none'
+          },
+          () => 'failed',
+        ),
+      ),
+    ).then((rs) => {
+      const removed = rs.filter((r) => r === 'removed').length
+      const failed = rs.filter((r) => r === 'failed').length
+      if (failed > 0) flash(`${failed} 件は消せませんでした${removed > 0 ? `(${removed} 件は消しました)` : ''}`)
+      else if (removed === 0) flash('キャッシュにはありませんでした')
+      else flash(removed > 1 ? `${removed} 件をキャッシュから消しました` : 'キャッシュから消しました')
+    })
   }
   const tileMenu = (m: MediaItem, index: number, e: React.MouseEvent) => {
     e.preventDefault()

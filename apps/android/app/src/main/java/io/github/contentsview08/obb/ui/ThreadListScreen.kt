@@ -769,7 +769,7 @@ private fun ThreadRow(
 private fun rememberListThumb(thumb: String?, allowed: Boolean): String? {
     if (thumb == null) return null
     // 読み込みの進み具合では行を組み直さない
-    val failed by remember(thumb) { androidx.compose.runtime.derivedStateOf { io.github.contentsview08.obb.data.ImageStore.stateOf(thumb).let { it is io.github.contentsview08.obb.data.ImageStore.State.Failed || it is io.github.contentsview08.obb.data.ImageStore.State.Canceled } } }
+    val failed by remember(thumb) { androidx.compose.runtime.derivedStateOf { io.github.contentsview08.obb.data.ImageStore.stateOf(thumb).let { it is io.github.contentsview08.obb.data.ImageStore.State.Failed || it is io.github.contentsview08.obb.data.ImageStore.State.Canceled || it is io.github.contentsview08.obb.data.ImageStore.State.Evicted } } }
     return thumb.takeIf { allowed && !failed }
 }
 

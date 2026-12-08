@@ -15,9 +15,11 @@ export function selectionTextWithFullUrls(sel: Selection | null): string | undef
   if (marks.length === 0) return undefined
   for (const el of marks) el.replaceWith(document.createTextNode(el.getAttribute(COPY_ATTR) ?? el.textContent ?? ''))
   // 改行(<br>・段落)を保つため、画面の外に置いて innerText で読む
+  // 画面の外や content-visibility: auto のままだと、配置されずに innerText が空や改行なしになることがある。画面の中に透明で置き、中の要素も必ず描かせる
   const box = document.createElement('div')
-  box.style.cssText = 'position:fixed;left:-99999px;top:0;white-space:pre-wrap;'
+  box.style.cssText = 'position:fixed;left:0;top:0;width:100vw;opacity:0;pointer-events:none;white-space:pre-wrap;z-index:-1;'
   box.appendChild(frag)
+  for (const el of box.querySelectorAll<HTMLElement>('*')) el.style.contentVisibility = 'visible'
   document.body.appendChild(box)
   const text = box.innerText
   box.remove()

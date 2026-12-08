@@ -49,7 +49,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun GalleryPanel(images: List<String>, onOpen: (String) -> Unit, save: (List<String>) -> Unit, onDismiss: () -> Unit) {
     val view = androidx.compose.ui.platform.LocalView.current
-    var selected by remember { mutableStateOf<Set<Int>>(emptySet()) }
+    var selected by remember(images) { mutableStateOf<Set<Int>>(emptySet()) }
     val selecting = selected.isNotEmpty()
     val grid = rememberLazyGridState()
 
@@ -58,7 +58,6 @@ fun GalleryPanel(images: List<String>, onOpen: (String) -> Unit, save: (List<Str
         p.x >= item.offset.x && p.x < item.offset.x + item.size.width && p.y >= item.offset.y && p.y < item.offset.y + item.size.height
     }?.index
 
-    val context = androidx.compose.ui.platform.LocalContext.current
     CenterPanel(if (selecting) "${selected.size} 枚を選択中" else "このスレの画像(${images.size})", { if (selecting) selected = emptySet() else onDismiss() }) {
         if (images.isEmpty()) { Hint("画像はありません"); return@CenterPanel }
         @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -71,7 +70,8 @@ fun GalleryPanel(images: List<String>, onOpen: (String) -> Unit, save: (List<Str
                 color = if (strong) Palette.accentText else Palette.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold,
             )
             if (selecting) {
-                val picked = selected.sorted().map { images[it] }
+                // 一覧が短くなった(更新・NG)ときに、もうない番号を引かない
+                val picked = selected.filter { it < images.size }.sorted().map { images[it] }
                 btn("保存(${picked.size})", strong = true) { save(picked); selected = emptySet() }
                 btn("全部を選ぶ") { selected = images.indices.toSet() }
                 btn("やめる") { selected = emptySet() }

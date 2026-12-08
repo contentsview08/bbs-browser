@@ -12,7 +12,7 @@ import { isAutoLoadable } from '../utils/safeUrl'
 import { isMobile } from '../utils/platform'
 import MobileImageViewer from './mobile/MobileImageViewer'
 import { mediaSrc, videoSrc } from '../utils/httpsFirst'
-import { VideoPlaybackHelp, ViewerImageFailed } from './MediaFailed'
+import { VideoPlaybackHelp, ViewerImageFailed, restoreThumbsOf } from './MediaFailed'
 import { canPlayVideo } from '../utils/videoSupport'
 import type { LightboxCloseClick } from '../ui/settings'
 
@@ -356,6 +356,8 @@ function DesktopLightbox({ urls, index, post: onlyPost, posts, saveTo, onIndex, 
         key={`${url}:${imageAttempt}`}
         src={mediaSrc(url)}
         onError={() => setImageError(true)}
+        // ビューアーで読めたら、キャッシュから消してあったサムネイルも絵に戻す(スマホのアプリと同じ)
+        onLoad={() => restoreThumbsOf(url)}
         alt=""
         referrerPolicy="no-referrer"
         draggable={false}

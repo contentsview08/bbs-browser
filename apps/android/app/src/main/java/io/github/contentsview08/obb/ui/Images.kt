@@ -201,7 +201,8 @@ internal fun Thumbnail(url: String, autoLoad: Boolean, onOpen: (String) -> Unit,
     // YouTube は赤い枠で見分ける(PC 版と同じ色)
     val box = Modifier.size(size.dp).clip(shape).then(if (play) Modifier.border(2.dp, Color(0xFFFF0000), shape) else Modifier.border(1.dp, Palette.border, shape)).background(Palette.surface2)
     if (!load) {
-        Box(box.clickable { load = true }, contentAlignment = Alignment.Center) { Text("画像", color = Palette.textMuted, fontSize = 13.sp) }
+        // 押したら読む(キャッシュから消した画像も、ここで押せば 1 回で読み直す)
+        Box(box.clickable { load = true; io.github.contentsview08.obb.data.ImageStore.request(url, retry = true) }, contentAlignment = Alignment.Center) { Text("画像", color = Palette.textMuted, fontSize = 13.sp) }
         return
     }
     // 進み具合が変わるたびにサムネイルごと組み直さないよう、読み込み中かどうかだけを見る
@@ -230,7 +231,7 @@ internal fun Thumbnail(url: String, autoLoad: Boolean, onOpen: (String) -> Unit,
         contentAlignment = Alignment.Center,
     ) {
         androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            // キャッシュを削除: 手元の画像を消すだけで取り直さない(「画像」の札に戻る。押せば読み直す)
+            // キャッシュを削除: 手元の画像を消すだけで取り直さない(どこも「消しました / 押して読み込む」になる。押せば読み直す)
             androidx.compose.material3.DropdownMenuItem(
                 text = { Text("キャッシュを削除") },
                 leadingIcon = { Icon(Icons.Filled.DeleteSweep, null) },

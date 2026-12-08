@@ -228,6 +228,9 @@ export default function MediaGallery(props: {
   const startDrag = (e: ReactPointerEvent<HTMLDivElement>) => {
     const el = e.currentTarget
     if (isMobile || e.pointerType !== 'mouse' || e.button !== 0 || (e.target as Element).closest('[data-tile]')) return
+    // 右クリックのメニュー(画面の上に別に出している)の押し下げは、React ではここまで伝わってくる。囲んで選ぶのを始めない
+    // (始めるとマウスを掴み、メニューの項目の押下が届かずに何も起きなかった)
+    if (!el.contains(e.target as Node)) return
     const box = el.getBoundingClientRect()
     // スクロールバーをつかんだとき
     if (e.clientX >= box.left + el.clientWidth || e.clientY >= box.top + el.clientHeight) return

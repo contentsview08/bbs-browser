@@ -639,6 +639,8 @@ function renderTokens(text: string, handlers: BodyHandlers, keyPrefix: string, h
             href={first}
             className="inline-flex items-center gap-0.5 px-1.5 rounded bg-c-surface2 text-c-link-image hover:underline align-baseline text-[0.9em] leading-snug"
             title={handlers.onExpandImages ? `押すと URL を表示\n${run.join('\n')}` : run.join('\n')}
+            // 選んでコピーしたときは、短くした札ではなく元の URL を写す(utils/copyFullUrls)
+            data-copy={text.slice(start, end)}
             onClick={(e) => {
               e.preventDefault()
               e.stopPropagation()
@@ -701,6 +703,7 @@ function renderTokens(text: string, handlers: BodyHandlers, keyPrefix: string, h
             handlers.onUrl(url)
           }}
           title={ud?.shorten ? url : undefined}
+          data-copy={ud?.shorten ? m[0] : undefined}
         >
           {ud?.shorten ? shortUrl(url) : m[0]}
         </a>,

@@ -58,9 +58,11 @@ fun GalleryPanel(images: List<String>, onOpen: (String) -> Unit, save: (List<Str
         p.x >= item.offset.x && p.x < item.offset.x + item.size.width && p.y >= item.offset.y && p.y < item.offset.y + item.size.height
     }?.index
 
+    val context = androidx.compose.ui.platform.LocalContext.current
     CenterPanel(if (selecting) "${selected.size} 枚を選択中" else "このスレの画像(${images.size})", { if (selecting) selected = emptySet() else onDismiss() }) {
         if (images.isEmpty()) { Hint("画像はありません"); return@CenterPanel }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             @Composable fun btn(label: String, strong: Boolean = false, onClick: () -> Unit) = Text(
                 label,
                 Modifier.clip(RoundedCornerShape(6.dp)).background(if (strong) Palette.accent else Color.Transparent)
@@ -69,12 +71,28 @@ fun GalleryPanel(images: List<String>, onOpen: (String) -> Unit, save: (List<Str
                 color = if (strong) Palette.accentText else Palette.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold,
             )
             if (selecting) {
-                btn("保存(${selected.size})", strong = true) { save(selected.sorted().map { images[it] }); selected = emptySet() }
+                val picked = selected.sorted().map { images[it] }
+                btn("保存(${picked.size})", strong = true) { save(picked); selected = emptySet() }
+                // サムネイルの長押しと同じ操作を、選んだもの全部に
+                btn(if (picked.size > 1) "URL をコピー(${picked.size})" else "URL をコピー") {
+                    copyText(context, picked.joinToString("\n")); ImageActions.notice(if (picked.size > 1) "${picked.size} 件の URL をコピーしました" else "URL をコピーしました")
+                }
+                btn(if (picked.size > 1) "キャッシュを削除(${picked.size})" else "キャッシュを削除") {
+                    for (u in picked) io.github.contentsview08.obb.data.ImageStore.evict(u)
+                    ImageActions.notice(if (picked.size > 1) "${picked.size} 件をキャッシュから消しました" else "キャッシュから消しました"); selected = emptySet()
+                }
+                // 1 つだけ選んでいるときは、その画像への操作も
+                if (picked.size == 1) {
+                    val u = picked[0]
+                    btn("見る") { selected = emptySet(); onOpen(u) }
+                    btn("ブラウザで開く") { openExternal(context, u, false) }
+                    btn("画像で検索") { openExternal(context, "https://lens.google.com/uploadbyurl?url=" + java.net.URLEncoder.encode(u, "UTF-8"), false) }
+                }
                 btn("全部を選ぶ") { selected = images.indices.toSet() }
                 btn("やめる") { selected = emptySet() }
             } else {
                 btn("全部保存(${images.size} 枚)") { save(images) }
-                Text("長押しでなぞって選べます", Modifier.align(Alignment.CenterVertically), color = Palette.textMuted, fontSize = 11.sp)
+                Text("長押しでなぞって選べます", Modifier.padding(top = 6.dp), color = Palette.textMuted, fontSize = 11.sp)
             }
         }
         Spacer(Modifier.size(6.dp))

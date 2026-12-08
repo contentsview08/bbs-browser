@@ -320,10 +320,29 @@ export default function MediaGallery(props: {
                 {saving.skipped > 0 && `(家の中のアドレス ${saving.skipped} 件は除外)`}
               </span>
             )}
+            {/* 選んだものへの操作(右クリックのメニューと同じ。スマホのアプリの上の帯と同じ並び) */}
             {selectedFiles.length > 0 && !busy && (
-              <button type="button" onClick={() => setPicked(new Set())} className="px-3 py-1.5 text-sm rounded-[var(--btn-radius)] text-c-text-muted hover:bg-c-surface2" title="選ぶのをやめます(Esc)">
-                解除
-              </button>
+              <>
+                <button type="button" onClick={() => copyUrls(selectedFiles)} className="flex items-center gap-1 px-3 py-1.5 text-sm rounded-[var(--btn-radius)] border border-c-border text-c-text-body hover:bg-c-surface2" title="選んだ画像の URL を改行区切りでコピーします">
+                  <span className="material-symbols-outlined text-base">link</span>
+                  URL をコピー
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    evict(selectedFiles)
+                    setPicked(new Set())
+                  }}
+                  className="flex items-center gap-1 px-3 py-1.5 text-sm rounded-[var(--btn-radius)] border border-c-border text-c-text-body hover:bg-c-surface2"
+                  title="選んだ画像を手元のキャッシュから消します(押すと読み直します)"
+                >
+                  <span className="material-symbols-outlined text-base">delete_sweep</span>
+                  キャッシュを削除
+                </button>
+                <button type="button" onClick={() => setPicked(new Set())} className="px-3 py-1.5 text-sm rounded-[var(--btn-radius)] text-c-text-muted hover:bg-c-surface2" title="選ぶのをやめます(Esc)">
+                  解除
+                </button>
+              </>
             )}
             {busy ? (
               <button type="button" onClick={() => stopSaving.current?.()} className="flex items-center gap-1 px-3 py-1.5 text-sm rounded-[var(--btn-radius)] border border-c-border text-c-text-body hover:bg-c-surface2">

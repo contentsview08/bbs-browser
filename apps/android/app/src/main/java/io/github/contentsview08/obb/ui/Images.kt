@@ -157,6 +157,14 @@ fun StoredImage(url: String, modifier: Modifier = Modifier, contentScale: Conten
                 Text("取得できません", color = Palette.textMuted, fontSize = 10.sp, lineHeight = 12.sp)
                 Text("押して再試行", color = Palette.textMuted, fontSize = 10.sp, lineHeight = 12.sp)
             }
+            is io.github.contentsview08.obb.data.ImageStore.State.Evicted -> Column(
+                Modifier.matchParentSize().clickable { io.github.contentsview08.obb.data.ImageStore.request(url, retry = true) },
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+            ) {
+                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.DeleteSweep, null, Modifier.size(20.dp), tint = Palette.textMuted)
+                Text("消しました", color = Palette.textMuted, fontSize = 10.sp, lineHeight = 12.sp)
+                Text("押して読み込む", color = Palette.textMuted, fontSize = 10.sp, lineHeight = 12.sp)
+            }
             is io.github.contentsview08.obb.data.ImageStore.State.Canceled -> Column(
                 Modifier.matchParentSize().clickable { io.github.contentsview08.obb.data.ImageStore.request(url, retry = true) },
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
@@ -226,7 +234,7 @@ internal fun Thumbnail(url: String, autoLoad: Boolean, onOpen: (String) -> Unit,
             androidx.compose.material3.DropdownMenuItem(
                 text = { Text("キャッシュを削除") },
                 leadingIcon = { Icon(Icons.Filled.DeleteSweep, null) },
-                onClick = { menu = false; io.github.contentsview08.obb.data.ImageStore.evict(url); load = false; ImageActions.notice("キャッシュから消しました(押すと読み直します)") },
+                onClick = { menu = false; io.github.contentsview08.obb.data.ImageStore.evict(url); ImageActions.notice("キャッシュから消しました(押すと読み直します)") },
             )
             androidx.compose.material3.DropdownMenuItem(
                 text = { Text("保存") },

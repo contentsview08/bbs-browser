@@ -73,21 +73,6 @@ fun GalleryPanel(images: List<String>, onOpen: (String) -> Unit, save: (List<Str
             if (selecting) {
                 val picked = selected.sorted().map { images[it] }
                 btn("保存(${picked.size})", strong = true) { save(picked); selected = emptySet() }
-                // サムネイルの長押しと同じ操作を、選んだもの全部に
-                btn(if (picked.size > 1) "URL をコピー(${picked.size})" else "URL をコピー") {
-                    copyText(context, picked.joinToString("\n")); ImageActions.notice(if (picked.size > 1) "${picked.size} 件の URL をコピーしました" else "URL をコピーしました")
-                }
-                btn(if (picked.size > 1) "キャッシュを削除(${picked.size})" else "キャッシュを削除") {
-                    for (u in picked) io.github.contentsview08.obb.data.ImageStore.evict(u)
-                    ImageActions.notice(if (picked.size > 1) "${picked.size} 件をキャッシュから消しました" else "キャッシュから消しました"); selected = emptySet()
-                }
-                // 1 つだけ選んでいるときは、その画像への操作も
-                if (picked.size == 1) {
-                    val u = picked[0]
-                    btn("見る") { selected = emptySet(); onOpen(u) }
-                    btn("ブラウザで開く") { openExternal(context, u, false) }
-                    btn("画像で検索") { openExternal(context, "https://lens.google.com/uploadbyurl?url=" + java.net.URLEncoder.encode(u, "UTF-8"), false) }
-                }
                 btn("全部を選ぶ") { selected = images.indices.toSet() }
                 btn("やめる") { selected = emptySet() }
             } else {

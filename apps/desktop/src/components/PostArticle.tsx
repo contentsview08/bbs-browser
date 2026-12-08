@@ -1270,6 +1270,8 @@ function PostArticle(props: Props) {
       ref={articleRef}
       id={`post-${post.no}`}
       data-no={post.no}
+      // 複数のレスをまたいで選んでコピーしたときに写す文字(ヘッダーと本文。URL は元のまま。utils/copyFullUrls)
+      data-copy-post={`${header}\n${post.body}`}
       data-variant={variant}
       className={`relative ${frameClass} ${variant === 'discord' ? 'post-discord' : ''} ${hasConnections ? 'cursor-pointer' : ''}`}
       onClick={openTree}

@@ -15,6 +15,11 @@ const evictedThumbs = new Set<string>()
 /** サムネイルの「キャッシュを削除」の合図(ThreadView がキャッシュから消したあとに、[data-media-url] の要素へ投げる)。取り直さず、押して読み込む形に戻す */
 export const THUMB_EVICT_EVENT = 'obb-thumb-evict'
 
+/** その URL のサムネイルを、画面のどこにあっても(スレ表示・画像一覧)「押して読み込む」に戻す */
+export function evictThumbsOf(url: string) {
+  for (const el of document.querySelectorAll<HTMLElement>(`[data-media-url="${CSS.escape(url)}"]`)) el.dispatchEvent(new Event(THUMB_EVICT_EVENT))
+}
+
 /** サムネイルの中の画像。読めなければ理由の代わりに印を出し、押すと取り直す(ビューアーは開かない) */
 export function ThumbImage(props: { src: string; className: string }) {
   const [state, setState] = useState<'loading' | 'done' | 'failed' | 'canceled' | 'evicted'>(() =>

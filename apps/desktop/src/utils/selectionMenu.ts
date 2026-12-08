@@ -1,4 +1,5 @@
 // レスの本文で文字を選んで右クリックしたときのメニュー(PC)。項目の出し分けと、引用・検索の文の作り方
+import { selectionTextWithFullUrls } from './copyFullUrls'
 import type { MenuItem } from '../components/PostMenu'
 
 /** 選んだ文の各行に「>」を付ける(書き込み欄の「引用して返信」と同じ形。最後の改行は付けない) */
@@ -59,6 +60,7 @@ export function selectionOn(el: HTMLElement): { text: string; inside: boolean } 
   if (!sel || sel.isCollapsed || !sel.anchorNode || !sel.focusNode) return undefined
   const inside = el.contains(sel.anchorNode) && el.contains(sel.focusNode)
   if (!inside && !sel.containsNode(el, true)) return undefined
-  const text = sel.toString().trim()
+  // 短く見せた URL は元の URL で(右クリックの「コピー」も Ctrl+C と同じに)
+  const text = (selectionTextWithFullUrls(sel) ?? sel.toString()).trim()
   return text ? { text, inside } : undefined
 }

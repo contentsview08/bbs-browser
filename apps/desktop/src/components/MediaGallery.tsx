@@ -9,7 +9,7 @@ import { useBackdropClose } from '../hooks/useDialogClose'
 import { createPortal } from 'react-dom'
 import type { Post } from '@bbs-browser/connectors'
 import { imageUrlsIn, videoFileUrlsIn, youtubeLinksIn } from '../utils/postBody'
-import { cachedImages, cancelImageFetch, saveImage, type SaveTo } from '../host/saveImage'
+import { cachedImages, cancelImageFetch, removeMediaCache, saveImage, type SaveTo } from '../host/saveImage'
 import { COPY_LIMITS, hostKey, runLimited, SAVE_LIMITS } from '../utils/limitedRun'
 import { edgeScrollSpeed, rectFrom, selectByRect, selectRange, toggled, type Point, type Rect } from '../utils/rectSelect'
 import { isMobile } from '../utils/platform'
@@ -17,7 +17,8 @@ import { useLongPress } from '../hooks/useLongPress'
 import { isAutoLoadable } from '../utils/safeUrl'
 import LocalAddressMark from './LocalAddressMark'
 import { videoSrc } from '../utils/httpsFirst'
-import { LazyVideoThumb, ThumbImage } from './MediaFailed'
+import { LazyVideoThumb, ThumbImage, evictThumbsOf } from './MediaFailed'
+import { FloatingMenu, menuPosAt, type MenuItem, type MenuPos } from './PostMenu'
 import { canPlayVideo } from '../utils/videoSupport'
 
 export type MediaKind = 'image' | 'video' | 'youtube'
@@ -74,6 +75,8 @@ export default function MediaGallery(props: {
   /** 押したものをビューアーで開く(見せている順のまま渡す) */
   onOpen: (items: MediaItem[], index: number) => void
   onClose: () => void
+  /** ブラウザで開く(右クリックの「ブラウザで開く」「Google で画像を検索」) */
+  onOpenExternal?: (url: string) => void
 }) {
   const [kinds, setKinds] = useState<Set<MediaKind>>(new Set(['image', 'video', 'youtube']))
   const shown = useMemo(() => props.items.filter((m) => kinds.has(m.kind)), [props.items, kinds])
@@ -98,6 +101,49 @@ export default function MediaGallery(props: {
     noticeTimer.current = setTimeout(() => setNotice(undefined), 2500)
   }
   const selectedFiles = useMemo(() => selectable.filter((m) => picked.has(m.url)), [selectable, picked])
+  /** 右クリックのメニュー(サムネイルの右クリックと同じ操作。選んだものがあればまとめて) */
+  const [menu, setMenu] = useState<{ pos: MenuPos; items: MenuItem[] }>()
+  const flash = (text: string) => {
+    setNotice(text)
+    clearTimeout(noticeTimer.current)
+    noticeTimer.current = setTimeout(() => setNotice(undefined), 2500)
+  }
+  const copyUrls = (list: MediaItem[]) => {
+    void navigator.clipboard.writeText(list.map((m) => m.url).join('\n'))
+    flash(list.length > 1 ? `${list.length} 件の URL をコピーしました` : 'URL をコピーしました')
+  }
+  /** キャッシュから消す(取り直さず、押して読み込む形に戻す) */
+  const evict = (list: MediaItem[]) => {
+    void Promise.all(list.map((m) => removeMediaCache(m.url).then(() => evictThumbsOf(m.url)).catch(() => undefined))).then(() =>
+      flash(list.length > 1 ? `${list.length} 件をキャッシュから消しました` : 'キャッシュから消しました'),
+    )
+  }
+  const tileMenu = (m: MediaItem, index: number, e: React.MouseEvent) => {
+    e.preventDefault()
+    // 選んだものの上で右クリック: 選んだもの全部に。選んでいないものの上なら、その 1 つに
+    const many = picked.has(m.url) && selectedFiles.length > 1 ? selectedFiles : undefined
+    const items: MenuItem[] = many
+      ? [
+          { label: `保存(${many.length})`, icon: 'download', onClick: () => void saveFiles(many, true) },
+          { label: `すべての URL をコピー(${many.length})`, icon: 'link', onClick: () => copyUrls(many) },
+          { label: `キャッシュを削除(${many.length})`, icon: 'delete_sweep', onClick: () => evict(many) },
+        ]
+      : [
+          { label: '見る', icon: 'visibility', onClick: () => props.onOpen(shown, index) },
+          ...(m.kind === 'image' ? [{ label: '保存', icon: 'download', onClick: () => void saveFiles([m], false) }] : []),
+          { label: 'URL をコピー', icon: 'link', onClick: () => copyUrls([m]) },
+          ...(m.kind !== 'youtube' ? [{ label: 'キャッシュを削除', icon: 'delete_sweep', onClick: () => evict([m]) }] : []),
+          ...(props.onOpenExternal
+            ? [
+                { label: 'ブラウザで開く', icon: 'open_in_browser', onClick: () => props.onOpenExternal!(m.url) },
+                ...(m.kind === 'image'
+                  ? [{ label: 'Google で画像を検索', icon: 'image_search', onClick: () => props.onOpenExternal!(`https://lens.google.com/uploadbyurl?url=${encodeURIComponent(m.url)}`) }]
+                  : []),
+              ]
+            : []),
+        ]
+    setMenu({ pos: menuPosAt(e.clientX, e.clientY), items })
+  }
 
   /** 画像と動画のファイルを保存する(家の中のアドレスは一度に読みに行かない)。キャッシュにあるものを先に写し、ないものだけ控えめに取る */
   const saveFiles = async (files: MediaItem[], clearAfter: boolean) => {
@@ -320,6 +366,7 @@ export default function MediaGallery(props: {
                   picked={picked.has(m.url)}
                   selecting={picked.size > 0}
                   onClick={(e) => clickTile(m, i, e)}
+                  onContextMenu={isMobile ? undefined : (e) => tileMenu(m, i, e)}
                   onLongPress={
                     isMobile
                       ? () => {
@@ -339,6 +386,7 @@ export default function MediaGallery(props: {
             </div>
           )}
           <div ref={bandRef} className="absolute hidden pointer-events-none border border-c-accent bg-[var(--c-accent-wash)] rounded-sm z-10" />
+          {menu && <FloatingMenu pos={menu.pos} items={menu.items} onClose={() => setMenu(undefined)} />}
         </div>
       </div>
     </div>,
@@ -346,13 +394,15 @@ export default function MediaGallery(props: {
   )
 }
 
-function GalleryTile(props: { item: MediaItem; blur: boolean; picked: boolean; selecting: boolean; onClick: (e: React.MouseEvent) => void; onLongPress?: () => void }) {
+function GalleryTile(props: { item: MediaItem; blur: boolean; picked: boolean; selecting: boolean; onClick: (e: React.MouseEvent) => void; onContextMenu?: (e: React.MouseEvent) => void; onLongPress?: () => void }) {
   const m = props.item
   const longPress = useLongPress(props.onLongPress)
   return (
     <button
       type="button"
       data-tile={m.url}
+      data-media-url={m.url}
+      onContextMenu={props.onContextMenu}
       data-selectable={m.kind === 'image' ? '' : undefined}
       aria-pressed={props.picked}
       {...longPress}

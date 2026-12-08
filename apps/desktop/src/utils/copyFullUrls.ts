@@ -1,0 +1,40 @@
+// 本文を選んでコピー(Ctrl+C・右クリックのコピー)したとき、短く見せた URL(「画像」の札・…で省いた URL)を元の URL に戻して写す。
+// 短くした所は postBody が data-copy に元の文字を持たせている。選んだ範囲にそれがなければ、ふつうのコピーのまま
+const COPY_ATTR = 'data-copy'
+
+/** 選んだ範囲を、data-copy を元の文字に置き換えた文字にする。置き換えるものがなければ undefined */
+export function selectionTextWithFullUrls(sel: Selection | null): string | undefined {
+  if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return undefined
+  const range = sel.getRangeAt(0)
+  // 札の中だけを選んだとき: その札の元の文字
+  const startEl = range.commonAncestorContainer instanceof Element ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement
+  const inside = startEl?.closest(`[${COPY_ATTR}]`)
+  if (inside) return inside.getAttribute(COPY_ATTR) ?? undefined
+  const frag = range.cloneContents()
+  const marks = frag.querySelectorAll(`[${COPY_ATTR}]`)
+  if (marks.length === 0) return undefined
+  for (const el of marks) el.replaceWith(document.createTextNode(el.getAttribute(COPY_ATTR) ?? el.textContent ?? ''))
+  // 改行(<br>・段落)を保つため、画面の外に置いて innerText で読む
+  const box = document.createElement('div')
+  box.style.cssText = 'position:fixed;left:-99999px;top:0;white-space:pre-wrap;'
+  box.appendChild(frag)
+  document.body.appendChild(box)
+  const text = box.innerText
+  box.remove()
+  return text
+}
+
+/** 文書全体のコピーを見張る(アプリの起動時に 1 回)。返す関数で外す */
+export function installCopyFullUrls(): () => void {
+  const onCopy = (e: ClipboardEvent) => {
+    // 入力欄の中のコピーはそのまま
+    const t = e.target as HTMLElement | null
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return
+    const text = selectionTextWithFullUrls(document.getSelection())
+    if (text === undefined || !e.clipboardData) return
+    e.clipboardData.setData('text/plain', text)
+    e.preventDefault()
+  }
+  document.addEventListener('copy', onCopy)
+  return () => document.removeEventListener('copy', onCopy)
+}

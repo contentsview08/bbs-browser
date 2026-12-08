@@ -2894,6 +2894,7 @@ export default function ThreadView(props: Props) {
           saveTo={saveTo}
           onOpen={(items, index) => setLightbox({ urls: items.map((m) => m.url), index, posts: items.map((m) => m.post) })}
           onClose={() => setGalleryOpen(false)}
+          onOpenExternal={props.onUrl}
         />
       )}
       {styleOpen && props.onUpdateSetting && (

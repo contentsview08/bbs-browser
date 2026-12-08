@@ -85,6 +85,7 @@ import { useNarrow } from './hooks/useNarrow'
 import { useEvent } from './hooks/useEvent'
 import { ownUploadDeleteUrl, setOwnUploads, setUploadLookup } from './utils/uploadIndex'
 import FavSearchDialog from './components/FavSearchDialog'
+import { installCopyFullUrls } from './utils/copyFullUrls'
 import { useViewState } from './hooks/useViewState'
 import { canBack, canForward, forget, nextAfterClose, selectQuietly, showList, showThread, step, updateNearest } from './utils/viewState'
 import { useAccounts } from './hooks/useAccounts'
@@ -3007,6 +3008,8 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store, settings.boardMeta, favorites])
   const imageSaveTo = useMemo(() => ({ dir: settings.imageSaveDir, pattern: settings.imageSaveName }), [settings.imageSaveDir, settings.imageSaveName])
+  // 本文を選んでコピーしたとき、短く見せた URL を元の URL で写す
+  useEffect(() => installCopyFullUrls(), [])
   // 同じ画像をもう一度貼ったら上げない(アップロード履歴の hash で引く。utils/uploadIndex)。自分が上げた画像の写しも(右クリックで消すため)
   const refreshOwnUploads = useEvent(async () => {
     if (!store) return setOwnUploads([])

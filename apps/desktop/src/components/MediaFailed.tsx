@@ -15,9 +15,18 @@ const evictedThumbs = new Set<string>()
 /** サムネイルの「キャッシュを削除」の合図(ThreadView がキャッシュから消したあとに、[data-media-url] の要素へ投げる)。取り直さず、押して読み込む形に戻す */
 export const THUMB_EVICT_EVENT = 'obb-thumb-evict'
 
+/** 消したサムネイルを 1 つ押して読み直したとき、同じ URL のほかのサムネイルも読み直す合図 */
+const THUMB_RESTORE_EVENT = 'obb-thumb-restore'
+
 /** その URL のサムネイルを、画面のどこにあっても(スレ表示・画像一覧)「押して読み込む」に戻す */
 export function evictThumbsOf(url: string) {
   for (const el of document.querySelectorAll<HTMLElement>(`[data-media-url="${CSS.escape(url)}"]`)) el.dispatchEvent(new Event(THUMB_EVICT_EVENT))
+}
+
+/** その URL の消したサムネイルを、画面のどこにあっても読み直す(スマホのアプリは状態を 1 か所で持つので、どこで押しても全部戻る。それと同じに) */
+function restoreThumbsOf(url: string) {
+  evictedThumbs.delete(url)
+  for (const el of document.querySelectorAll<HTMLElement>(`[data-media-url="${CSS.escape(url)}"]`)) el.dispatchEvent(new Event(THUMB_RESTORE_EVENT))
 }
 
 /** サムネイルの中の画像。読めなければ理由の代わりに印を出し、押すと取り直す(ビューアーは開かない) */
@@ -39,8 +48,18 @@ export function ThumbImage(props: { src: string; className: string }) {
       evictedThumbs.add(props.src)
       setState('evicted')
     }
+    const onRestore = () => {
+      if (state !== 'evicted') return
+      setState('loading')
+      setReload(Date.now())
+      setAttempt((n) => n + 1)
+    }
     holder.addEventListener(THUMB_EVICT_EVENT, onEvict)
-    return () => holder.removeEventListener(THUMB_EVICT_EVENT, onEvict)
+    holder.addEventListener(THUMB_RESTORE_EVENT, onRestore)
+    return () => {
+      holder.removeEventListener(THUMB_EVICT_EVENT, onEvict)
+      holder.removeEventListener(THUMB_RESTORE_EVENT, onRestore)
+    }
   }, [state, props.src])
   const [menu, setMenu] = useState<MenuPos>()
   const closeMenu = useCallback(() => setMenu(undefined), [])
@@ -61,10 +80,8 @@ export function ThumbImage(props: { src: string; className: string }) {
         title="キャッシュから消しました。押すと読み込みます"
         onClick={(e) => {
           e.stopPropagation()
-          evictedThumbs.delete(props.src)
-          setState('loading')
-          setReload(Date.now())
-          setAttempt((n) => n + 1)
+          // ここと、同じ URL のほかのサムネイル(スレ表示・画像一覧)を一緒に読み直す
+          restoreThumbsOf(props.src)
         }}
       >
         <span className="material-symbols-outlined text-xl leading-none">image</span>

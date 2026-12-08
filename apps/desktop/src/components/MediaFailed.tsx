@@ -24,7 +24,8 @@ export function evictThumbsOf(url: string) {
 }
 
 /** その URL の消したサムネイルを、画面のどこにあっても読み直す(スマホのアプリは状態を 1 か所で持つので、どこで押しても全部戻る。それと同じに) */
-function restoreThumbsOf(url: string) {
+export function restoreThumbsOf(url: string) {
+  if (!evictedThumbs.has(url)) return
   evictedThumbs.delete(url)
   for (const el of document.querySelectorAll<HTMLElement>(`[data-media-url="${CSS.escape(url)}"]`)) el.dispatchEvent(new Event(THUMB_RESTORE_EVENT))
 }

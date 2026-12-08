@@ -189,9 +189,10 @@ object ImageStore {
      * 家の中のアドレスなど、表示しただけでは読まない URL は、押すまで「取り消し」と同じ扱い(どの画面から来ても、ここで止める)
      */
     fun request(url: String, viewer: Boolean = false, retry: Boolean = false) {
-        // 消したものは、押す(retry)かビューアーで開くまで読み直さない(消している途中のファイルを Done にもしない)
-        if (stateOf(url) is State.Evicted && !viewer && !retry) return
-        cached(url)?.let { f -> if (stateOf(url) !is State.Done) cell(url).value = State.Done(f); return }
+        // 消したものは、押す(retry)かビューアーで開くまで読み直さない。読み直すときは手元のファイルを見ずに取り直す(消している途中のファイルを Done にしない)
+        val evicted = stateOf(url) is State.Evicted
+        if (evicted && !viewer && !retry) return
+        if (!evicted) cached(url)?.let { f -> if (stateOf(url) !is State.Done) cell(url).value = State.Done(f); return }
         refreshLimit()
         val s = stateOf(url)
         if (!isAutoLoadable(url) && !viewer && !retry) {
@@ -209,14 +210,14 @@ object ImageStore {
     }
 
     /**
-     * 1 枚だけキャッシュから消す(サムネイルの長押しの「キャッシュを削除」、置き場から消したとき)。取り直さない。
-     * 状態は「まだ頼んでいない」に戻すので、出している所は「画像」の札に戻り、押せば取り直す。画面のスレッドから呼ぶ
+     * 1 枚だけキャッシュから消す(サムネイルの長押しの「キャッシュを削除」、画像一覧、置き場から消したとき)。取り直さない。
+     * 状態は Evicted にするので、出している所はどこも「消しました / 押して読み込む」になり、押すかビューアーで開けば取り直す。画面のスレッドから呼ぶ
      */
     fun evict(url: String) {
         if (stateOf(url) is State.Queued || stateOf(url) is State.Loading) lanes.cancel(url, null)
         cell(url).value = State.Evicted
-        val f = fileOf(url)
-        scope.launch { f.delete() }
+        // 小さなファイル 1 つなのでその場で消す(あとで消すと、すぐ読み直したときに消える前のファイルを使ってしまう)
+        runCatching { fileOf(url).delete() }
     }
 
     /** 使っている量(バイト)と枚数(途中のファイルは数えない) */

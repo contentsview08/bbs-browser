@@ -396,7 +396,10 @@ export default function App() {
       if (keep) {
         const log = settingsRef.current.notificationLog
         const entry: StoredNotification = { id: Date.now() + Math.random(), at: Date.now(), icon: n.icon, title: n.title, body: n.body, read: false, link: keep === true ? undefined : keep }
-        updateSettingRef.current('notificationLog', [...log, entry].slice(-NOTIFICATION_LOG_MAX))
+        const next = [...log, entry].slice(-NOTIFICATION_LOG_MAX)
+        // 同じ処理の中で続けて知らせたとき(1 回の更新で返信が 3 件など)、次の知らせが描き直す前の古い配列から作って前の 1 件を消さないよう、控えもすぐ進める
+        settingsRef.current = { ...settingsRef.current, notificationLog: next }
+        updateSettingRef.current('notificationLog', next)
       }
     },
     [notifyInApp],

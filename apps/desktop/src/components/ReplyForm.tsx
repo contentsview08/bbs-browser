@@ -160,6 +160,18 @@ const ReplyForm = forwardRef<ReplyFormHandle, Props>(function ReplyForm(props, r
     ta.style.height = `${Math.min(ta.scrollHeight, 160)}px`
   }, [body, props.variant])
 
+  /**
+   * 書き込めたあと、送った本文の分だけ消す。送っている間に打ち足した文字は残す(前は欄ごと消して、打ち足した分が下書きからも消えていた)
+   */
+  const clearSent = (sent: string) => {
+    const cur = bodyRef.current
+    if (cur === sent) return clearBody()
+    const rest = cur.startsWith(sent) ? cur.slice(sent.length).replace(/^\n+/, '') : cur
+    if (rest === '') return clearBody()
+    setBody(rest)
+    setAaOverride(undefined)
+  }
+
   /** 書き込めたら、本文も下書きも消す */
   const clearBody = () => {
     setBody('')
@@ -217,9 +229,10 @@ const ReplyForm = forwardRef<ReplyFormHandle, Props>(function ReplyForm(props, r
     setSending(true)
     setResult(undefined)
     try {
-      const r = await props.onConfirm(c, { name, mail, body })
+      const sent = body
+      const r = await props.onConfirm(c, { name, mail, body: sent })
       setResult(r)
-      if (r.status === 'ok') clearBody()
+      if (r.status === 'ok') clearSent(sent)
     } catch (e) {
       setResult({ status: 'error', message: e instanceof Error ? e.message : String(e) })
     } finally {
@@ -237,8 +250,9 @@ const ReplyForm = forwardRef<ReplyFormHandle, Props>(function ReplyForm(props, r
     setSending(true)
     setResult(undefined)
     try {
+      const sent = body
       const files = await media.takeFiles()
-      const r = await props.onSubmit({ name, mail, body, ...(files.length > 0 && { files }) })
+      const r = await props.onSubmit({ name, mail, body: sent, ...(files.length > 0 && { files }) })
       setResult(r)
       if (r.status === 'ok') {
         // 使った名前・メールを欄ごとの履歴に覚える
@@ -246,7 +260,7 @@ const ReplyForm = forwardRef<ReplyFormHandle, Props>(function ReplyForm(props, r
           const h = props.fieldHistory ?? EMPTY_FIELD_HISTORY
           props.onFieldHistoryChange({ ...h, names: pushRecent(h.names, name), mails: pushRecent(h.mails, mail) })
         }
-        clearBody()
+        clearSent(sent)
         media.clearAttached()
         media.clearUploaded()
       }

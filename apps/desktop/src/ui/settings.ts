@@ -181,7 +181,8 @@ export const HISTORY_TABS: { key: ListTabKey; name: string; icon: string; note: 
 /** 「履歴」の一覧のタブ(PC)。見た順・未読・書き込んだ・お気に入り(レス数順・新しい順は履歴には要らない) */
 export const HISTORY_LIST_TABS: ListTabKey[] = ['viewed', 'unread', 'posted', 'fav']
 /** タブの定義(板のタブと履歴のタブのどちらからも引ける) */
-export const tabDefOf = (key: ListTabKey) => LIST_TABS.find((t) => t.key === key) ?? HISTORY_TABS.find((t) => t.key === key)!
+/** 知らない鍵(壊れた設定・新しい版のタブ)でも落ちないよう、最初のタブを返す */
+export const tabDefOf = (key: ListTabKey) => LIST_TABS.find((t) => t.key === key) ?? HISTORY_TABS.find((t) => t.key === key) ?? LIST_TABS[0]
 export type OpenPosition = 'unread' | 'top' | 'bottom'
 /** 人気のレス(返信 3 件から)の示し方: 左の帯・右の帯・本文の色(スマホ版の heatStyle と同じ) */
 export type HeatStyle = 'left' | 'right' | 'text'

@@ -334,7 +334,13 @@ async fn save_image(
     let dir = if dir.trim().is_empty() {
         app.path().download_dir().map_err(|e| e.to_string())?
     } else {
-        PathBuf::from(dir)
+        // 保存先は設定に文字でも打てる(ダイアログを通らない)。書けるのは中身で確かめた画像・動画だけなので(copy_to_save_dir)、
+        // ここでは絶対パスで、上へ戻る「..」を含まないことだけ確かめる
+        let p = PathBuf::from(dir.trim());
+        if !p.is_absolute() || p.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
+            return Err("画像の保存先は、フォルダの絶対パスで指定してください".into());
+        }
+        p
     };
     let cache = cache.inner().clone();
     // 自動で読まないアドレスは、押して読むことにしたものだけがここへ来る。キャッシュには置かない

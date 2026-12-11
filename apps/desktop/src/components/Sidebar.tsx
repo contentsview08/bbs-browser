@@ -7,7 +7,8 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Board, ThreadSummary } from '@bbs-browser/connectors'
 import BoardIcon from './BoardIcon'
 import { useDragReorder } from '../hooks/useDragReorder'
-import type { BoardMeta, SidebarItemKey } from '../ui/settings'
+import type { BoardMeta, SidebarKey } from '../ui/settings'
+import { folderIdOf, folderKey } from '../utils/folders'
 import type { BoardFolder } from '@bbs-browser/logstore'
 import { FloatingMenu, menuPosAt, wantsNativeMenu, type MenuItem, type MenuPos } from './PostMenu'
 
@@ -53,7 +54,7 @@ interface Props {
   /** お気に入り板からスレ検索の窓を開く(項目を出しているときだけ) */
   onOpenFavSearch?: () => void
   /** 項目の並び・出さないもの・下に固定するもの(設定 sidebarOrder・sidebarHidden・sidebarPinned) */
-  items: { order: SidebarItemKey[]; hidden: SidebarItemKey[]; pinned: SidebarItemKey[] }
+  items: { order: SidebarKey[]; hidden: SidebarKey[]; pinned: SidebarKey[] }
   collapsed: boolean
   /** 右隣にあるもの。選んでいる行の印を、その面と同じ色で塗ってつなげる(2 画面ならスレ一覧、1 画面ならスレ表示の背景) */
   neighbor?: 'list' | 'view'
@@ -354,10 +355,49 @@ export default function Sidebar(props: Props) {
         : { label: 'お気に入りから外す', icon: 'star', onClick: () => props.onToggleFavorite(b) },
     ])
   // 項目の並び・出さないもの・下に固定するもの(設定)。使えない項目(URL を開く・上げた画像・スレ検索の口がないとき)は出さない
-  const available = (k: SidebarItemKey) => (k === 'url' ? !!props.onOpenUrl : k === 'uploads' ? !!props.onOpenUploads : k === 'search' ? !!props.onOpenFavSearch : true)
+  const available = (k: SidebarKey) => (folderIdOf(k) !== undefined ? props.folders.some((f) => folderKey(f.id) === k) : k === 'url' ? !!props.onOpenUrl : k === 'uploads' ? !!props.onOpenUploads : k === 'search' ? !!props.onOpenFavSearch : true)
   const shownKeys = props.items.order.filter((k) => available(k) && !props.items.hidden.includes(k) && !props.items.pinned.includes(k))
   const pinnedKeys = props.items.pinned.filter((k) => available(k) && !props.items.hidden.includes(k))
-  const itemNode = (k: SidebarItemKey): ReactNode => {
+  /** 自分で作ったフォルダ 1 つ(左のメニューの項目 1 つ。並べ替え・固定・隠すは設定 → ボタンの配置 → 左のメニュー) */
+  const folderNode = (f: BoardFolder): ReactNode => {
+    const open = !closedFolders.includes(f.id)
+    const items: MenuItem[] = [
+      { label: '名前を変える', icon: 'edit', onClick: () => props.onRenameFolder(f) },
+      { label: 'フォルダを作る', icon: 'create_new_folder', onClick: props.onCreateFolder },
+      { label: 'フォルダを消す', icon: 'delete', iconColor: 'var(--c-heat-very-hot)', onClick: () => props.onDeleteFolder(f) },
+    ]
+    return (
+      <Fragment key={f.id}>
+        <Row
+          icon="folder"
+          label={f.name}
+          filled={open}
+          onClick={() => toggleFolder(f.id)}
+          onContextMenu={(e) => openMenu(e, items)}
+          trailing={<Chevron open={open} />}
+        />
+        {open && (
+          <div className="menu-reveal pb-1">
+            <BoardRows
+              boards={f.boards}
+              removeTitle="このフォルダから外す"
+              onRemove={(b) => props.onRemoveFromFolder(f.id, b.url)}
+              onReorder={(urls) => props.onReorderFolder(f.id, urls)}
+              onContextMenu={(b, e) => boardMenu(b, e, f)}
+              {...rowProps}
+            />
+            {f.boards.length === 0 && <p className={`px-4 py-1 text-[12px] text-c-text-muted ${collapsed ? 'hidden' : ''}`}>板のメニューの「フォルダに入れる」から足せます</p>}
+          </div>
+        )}
+      </Fragment>
+    )
+  }
+  const itemNode = (k: SidebarKey): ReactNode => {
+    const folderId = folderIdOf(k)
+    if (folderId !== undefined) {
+      const f = props.folders.find((x) => x.id === folderId)
+      return f ? folderNode(f) : null
+    }
     switch (k) {
       case 'favboards':
         return (
@@ -388,40 +428,6 @@ export default function Sidebar(props: Props) {
               />
             </div>
           )}
-          {/* 自分で作ったフォルダ(お気に入りのすぐ下に並べる) */}
-          {props.folders.map((f) => {
-            const open = !closedFolders.includes(f.id)
-            const items: MenuItem[] = [
-              { label: '名前を変える', icon: 'edit', onClick: () => props.onRenameFolder(f) },
-              { label: 'フォルダを作る', icon: 'create_new_folder', onClick: props.onCreateFolder },
-              { label: 'フォルダを消す', icon: 'delete', iconColor: 'var(--c-heat-very-hot)', onClick: () => props.onDeleteFolder(f) },
-            ]
-            return (
-              <Fragment key={f.id}>
-                <Row
-                  icon="folder"
-                  label={f.name}
-                  filled={open}
-                  onClick={() => toggleFolder(f.id)}
-                  onContextMenu={(e) => openMenu(e, items)}
-                  trailing={<Chevron open={open} />}
-                />
-                {open && (
-                  <div className="menu-reveal pb-1">
-                    <BoardRows
-                      boards={f.boards}
-                      removeTitle="このフォルダから外す"
-                      onRemove={(b) => props.onRemoveFromFolder(f.id, b.url)}
-                      onReorder={(urls) => props.onReorderFolder(f.id, urls)}
-                      onContextMenu={(b, e) => boardMenu(b, e, f)}
-                      {...rowProps}
-                    />
-                    {f.boards.length === 0 && <p className={`px-4 py-1 text-[12px] text-c-text-muted ${collapsed ? 'hidden' : ''}`}>板のメニューの「フォルダに入れる」から足せます</p>}
-                  </div>
-                )}
-              </Fragment>
-            )
-          })}
           </>
         )
       case 'fav':

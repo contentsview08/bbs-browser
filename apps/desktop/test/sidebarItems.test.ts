@@ -25,3 +25,11 @@ describe('スレタイ検索の語', () => {
     expect(searchTerms('   ')).toEqual([])
   })
 })
+
+describe('左のメニューのフォルダ', () => {
+  it('新しいフォルダはお気に入り板(かほかのフォルダ)の後ろに入り、消したフォルダは外れる', () => {
+    expect(sidebarKeys(['history', 'favboards', 'fav'], ['a']).slice(0, 4)).toEqual(['history', 'favboards', 'folder:a', 'fav'])
+    expect(sidebarKeys(['folder:a', 'history', 'favboards'], ['a', 'b']).slice(0, 4)).toEqual(['folder:a', 'folder:b', 'history', 'favboards'])
+    expect(sidebarKeys(['folder:gone', 'favboards'], [])).not.toContain('folder:gone')
+  })
+})

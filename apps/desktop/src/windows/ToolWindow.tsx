@@ -1,9 +1,10 @@
 // 道具のウィンドウ(PC)。設定・NG の管理表を、メインのウィンドウの外に出す(index.html?window=settings / ng)。
 // DB は同じものを開く。設定の変更は useSettings が settings-changed で写し合う。
 // お気に入り板・サイト・アカウントは DB に直に書き、*-changed でメインに知らせる。メインでしかできないこと(板の一覧を取る・ログイン・板を開く)は callMain で頼む
+import { applyFolderOp, FOLDERS_CHANGED, writeFolderOp, type FolderOp } from '../utils/folders'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { findConnector, type Board, type LoginResult, type PostConfirm, type PostInput, type PostResult, type SiteConfig, type ThreadSummary } from '@bbs-browser/connectors'
-import { UserOps, type AccountRecord, type LogStore } from '@bbs-browser/logstore'
+import { UserOps, type AccountRecord, type BoardFolder, type LogStore } from '@bbs-browser/logstore'
 import { openLogStore } from '../host/logStore'
 import { useSettings } from '../ui/settings'
 import { broadcast, callMain, onBroadcast, onToolOpen, toolKindOfThisWindow, REPLY_CONTEXT_EVENT, REPLY_INSERT_EVENT, REPLY_POPUP_EVENT, type ReplyContext } from '../host/crossWindow'
@@ -153,11 +154,13 @@ function SettingsWindow({ store, settings, update }: { store: LogStore; settings
   const initialTab = (new URLSearchParams(location.search).get('tab') as SettingsTab | null) ?? 'display'
   const [requestedTab, setRequestedTab] = useState<{ tab: SettingsTab; seq: number }>()
   const [favorites, setFavorites] = useState<Board[]>([])
+  const [folders, setFolders] = useState<BoardFolder[]>([])
   const [sites, setSites] = useState<SiteConfig[]>([])
   const [accounts, setAccounts] = useState<AccountRecord[]>([])
   const [loginStatus, setLoginStatus] = useState(new Map<string, LoginResult>())
   const reloadFavorites = async () => setFavorites(await store.listFavorites())
   const reloadSites = async () => setSites(await store.listSites())
+  const reloadFolders = async () => setFolders(await store.listFolders())
   const reloadAccounts = async () => {
     setAccounts(await store.listAccounts())
     const st = await callMain<[string, LoginResult][]>('loginStatus').catch(() => [] as [string, LoginResult][])
@@ -165,10 +168,12 @@ function SettingsWindow({ store, settings, update }: { store: LogStore; settings
   }
   useEffect(() => {
     void reloadFavorites()
+    void reloadFolders()
     void reloadSites()
     void reloadAccounts()
     const offs = [
       onBroadcast('favorites-changed', () => void reloadFavorites()),
+      onBroadcast(FOLDERS_CHANGED, () => void reloadFolders()),
       onBroadcast('sites-changed', () => void reloadSites()),
       onBroadcast('accounts-changed', () => void reloadAccounts()),
       mirrorAiModelStatus(),
@@ -200,6 +205,14 @@ function SettingsWindow({ store, settings, update }: { store: LogStore; settings
           .then(() => reloadFavorites())
           .then(() => broadcast('favorites-changed', null))
           .catch(backgroundError('お気に入り板の並べ替え')),
+      // フォルダはこの窓で DB に書き、メインの窓へ知らせる(メインは読み直す)
+      onFolderOp: (o: FolderOp) => {
+        setFolders((list) => applyFolderOp(list, o))
+        void writeFolderOp(store, o)
+          .then(() => reloadFolders())
+          .then(() => broadcast(FOLDERS_CHANGED, null))
+          .catch(backgroundError('板のフォルダ'))
+      },
       onAddSite: (name: string, menuUrl: string) => callMain<void>('addSite', { name, menuUrl }).then(reloadSites),
       onRemoveSite: (menuUrl: string) =>
         void new UserOps(store)
@@ -243,6 +256,7 @@ function SettingsWindow({ store, settings, update }: { store: LogStore; settings
       settings={settings}
       update={update}
       favorites={favorites}
+      folders={folders}
       sites={sites}
       accounts={accounts}
       loginStatus={loginStatus}

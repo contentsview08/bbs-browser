@@ -12,11 +12,16 @@ import { ListEditor, SamplePosts, TextSetting } from '../SettingParts'
 import { INPUT } from '../DialogParts'
 import { backgroundImageUrl, backgroundKeyOf, importBackgroundImage } from '../../host/backgroundImage'
 import { pickOpenPath } from '../../host/dialog'
+import type { BoardFolder } from '@bbs-browser/logstore'
+import type { FolderOp } from '../../utils/folders'
 
 export interface SettingsProps {
   settings: AppSettings
   update: UpdateSetting
   favorites: Board[]
+  /** 自分で作った板のフォルダと、その操作(作る・名前を変える・消す・並べ替える・板を入れる/出す) */
+  folders: BoardFolder[]
+  onFolderOp: (o: FolderOp) => void
   sites: SiteConfig[]
   onAddFavoriteUrl: (url: string) => Promise<void>
   onRemoveFavorite: (url: string) => void

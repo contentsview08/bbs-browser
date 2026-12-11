@@ -62,9 +62,7 @@ const LIST_ACTIONS: BarActionDef[] = [
   { id: 'search', name: 'スレッド検索', icon: 'search', placement: 'header' },
   // スマホでは、左下の丸いボタンでも立てられる
   { id: 'newThread', name: 'スレを立てる', icon: 'edit_square', placement: 'header', mobile: 'menu' },
-  { id: 'favorite', name: 'お気に入り板', icon: 'star', placement: 'header', mobile: 'menu' },
-  // 板を入れるフォルダを選ぶ(お気に入り・自分で作ったフォルダ)
-  { id: 'folder', name: 'フォルダに入れる', icon: 'create_new_folder', placement: 'menu' },
+  { id: 'favorite', name: 'お気に入り・フォルダ(☆)', icon: 'star', placement: 'header', mobile: 'menu' },
   { id: 'style', name: '表示スタイル', icon: 'palette', placement: 'header', mobile: 'menu' },
   { id: 'fontSize', name: '文字の大きさ・余白', icon: 'format_size', placement: 'menu' },
   { id: 'top', name: '先頭へ', icon: 'vertical_align_top', placement: 'menu', mobileOnly: true },
@@ -81,7 +79,7 @@ const BAR_ACTIONS: Record<BarArea, BarActionDef[]> = { thread: THREAD_ACTIONS, l
 const MOBILE_MENU_HIDDEN = new Set(['drawer', 'back', 'reply'])
 const MOBILE_MENU_ORDER: Record<BarArea, string[]> = {
   thread: ['favorite', 'gallery', 'findNext', 'search', 'autoScroll', 'openBoard', 'top', 'bottom', 'style', 'fontSize', 'copyUrl', 'share', 'openBrowser', 'refresh', 'delete'],
-  list: ['newThread', 'favorite', 'folder', 'search', 'top', 'style', 'fontSize', 'refresh'],
+  list: ['newThread', 'favorite', 'search', 'top', 'style', 'fontSize', 'refresh'],
 }
 export function mobileMenuActions<T extends { id: string }>(area: BarArea, actions: T[], placements: Record<string, Placement>, custom?: string[]): T[] {
   const inMenu = actions.filter((a) => placements[a.id] === 'menu' && !MOBILE_MENU_HIDDEN.has(a.id))

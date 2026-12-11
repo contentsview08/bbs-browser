@@ -535,6 +535,8 @@ function renderPage(page: PageId, props: SettingsProps, s: AppSettings, update: 
           <BoardListTab
             sites={props.sites}
             favorites={props.favorites}
+            folders={props.folders}
+            onFolderOp={props.onFolderOp}
             loadBoards={props.loadBoards}
             onToggleFavorite={props.onToggleFavorite}
             onOpenBoard={props.onOpenBoard}

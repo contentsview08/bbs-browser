@@ -126,6 +126,8 @@ export default function SettingsDialog(props: SettingsProps) {
             sites={props.sites}
             initialSite={listSite}
             favorites={props.favorites}
+            folders={props.folders}
+            onFolderOp={props.onFolderOp}
             loadBoards={props.loadBoards}
             onToggleFavorite={props.onToggleFavorite}
             onOpenBoard={props.onOpenBoard}

@@ -1,12 +1,12 @@
 // 道具のウィンドウ(PC)。設定・NG の管理表を、メインのウィンドウの外に出す(index.html?window=settings / ng)。
 // DB は同じものを開く。設定の変更は useSettings が settings-changed で写し合う。
 // お気に入り板・サイト・アカウントは DB に直に書き、*-changed でメインに知らせる。メインでしかできないこと(板の一覧を取る・ログイン・板を開く)は callMain で頼む
-import { applyFolderOp, FOLDERS_CHANGED, writeFolderOp, type FolderOp } from '../utils/folders'
+import { applyFolderOp, FOLDERS_CHANGED, withFolderOrder, writeFolderOp, type FolderOp } from '../utils/folders'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { findConnector, type Board, type LoginResult, type PostConfirm, type PostInput, type PostResult, type SiteConfig, type ThreadSummary } from '@bbs-browser/connectors'
 import { UserOps, type AccountRecord, type BoardFolder, type LogStore } from '@bbs-browser/logstore'
 import { openLogStore } from '../host/logStore'
-import { useSettings } from '../ui/settings'
+import { sidebarKeys, useSettings } from '../ui/settings'
 import { broadcast, callMain, onBroadcast, onToolOpen, toolKindOfThisWindow, REPLY_CONTEXT_EVENT, REPLY_INSERT_EVENT, REPLY_POPUP_EVENT, type ReplyContext } from '../host/crossWindow'
 import ReplyForm, { type ReplyFormHandle } from '../components/ReplyForm'
 import type { UploadedFile } from '../host/uploader'
@@ -155,6 +155,9 @@ function SettingsWindow({ store, settings, update }: { store: LogStore; settings
   const [requestedTab, setRequestedTab] = useState<{ tab: SettingsTab; seq: number }>()
   const [favorites, setFavorites] = useState<Board[]>([])
   const [folders, setFolders] = useState<BoardFolder[]>([])
+  // 作り置きの props(useMemo)から、いまの設定を読む
+  const settingsRef = useRef(settings)
+  settingsRef.current = settings
   const [sites, setSites] = useState<SiteConfig[]>([])
   const [accounts, setAccounts] = useState<AccountRecord[]>([])
   const [loginStatus, setLoginStatus] = useState(new Map<string, LoginResult>())
@@ -189,7 +192,7 @@ function SettingsWindow({ store, settings, update }: { store: LogStore; settings
       loadBoards: (site: SiteConfig, refresh: boolean) => callMain<Board[]>('loadBoards', { site, refresh }),
       loadSiteUrls: () => callMain<string[]>('loadSiteUrls'),
       onToggleFavorite: (b: Board, on?: boolean) =>
-        void callMain('toggleFavorite', { board: b, on }).then(reloadFavorites).catch(backgroundError('お気に入り板')),
+        callMain('toggleFavorite', { board: b, on }).then(reloadFavorites).catch(backgroundError('お気に入り板')),
       // 頼みを送り終えてから閉じる(先に閉じると、頼みがメインに届かず板が開かない)
       onOpenBoard: (b: Board) => void callMain('openBoard', b).finally(closeWindow),
       onAddFavoriteUrl: (url: string) => callMain<void>('addFavoriteUrl', url).then(reloadFavorites),
@@ -206,9 +209,14 @@ function SettingsWindow({ store, settings, update }: { store: LogStore; settings
           .then(() => broadcast('favorites-changed', null))
           .catch(backgroundError('お気に入り板の並べ替え')),
       // フォルダはこの窓で DB に書き、メインの窓へ知らせる(メインは読み直す)
-      onFolderOp: (o: FolderOp) => {
-        setFolders((list) => applyFolderOp(list, o))
-        void writeFolderOp(store, o)
+      onFolderOp: (o: FolderOp | FolderOp[]) => {
+        const ops = Array.isArray(o) ? o : [o]
+        setFolders((list) => ops.reduce(applyFolderOp, list))
+        // フォルダの順を変えたら、左のメニューの並びのフォルダも同じ順に
+        for (const x of ops) if (x.op === 'reorderFolders') update('sidebarOrder', withFolderOrder(sidebarKeys(settingsRef.current.sidebarOrder, x.ids), x.ids))
+        // 順に書く(入れてから並べ替える、など)
+        void ops
+          .reduce((p, x) => p.then(() => writeFolderOp(store, x)), Promise.resolve())
           .then(() => reloadFolders())
           .then(() => broadcast(FOLDERS_CHANGED, null))
           .catch(backgroundError('板のフォルダ'))

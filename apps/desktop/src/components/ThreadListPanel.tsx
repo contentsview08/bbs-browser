@@ -199,8 +199,6 @@ interface Props {
   hideBarsOnScroll?: boolean
   /** 板を開いているときだけ ★ を出す */
   favorite?: { active: boolean; onToggle: () => void }
-  /** 板を入れるフォルダを選ぶ窓を開く(板を見ているときだけ) */
-  onPickFolders?: () => void
   /** 板の URL(板のスレ一覧のとき。板名を押して出すメニューのコピー・ブラウザで開くに使う) */
   boardUrl?: string
   /** 外のブラウザで開く */
@@ -816,7 +814,8 @@ export default function ThreadListPanel(props: Props) {
       ? [
           {
             id: 'favorite',
-            label: props.favorite.active ? 'お気に入り板から外す' : 'お気に入り板に追加',
+            // ☆: 入っていなければ前に選んだフォルダに入れ、入れる先を選び直す小窓を出す(Chrome のブックマークと同じ)
+            label: props.favorite.active ? '入れる先を選び直す' : 'お気に入りに追加',
             icon: 'star',
             active: props.favorite.active,
             activeColor: 'var(--c-mark-fav)',
@@ -826,7 +825,6 @@ export default function ThreadListPanel(props: Props) {
           },
         ]
       : []),
-    ...(props.onPickFolders ? [{ id: 'folder', label: 'フォルダに入れる', icon: 'create_new_folder', onClick: props.onPickFolders }] : []),
     ...(props.style
       ? [
           // 帯に置いたときのボタン。中身は表示スタイルの画面と同じ(︙ には並べない。foldMenuActions)
@@ -1411,9 +1409,8 @@ export default function ThreadListPanel(props: Props) {
           onClose={() => setTitleSheet(false)}
           items={[
             ...(props.favorite
-              ? [{ label: props.favorite.active ? 'お気に入り板から外す' : 'お気に入り板に足す', icon: 'star', onClick: props.favorite.onToggle }]
+              ? [{ label: props.favorite.active ? '入れる先を選び直す' : 'お気に入りに追加', icon: 'star', onClick: props.favorite.onToggle }]
               : []),
-            ...(props.onPickFolders ? [{ label: 'フォルダに入れる', icon: 'create_new_folder', onClick: props.onPickFolders }] : []),
             ...(props.onNewThread ? [{ label: 'スレを立てる', icon: 'edit_square', onClick: props.onNewThread }] : []),
             ...(props.boardUrl
               ? [

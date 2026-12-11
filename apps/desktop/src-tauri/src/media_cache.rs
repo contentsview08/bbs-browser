@@ -242,10 +242,11 @@ impl MediaCache {
 
     /// https を先に試し、だめなら書いてあるとおりの URL で取る(utils/httpsFirst.ts と同じ考え方)
     async fn fetch_with_fallback(&self, url: &str, part: &Path, flight: &Flight, check: bool, videos: bool) -> Result<(), FetchError> {
-        let _total = flight.or_cancel(self.fetches.clone().acquire_owned()).await?;
+        // ホストの枠を先に取り、全体の枠はあとで取る(逆だと、1 つのホストの順番待ちが全体の枠を握ったまま待ち、ほかのホストが進めない)
         let host = host_of(url);
         let per_host = self.host_slots(&host);
         let _host = flight.or_cancel(per_host.acquire_owned()).await?;
+        let _total = flight.or_cancel(self.fetches.clone().acquire_owned()).await?;
         let known_http = self.http_only.lock().unwrap().contains(&host);
         if let Some(https) = https_of(url).filter(|_| !known_http) {
             match self.fetch_following(&https, part, flight, check, videos).await {
@@ -646,8 +647,9 @@ pub fn handle_protocol<R: Runtime>(ctx: UriSchemeContext<'_, R>, request: Reques
 }
 
 #[tauri::command]
-pub fn media_cached(cache: tauri::State<'_, Arc<MediaCache>>, urls: Vec<String>) -> Vec<bool> {
-    urls.iter().map(|u| cache.cached(u).is_some()).collect()
+pub async fn media_cached(cache: tauri::State<'_, Arc<MediaCache>>, urls: Vec<String>) -> Result<Vec<bool>, String> {
+    // ファイルを見て回るので async(画面のスレッドで走らせない)
+    Ok(urls.iter().map(|u| cache.cached(u).is_some()).collect())
 }
 
 #[tauri::command]

@@ -419,9 +419,16 @@ object TwoCh {
             return FetchResult(FetchStatus.ARCHIVED, emptyList(), cursor)
         }
 
+        // 同じホスト・同じパスへの移動(http → https など)だけは 1 度たどり、ほかの 3xx は dat 落ちと同じに扱う(PC 版の datMovedTo と同じ)
+        suspend fun getDat(headers: Map<String, String> = emptyMap()): io.github.contentsview08.obb.data.HttpResponse {
+            val res = Http.get(url, headers, followRedirects = false)
+            val moved = datMovedTo(url, res.status, res.headers["location"]) ?: return res
+            return Http.get(moved, headers, followRedirects = false)
+        }
+
         suspend fun fetchAll(): FetchResult {
-            val res = Http.get(url, followRedirects = false)
-            if (res.status == 404 || res.status == 302) return archived()
+            val res = getDat()
+            if (res.status == 404 || (res.status in 300..399 && res.status != 304)) return archived()
             ensureOk(res, url)
             val body = completeLines(res.body)
             val text = textOf(res, body)
@@ -445,9 +452,9 @@ object TwoCh {
         val headers = HashMap<String, String>()
         headers["Range"] = "bytes=${cursor.bytes - 1}-"
         cursor.lastModified?.let { headers["If-Modified-Since"] = it }
-        val res = Http.get(url, headers, followRedirects = false)
+        val res = getDat(headers)
         if (res.status == 304) return FetchResult(FetchStatus.NOT_MODIFIED, emptyList(), cursor)
-        if (res.status == 404 || res.status == 302) return archived()
+        if (res.status == 404 || res.status in 300..399) return archived()
         if (res.status == 416 || res.status == 200) return fetchAll()
         if (res.status != 206) ensureOk(res, url)
         if (res.body.isEmpty() || res.body[0] != 0x0a.toByte()) return fetchAll()
@@ -526,4 +533,14 @@ object TwoCh {
         if ("/read.cgi/" !in path && !Regex("/boards/[^/]+/[^/]+/?$").containsMatchIn(path)) return threadUrl
         return "${path.trimEnd('/')}/$no"
     }
+}
+
+/** dat の応答が、同じホスト・同じパスへの移動(301・303・307・308)なら、その行き先。ほかは null(PC 版の datMovedTo と同じ) */
+internal fun datMovedTo(url: String, status: Int, location: String?): String? {
+    if (status !in setOf(301, 303, 307, 308) || location.isNullOrEmpty()) return null
+    return runCatching {
+        val from = java.net.URI(url)
+        val to = from.resolve(location)
+        to.takeIf { it.host.equals(from.host, ignoreCase = true) && it.path == from.path && it.toString() != url && (it.scheme == "http" || it.scheme == "https") }?.toString()
+    }.getOrNull()
 }

@@ -141,3 +141,11 @@ describe('まちBBS のコネクタ', () => {
     expect(posts[0]).toMatchObject({ date: '2026/10/17(金) 10:00:00', id: undefined, body: '本文' })
   })
 })
+
+describe('まちBBS の書き込みの成否(read.cgi のリンク)', () => {
+  it('エラーの言葉があれば、スレへのリンクがあっても失敗', () => {
+    const html = '<html><head><title>お知らせ</title></head><body>連続投稿は禁止されています。<a href="/bbs/read.cgi/tokyo/1/">戻る</a></body></html>'
+    expect(parseMachiWrite(html).status).toBe('error')
+    expect(parseMachiWrite('<html><head><title>x</title></head><body><a href="/bbs/read.cgi/tokyo/1/">スレへ</a></body></html>').status).toBe('ok')
+  })
+})

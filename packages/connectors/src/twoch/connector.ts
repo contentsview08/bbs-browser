@@ -116,6 +116,18 @@ function datUrl(thread: ThreadSummary): string {
  * 確認画面のフォームの送り先。元の書き込み先と同じオリジン(スキーム・ホスト・ポート)のときだけ使う。
  * 違えば元の書き込み先へ送る(悪い板が別の掲示板への書き込みを確認させ、その掲示板の Cookie 付きで任意の本文を書かせるのを防ぐ)
  */
+/** dat の応答が、同じホスト・同じパスへの移動(301・303・307・308。http → https など)なら、その行き先。ほかは undefined */
+export function datMovedTo(url: string, status: number, location: string | undefined): string | undefined {
+  if (![301, 303, 307, 308].includes(status) || !location) return undefined
+  try {
+    const from = new URL(url)
+    const to = new URL(location, url)
+    return to.hostname === from.hostname && to.pathname === from.pathname && to.href !== from.href && /^https?:$/.test(to.protocol) ? to.href : undefined
+  } catch {
+    return undefined
+  }
+}
+
 export function confirmTarget(url: string, action: string | undefined): string {
   if (!action) return url
   try {
@@ -486,10 +498,16 @@ export const twoChConnector: Connector = {
       return { status: 'archived', posts: [], cursor }
     }
 
-    // dat 落ちを 302 で知らせる板があるので、dat はリダイレクトをたどらずに取る(スマホ版と同じ)
+    // dat 落ちを 302 で知らせる板があるので、dat はリダイレクトをたどらずに取る(スマホ版と同じ)。
+    // 同じホスト・同じパスへの移動(http → https など)だけは 1 度たどり、ほかの 3xx は dat 落ちと同じに扱う(前はエラーになった)
+    const getDat = async (headers?: Record<string, string>) => {
+      const res = await ctx.http.get(url, { ...(headers && { headers }), noRedirect: true })
+      const moved = datMovedTo(url, res.status, res.headers['location'])
+      return moved ? ctx.http.get(moved, { ...(headers && { headers }), noRedirect: true }) : res
+    }
     const fetchAll = async (): Promise<FetchPostsResult> => {
-      const res = await ctx.http.get(url, { noRedirect: true })
-      if (res.status === 404 || res.status === 302) return archived()
+      const res = await getDat()
+      if (res.status === 404 || (res.status >= 300 && res.status < 400 && res.status !== 304)) return archived()
       ensureOk(res, url)
       const body = completeLines(res.body)
       const text = ctx.decode(body, encodingOf(res, body))
@@ -516,10 +534,10 @@ export const twoChConnector: Connector = {
     // 差分は圧縮しないで(gzip だとバイトの位置がずれる。OkHttp も Range のときは頼まない)
     const headers: Record<string, string> = { Range: `bytes=${cursor.bytes - 1}-`, 'Accept-Encoding': 'identity' }
     if (cursor.lastModified) headers['If-Modified-Since'] = cursor.lastModified
-    const res = await ctx.http.get(url, { headers, noRedirect: true })
+    const res = await getDat(headers)
 
     if (res.status === 304) return { status: 'notModified', posts: [], cursor }
-    if (res.status === 404 || res.status === 302) return archived()
+    if (res.status === 404 || (res.status >= 300 && res.status < 400)) return archived()
     // 416 はファイルが縮んだ(あぼーん等)、200 はサーバーが Range を無視した
     if (res.status === 416 || res.status === 200) return fetchAll()
     if (res.status !== 206) ensureOk(res, url)

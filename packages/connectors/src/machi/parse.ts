@@ -40,7 +40,7 @@ export function parseOfflaw(text: string): { posts: Post[]; title?: string } {
  * write.cgi の応答。まちBBS は書けると「書きこみました」ではなく、スレのページ(書き込み欄のあるページ)をそのまま返す(2026-11-04 に確かめた)。
  * 1. 題に「書きこみました」があれば成功
  * 2. 題が ERROR で始まれば失敗。題に ERROR・エラー があるだけなら、書き込みフォームがなければ失敗、あればスレタイの一部とみなす(失敗にすると送り直して二重になる)
- * 3. 本文に「書きこみました」があるか、スレのページ(name="posting" の書き込みフォーム・read.cgi のリンク)なら成功
+ * 3. 本文に「書きこみました」があるか、スレのページ(name="posting" の書き込みフォーム)なら成功。read.cgi のリンクだけなら、失敗らしい言葉がないときに成功
  * 4. それ以外は失敗
  */
 export function parseMachiWrite(html: string): { status: 'ok' | 'error'; message: string } {
@@ -51,7 +51,9 @@ export function parseMachiWrite(html: string): { status: 'ok' | 'error'; message
   if (/書き?こみました/.test(title)) return { status: 'ok', message: '書きこみました' }
   if (/^\s*(?:ERROR|ＥＲＲＯＲ)(?:[\s:：!！]|$)/i.test(title) || (/ERROR|ＥＲＲＯＲ|エラー/i.test(title) && !posting))
     return { status: 'error', message: text.slice(0, 300) || title }
-  if (/書き?こみました/.test(text) || posting || /\/bbs\/read\.cgi\//.test(html)) return { status: 'ok', message: '書きこみました' }
+  if (/書き?こみました/.test(text) || posting) return { status: 'ok', message: '書きこみました' }
+  // read.cgi へのリンクは、エラーのページにも「スレに戻る」として付くことがある。失敗らしい言葉がないときだけ成功とみなす
+  if (/\/bbs\/read\.cgi\//.test(html) && !/ERROR|ＥＲＲＯＲ|エラー|できません|禁止|規制|拒否/i.test(text)) return { status: 'ok', message: '書きこみました' }
   const err = /(?:ERROR|ＥＲＲＯＲ)[:：!！]?\s*([^。]{0,200})/i.exec(text)
   return { status: 'error', message: err ? err[0].trim() : title || text.slice(0, 300) || '書き込めませんでした' }
 }

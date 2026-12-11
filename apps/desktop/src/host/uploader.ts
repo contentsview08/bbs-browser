@@ -9,6 +9,7 @@
 
 import { fetch } from '@tauri-apps/plugin-http'
 import { UPLOADER_UA as USER_AGENT } from './userAgent'
+import { SCRUBBABLE_VIDEO, scrubVideoLocation } from '../utils/videoLocation'
 
 const PIXHOST = 'https://api.pixhost.cc'
 const TADAUP = 'https://tadaup.jp/wp-json/custom/v1/upload'
@@ -26,6 +27,8 @@ export const PIXHOST_MAX_BYTES = 10 * 1024 * 1024
 
 /** 描き直して EXIF(撮影場所など)を取り除ける形式。GIF は描き直すとアニメが崩れるので外す */
 const REENCODE = new Set(['image/jpeg', 'image/png', 'image/webp'])
+/** 描き直さずにそのまま上げる画像(撮影場所などの情報を持たない。GIF は描き直すとアニメが崩れる) */
+const PASS_THROUGH = new Set(['image/gif', 'image/bmp'])
 
 /** 上げる前に確かめる。だめなら理由を返す */
 function checkUpload(file: File): string | undefined {
@@ -105,8 +108,18 @@ export function routeHost(host: UploadHost, type: string, size: number): UploadH
  * 描き直す必要がなければ(EXIF を残してよく、縮める必要もない)元のファイルのまま返す
  */
 async function prepare(file: File, o: UploadOptions): Promise<Blob> {
-  if (!REENCODE.has(file.type)) return file
-  const bitmap = await createImageBitmap(file)
+  // 動画(MP4・MOV)は描き直せないので、moov の中の撮影場所だけを 0 に塗る
+  if (SCRUBBABLE_VIDEO.has(file.type)) {
+    const r = scrubVideoLocation(new Uint8Array(await file.arrayBuffer()))
+    return r.found > 0 ? new Blob([r.bytes as Uint8Array<ArrayBuffer>], { type: file.type }) : file
+  }
+  // 描き直さずにそのまま上げてよい形式(場所などの情報を持たないもの)と、ほかの動画
+  if (PASS_THROUGH.has(file.type) || file.type.startsWith('video/')) return file
+  // HEIC・AVIF・TIFF など: 描けるなら JPEG に描き直す(EXIF の撮影場所が付いたまま上げないように)。描けなければ上げない
+  const convert = !REENCODE.has(file.type)
+  const bitmap = await createImageBitmap(file).catch(() => {
+    throw new Error('この形式の画像は、撮影場所などを取り除けないので上げられません。JPEG か PNG にしてから上げてください')
+  })
   const long = Math.max(bitmap.width, bitmap.height)
   const scale = o.maxDimension > 0 && long > o.maxDimension ? o.maxDimension / long : 1
   const w = Math.round(bitmap.width * scale)
@@ -116,7 +129,7 @@ async function prepare(file: File, o: UploadOptions): Promise<Blob> {
   ctx.imageSmoothingQuality = 'high'
   ctx.drawImage(bitmap, 0, 0, w, h)
   bitmap.close()
-  return canvas.convertToBlob({ type: file.type, quality: 0.9 })
+  return canvas.convertToBlob({ type: convert ? 'image/jpeg' : file.type, quality: 0.9 })
 }
 
 /**
@@ -254,6 +267,8 @@ export async function uploadMedia(file: File, options: UploadOptions): Promise<U
   const problem = checkUpload(file)
   if (problem) throw new Error(problem)
   const body = await prepare(file, options)
+  // 形式を変えたら(HEIC → JPEG)、名前と形式も合わせる(置き場が拡張子で見分けることがある)
+  if (body.type && body.type !== file.type) file = new File([body], `${(file.name || 'image').replace(/\.[^.]*$/, '')}.jpg`, { type: body.type })
   const imgbbKey = options.imgbbApiKey?.trim()
   const adult = !!options.adult
   type J = {

@@ -368,8 +368,9 @@ fn save_path_preview(pattern: String, url: String, ext: String, vars: save_name:
 /// key: 板ごとの画像なら、その板の鍵(英数字だけ使う)。全体の画像は background-<時刻>、板の画像は background-b<鍵>-<時刻> に置き、
 /// 同じ種類の前の画像だけを消す(前は key を受けておらず、板の画像を選ぶと全体とほかの板の画像まで消していた)。
 /// 新しい画像を写してから古いものを消す(写すのに失敗しても前の画像が残る)
+/// 大きなファイルを写すので async(同期の命令は画面のスレッドで走り、写す間アプリが固まる)
 #[tauri::command]
-fn set_background_image(app: tauri::AppHandle, chosen: tauri::State<'_, ChosenPaths>, source: String, key: Option<String>) -> Result<String, String> {
+async fn set_background_image(app: tauri::AppHandle, chosen: tauri::State<'_, ChosenPaths>, source: String, key: Option<String>) -> Result<String, String> {
     let source = chosen.take(&source)?;
     let dir = data_dir(&app)?;
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -405,8 +406,9 @@ fn set_background_image(app: tauri::AppHandle, chosen: tauri::State<'_, ChosenPa
 }
 
 /// 通知音のファイルを、アプリのデータフォルダにコピーしてそのパスを返す(背景画像と同じ考え方。前のコピーは消す)
+/// 大きなファイルを写すので async(同期の命令は画面のスレッドで走り、写す間アプリが固まる)
 #[tauri::command]
-fn set_notify_sound(app: tauri::AppHandle, chosen: tauri::State<'_, ChosenPaths>, source: String) -> Result<String, String> {
+async fn set_notify_sound(app: tauri::AppHandle, chosen: tauri::State<'_, ChosenPaths>, source: String) -> Result<String, String> {
     let source = chosen.take(&source)?;
     let dir = data_dir(&app)?;
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -572,8 +574,9 @@ fn write_backup_zip(app: &tauri::AppHandle, db_file: &Path, zip_path: &Path) -> 
 
 /// DB の復元を頼む。選んだファイルが SQLite かを確かめてから置き場にコピーし、アプリを起動し直す
 /// (開いている DB はその場では入れ替えられないため、次の起動のはじめに入れ替える)
+/// 大きなファイルを写すので async(同期の命令は画面のスレッドで走り、写す間アプリが固まる)
 #[tauri::command]
-fn schedule_db_restore(app: tauri::AppHandle, chosen: tauri::State<'_, ChosenPaths>, source: String) -> Result<(), String> {
+async fn schedule_db_restore(app: tauri::AppHandle, chosen: tauri::State<'_, ChosenPaths>, source: String) -> Result<(), String> {
     let source = chosen.take(&source)?;
     let dir = db_dir(&app)?;
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;

@@ -302,6 +302,19 @@ export default function App() {
   // 非同期の処理(取得の後始末など)から、いまの設定を見るための控え
   const settingsRef = useRef(settings)
   settingsRef.current = settings
+  /**
+   * 残している(隠れている)タブのスレ表示には、隠れたときの設定を渡したままにする。設定の小さな変更(知らせが 1 件増えた、など)のたびに、
+   * 残している全部のタブのスレ表示を描き直さないように。見せたときに今の設定で描き直す
+   */
+  const paneSettings = useRef(new Map<string, AppSettings>())
+  const settingsForPane = (id: string, shown: boolean): AppSettings => {
+    const kept = paneSettings.current.get(id)
+    if (shown || !kept) {
+      paneSettings.current.set(id, settings)
+      return settings
+    }
+    return kept
+  }
   const updateSettingRef = useRef(updateSetting)
   updateSettingRef.current = updateSetting
   const [sites, setSites] = useState<SiteConfig[]>([])
@@ -2892,6 +2905,8 @@ export default function App() {
     .filter((id) => aliveIds.has(id))
     .slice(0, KEEP_TABS)
     .sort()
+  // 残さなくなったタブの、隠れたときの設定は捨てる
+  for (const k of paneSettings.current.keys()) if (!shownIds.includes(k)) paneSettings.current.delete(k)
 
   const tabEvents: TabEvents = {
     savePosition: useEvent((id: string, pos: ScrollPosition) => patchTab(id, { scroll: pos })),
@@ -3472,7 +3487,7 @@ export default function App() {
                   tab={t as Tab & { log: ThreadLog }}
                   active={isActive}
                   keyFocus={!listFocused}
-                  settings={settings}
+                  settings={settingsForPane(id, id === paneId)}
                   isNg={isNgPost}
                   trollMarks={trollMarks}
                   trollJudge={trollJudge}

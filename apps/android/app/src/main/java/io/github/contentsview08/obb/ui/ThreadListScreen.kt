@@ -45,6 +45,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.VerticalAlignTop
 import androidx.compose.material.icons.outlined.Star
@@ -613,6 +614,8 @@ fun ThreadListScreen(vm: AppViewModel, page: Page.Threads, modifier: Modifier = 
         }
     }
 
+    // 板を入れるフォルダを選ぶ
+    vm.folderPick?.let { b -> FolderPickPanel(vm, b) { vm.folderPick = null } }
     // ヘッダーの板名と ︙ は同じメニュー
     if (menu) {
         val fav = vm.isFavorite(page.board)
@@ -622,6 +625,7 @@ fun ThreadListScreen(vm: AppViewModel, page: Page.Threads, modifier: Modifier = 
                 listOf(
                     MenuItem("スレを立てる", Icons.Filled.EditNote) { vm.openNewThread(page) },
                     MenuItem(if (fav) "お気に入り板から外す" else "お気に入り板に追加", if (fav) Icons.Filled.Star else Icons.Filled.StarBorder) { vm.toggleFavorite(page.board) },
+                    MenuItem("フォルダに入れる", Icons.Filled.CreateNewFolder) { vm.folderPick = page.board },
                     MenuItem("更新", Icons.Filled.Refresh) { vm.refreshBoard(page, manual = true) },
                     MenuItem("スレッド検索", Icons.Filled.Search) { searching = true; bars.show() },
                     styleMenuItem { styleSheet = true },

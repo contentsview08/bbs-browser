@@ -2,12 +2,19 @@
 // ページそのものは Rust が置く枠のない小さな窓(host/linkPanel.ts)で、この枠の内側(ref の矩形)に重なる。窓の大きさが変わったら位置を合わせ直す。
 // 周りの暗がりを押す・Esc・× で閉じる
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { closeLinkPanel, linkPanelUrl, moveLinkPanel, nextPanelId, openLinkPanel, type PanelRect } from '../host/linkPanel'
+import { closeLinkPanel, linkPanelUrl, moveLinkPanel, nextPanelId, onLinkPanelLeave, openLinkPanel, type PanelRect } from '../host/linkPanel'
 import { backgroundError } from '../utils/backgroundError'
 
 const ICON_BTN = 'w-9 h-9 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/10'
 
-export default function LinkPanelFrame(props: { url: string; onClose: () => void; onOpenExternal: (url: string) => void }) {
+export default function LinkPanelFrame(props: {
+  url: string
+  onClose: () => void
+  onOpenExternal: (url: string) => void
+  /** 検索の窓として開く: 元のサイトの外へのリンクを押したら、ページは移らずに onLeave へ渡す(スレ・板ならアプリで開く) */
+  capture?: boolean
+  onLeave?: (url: string) => void
+}) {
   const inner = useRef<HTMLDivElement>(null)
   const [current, setCurrent] = useState(props.url)
   /** 窓を作れなかったときの理由(枠の中に出す) */
@@ -27,7 +34,7 @@ export default function LinkPanelFrame(props: { url: string; onClose: () => void
     if (rect) {
       const id = nextPanelId()
       opened.current = id
-      void openLinkPanel(props.url, rect, id).catch((e) => {
+      void openLinkPanel(props.url, rect, id, !!props.capture).catch((e) => {
         setError(String(e))
         backgroundError('リンクのパネル')(e)
       })
@@ -53,6 +60,14 @@ export default function LinkPanelFrame(props: { url: string; onClose: () => void
     const t = setInterval(() => void linkPanelUrl().then((u) => u && setCurrent(u), () => undefined), 1000)
     return () => clearInterval(t)
   }, [])
+  // 検索の窓: 外へのリンクを押されたら知らせを受ける
+  const leaveRef = useRef(props.onLeave)
+  leaveRef.current = props.onLeave
+  useEffect(() => {
+    if (!props.capture) return
+    const off = onLinkPanelLeave((u) => leaveRef.current?.(u))
+    return () => void off.then((f) => f())
+  }, [props.capture])
   // 閉じるときは窓も消す
   useEffect(() => () => void closeLinkPanel(opened.current).catch(() => undefined), [])
   useEffect(() => {

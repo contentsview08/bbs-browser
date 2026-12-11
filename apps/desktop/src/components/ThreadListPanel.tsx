@@ -199,6 +199,11 @@ interface Props {
   hideBarsOnScroll?: boolean
   /** 板を開いているときだけ ★ を出す */
   favorite?: { active: boolean; onToggle: () => void }
+  /**
+   * スレッド検索で打った言葉のまま、ほかで探す行(連携。この板で使えるものだけを App が渡す。5ch の板なら「5ch 全体で探す」)。
+   * 一覧の最後に並べる。この部品は掲示板の違いを知らない
+   */
+  searchElsewhere?: { id: string; label: string; source: string; onSearch: (query: string) => void }[]
   /** 板の URL(板のスレ一覧のとき。板名を押して出すメニューのコピー・ブラウザで開くに使う) */
   boardUrl?: string
   /** 外のブラウザで開く */
@@ -1329,6 +1334,25 @@ export default function ThreadListPanel(props: Props) {
               )}
               {/* まだ作っていないスレの分の高さ(スクロールバーの長さが、作り足すたびに変わらないように) */}
               {renderLimit < (pageItems ?? ordered).length && <div aria-hidden style={{ height: ((pageItems ?? ordered).length - renderLimit) * CARD_ESTIMATE, flexShrink: 0 }} />}
+            </div>
+          )}
+          {/* スレッド検索で打った言葉のまま、ほかで探す(この板で使える連携だけ) */}
+          {searchActive && query.trim() && props.searchElsewhere && props.searchElsewhere.length > 0 && (
+            <div className="px-2 pb-3 pt-1 flex flex-col gap-1">
+              {props.searchElsewhere.map((x) => (
+                <button
+                  key={x.id}
+                  type="button"
+                  onClick={() => x.onSearch(query.trim())}
+                  className="flex items-center gap-3 px-3 py-2.5 rounded-lg border border-dashed border-c-border text-left hover:border-c-accent hover:bg-c-surface2"
+                >
+                  <span className="material-symbols-outlined text-xl text-c-accent">travel_explore</span>
+                  <span className="flex-1 min-w-0 text-sm text-c-text-strong truncate">
+                    「{query.trim()}」を{x.label}
+                  </span>
+                  <span className="text-[11px] text-c-text-muted">{x.source}</span>
+                </button>
+              ))}
             </div>
           )}
         </div>

@@ -6,7 +6,7 @@
 //! 命令は async(同期の命令はメインのスレッドで動き、窓を作る・閉じる中でメインのスレッドを待って固まる)
 use std::sync::Mutex;
 
-use tauri::{AppHandle, LogicalSize, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, LogicalSize, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 const LABEL: &str = "link-panel";
 
@@ -39,6 +39,16 @@ fn parse(url: &str) -> Result<Url, String> {
         return Err("http か https のリンクだけ開けます".into());
     }
     Ok(page)
+}
+
+/// 検索の窓として開いたときの、元のサイト(scheme + host + port)。ここから外へ移ろうとしたら止めて、主の画面に知らせる
+/// (外部の検索サイトの結果のスレを押したら、アプリで開くため。連携の「アプリの中で開き、スレだけアプリで開く」)。ふつうのリンクの窓なら None
+static CAPTURE: Mutex<Option<String>> = Mutex::new(None);
+/// 外へ移ろうとしたときに主の画面へ送る知らせの名前(中身は移ろうとした URL)
+pub const LEAVE_EVENT: &str = "link-panel-leave";
+
+fn origin_of(u: &Url) -> String {
+    format!("{}://{}:{}", u.scheme(), u.host_str().unwrap_or(""), u.port_or_known_default().unwrap_or(0))
 }
 
 /// 最後に渡された枠の内側(主の窓が動いたときに追いかけるため)
@@ -84,7 +94,7 @@ pub fn follow(app: &AppHandle) {
 
 /// パネルを開く(開いていれば同じ窓でそのページへ)
 #[tauri::command]
-pub async fn open_link_panel(app: AppHandle, url: String, rect: Rect, id: u64) -> Result<(), String> {
+pub async fn open_link_panel(app: AppHandle, url: String, rect: Rect, id: u64, capture: Option<bool>) -> Result<(), String> {
     // 番号はロックを待つ前に更新する(待ってから更新すると、先にロックを取った古い「閉じる」が自分を新しいと思って窓を壊した)
     if let Ok(mut c) = CURRENT.lock() {
         *c = (*c).max(id);
@@ -98,6 +108,9 @@ pub async fn open_link_panel(app: AppHandle, url: String, rect: Rect, id: u64) -
         std::thread::sleep(std::time::Duration::from_millis(25));
     }
     let page = parse(&url)?;
+    if let Ok(mut c) = CAPTURE.lock() {
+        *c = capture.unwrap_or(false).then(|| origin_of(&page));
+    }
     let main = app.get_webview_window("main").ok_or("主の窓がありません")?;
     if let Some(w) = app.get_webview_window(LABEL) {
         w.navigate(page).map_err(|e| e.to_string())?;
@@ -115,6 +128,16 @@ pub async fn open_link_panel(app: AppHandle, url: String, rect: Rect, id: u64) -
         // 前に出して焦点も渡す(焦点を渡さずに出すと、動いている主の窓の下に置かれて見えないことがある)
         .focused(true)
         .visible(true);
+    // 検索の窓として開いたときは、元のサイトの外へ移ろうとしたら止めて主の画面に渡す(主の画面がアプリで開くか、ブラウザで開くかを決める)
+    let handle = app.clone();
+    b = b.on_navigation(move |to| {
+        let Some(origin) = CAPTURE.lock().ok().and_then(|c| c.clone()) else { return true };
+        if origin_of(to) == origin || !matches!(to.scheme(), "http" | "https") {
+            return true;
+        }
+        let _ = handle.emit_to("main", LEAVE_EVENT, to.to_string());
+        false
+    });
     if let (Ok(origin), Ok(scale)) = (main.inner_position(), main.scale_factor()) {
         b = b.position(origin.x as f64 / scale + rect.x, origin.y as f64 / scale + rect.y);
     }

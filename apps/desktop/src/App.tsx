@@ -26,6 +26,7 @@ import {
   type ThreadSummary,
   type ListSort,
   type PostActionDef,
+  searchServicesFor,
 } from '@bbs-browser/connectors'
 import {
   type AccountRecord,
@@ -2098,7 +2099,7 @@ export default function App() {
   const openLink = async (url: string) => {
     // 画像の URL はブラウザで開く(画像そのものはサムネイルからビューアーで見る)
     // アプリの中で開く = 画像ビューアーのように上に重ねたパネル(画像の URL も同じ。前は画像だけブラウザへ飛ばしていて、まちまちに見えた)。オフなら OS のブラウザ
-    const outside = () => (settingsRef.current.openLinksInApp ? setLinkPanel(url) : openUrl(url))
+    const outside = () => (settingsRef.current.openLinksInApp ? setLinkPanel({ url }) : openUrl(url))
     const thread = isAppThreadUrl(url)
     if (!thread && !isAppBoardUrl(url)) return outside()
     try {
@@ -3184,7 +3185,8 @@ export default function App() {
   /** クイックセットアップ。PC は起動時には出さない(本人の方針。設定 → 表示 の一番上から開く)。ここの状態は、その窓を App の上に出すため */
   const [setupOpen, setSetupOpen] = useState(false)
   /** リンクのパネル(設定「リンクをアプリの中で開く」)で開いている URL */
-  const [linkPanel, setLinkPanel] = useState<string>()
+  /** アプリの中で開いているページ。capture は検索の窓(外部の検索サイトの結果のスレ・板を押したらアプリで開く) */
+  const [linkPanel, setLinkPanel] = useState<{ url: string; capture?: boolean }>()
   // 一覧から入れたスキンが新しくなっていたら、起動時に入れ替える
   useSkinAutoUpdate(settings, updateSetting)
   const pastTab: PastTab = pastFilter === 'fav' ? 'fav' : pastFilter === 'unread' ? 'unread' : 'history'
@@ -3457,6 +3459,12 @@ export default function App() {
           isNg={isNgThread}
           // 板の操作(お気に入り板の ☆・板の URL・新着の印・キーワード・スレ立て)は、板を出しているときだけ。「履歴」では一切出さない
           favorite={!history && board ? { active: boardStar.isOn(board.url), onToggle: () => boardStar.star(board) } : undefined}
+          searchElsewhere={searchServicesFor(history ? undefined : board?.url).map((x) => ({
+            id: x.id,
+            label: x.label,
+            source: x.source,
+            onSearch: (q: string) => (x.open === 'capture' ? setLinkPanel({ url: x.searchUrl(q), capture: true }) : void openUrl(x.searchUrl(q))),
+          }))}
           boardUrl={!history ? board?.url : undefined}
           onOpenExternal={(url) => void openUrl(url)}
           onClearCookies={clearBoardCookies}
@@ -3641,7 +3649,21 @@ export default function App() {
         />
       )}
 
-      {linkPanel && <LinkPanelFrame url={linkPanel} onClose={() => setLinkPanel(undefined)} onOpenExternal={(u) => void openUrl(u)} />}
+      {linkPanel && (
+        <LinkPanelFrame
+          url={linkPanel.url}
+          capture={linkPanel.capture}
+          onClose={() => setLinkPanel(undefined)}
+          onOpenExternal={(u) => void openUrl(u)}
+          // 検索の窓で押したリンク: アプリで読めるスレ・板なら窓を閉じてアプリで開き、それ以外はブラウザで(検索の窓は残す)
+          onLeave={(u) => {
+            if (isAppThreadUrl(u) || isAppBoardUrl(u)) {
+              setLinkPanel(undefined)
+              void openLink(u)
+            } else void openUrl(u)
+          }}
+        />
+      )}
       {urlPrompt !== undefined && (
         <UrlPrompt
           onClose={() => setUrlPrompt(undefined)}

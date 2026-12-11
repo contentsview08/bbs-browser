@@ -42,7 +42,8 @@ const TABS: { key: Tab; name: string; icon: string }[] = [
   { key: 'toolbars', name: 'ボタンの配置', icon: 'toolbar' },
   { key: 'ng', name: 'NG', icon: 'block' },
   { key: 'boardlist', name: '板一覧', icon: 'list_alt' },
-  { key: 'boards', name: 'お気に入り板', icon: 'star' },
+  // お気に入り板と、自分で作った板のフォルダ
+  { key: 'boards', name: '板の登録', icon: 'folder' },
   { key: 'menus', name: 'BBS メニュー', icon: 'dns' },
   { key: 'accounts', name: '掲示板ごとの設定', icon: 'tune' },
   { key: 'backup', name: 'バックアップ', icon: 'backup' },

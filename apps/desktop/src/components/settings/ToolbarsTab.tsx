@@ -5,7 +5,8 @@ import { barActionsFor, orderBy, resolvePlacements, type BarArea, type Placement
 import { type SettingsProps, Section, OrderEditor, SearchContext } from './common'
 import { postToolbarAll } from './WriteTab'
 import { THREAD_TOOLBAR_ITEMS } from './ThreadsTab'
-import { LIST_TABS, SIDEBAR_ITEMS, sidebarKeys, type ListTabKey, type SidebarItemKey } from '../../ui/settings'
+import { LIST_TABS, SIDEBAR_ITEMS, sidebarKeys, type ListTabKey, type SidebarKey } from '../../ui/settings'
+import { folderIdOf } from '../../utils/folders'
 
 type Screen = 'thread' | 'list' | 'post' | 'card'
 
@@ -13,7 +14,7 @@ type Screen = 'thread' | 'list' | 'post' | 'card'
  * ボタンの配置(スマホ版の「ボタンの配置」と同じ作り)。はじめに画面の見本の札を並べ、押すとその画面のページ。
  * ページでは、実際の画面・札の形の見本の帯に、ボタンをつかんで入れる(ChipDock)。設定を探しているときは全部の段を出す
  */
-export function ToolbarsTab({ settings: s, update }: Pick<SettingsProps, 'settings' | 'update'>) {
+export function ToolbarsTab({ settings: s, update, folders }: Pick<SettingsProps, 'settings' | 'update' | 'folders'>) {
   const [screen, setScreen] = useState<Screen>()
   const searching = useContext(SearchContext).trim() !== ''
   // スマホ(Web のスマホ表示)では、スマホの配置(PC とは別に持つ)を変える
@@ -145,9 +146,9 @@ export function ToolbarsTab({ settings: s, update }: Pick<SettingsProps, 'settin
       {!isMobile && (
         <Section
           title="左のメニューの項目"
-          note="サイドバーの項目の並びと、出す出さない。「下に固定」に入れた項目は通知・設定のすぐ上に置かれ、お気に入り板が増えても隠れません。通知と設定はいつも一番下です(スマホの左のメニューと同じ)"
+          note="サイドバーの項目(自分で作った板のフォルダも)の並びと、出す出さない。「下に固定」に入れた項目は通知・設定のすぐ上に置かれ、お気に入り板が増えても隠れません。通知と設定はいつも一番下です(スマホの左のメニューと同じ)"
         >
-          <SidebarItemsEditor order={sidebarKeys(s.sidebarOrder)} hidden={s.sidebarHidden} pinned={s.sidebarPinned} update={update} />
+          <SidebarItemsEditor order={sidebarKeys(s.sidebarOrder, folders.map((f) => f.id))} hidden={s.sidebarHidden} pinned={s.sidebarPinned} folders={folders} update={update} />
         </Section>
       )}
       <button
@@ -194,19 +195,22 @@ function ScreenThumb({ kind }: { kind: Screen }) {
 }
 
 /** 左のメニューの項目: 上の並び(スクロールする)・下に固定・出さないもの、の 3 つの箱に分けて並べる */
-function SidebarItemsEditor(props: { order: SidebarItemKey[]; hidden: SidebarItemKey[]; pinned: SidebarItemKey[]; update: SettingsProps['update'] }) {
+function SidebarItemsEditor(props: { order: SidebarKey[]; hidden: SidebarKey[]; pinned: SidebarKey[]; folders: SettingsProps['folders']; update: SettingsProps['update'] }) {
   const scroll = props.order.filter((k) => !props.hidden.includes(k) && !props.pinned.includes(k))
   const pinned = props.pinned.filter((k) => !props.hidden.includes(k))
   const hidden = props.order.filter((k) => props.hidden.includes(k))
-  const item = (k: SidebarItemKey): DockItem => {
+  const item = (k: SidebarKey): DockItem => {
+    // 自分で作ったフォルダも、ほかの項目と同じに並べ替え・固定・隠すができる
+    const folderId = folderIdOf(k)
+    if (folderId !== undefined) return { id: k, name: props.folders.find((f) => f.id === folderId)?.name ?? 'フォルダ', icon: 'folder', showName: true }
     const d = SIDEBAR_ITEMS.find((i) => i.key === k)!
     return { id: k, name: d.name, icon: d.icon, showName: true }
   }
   const listOf = (dock: string) => (dock === 'pinned' ? pinned : scroll)
   /** 上の並びを変えたら、全体の並び(sidebarOrder)はその順を先頭にして、残りは今の順のまま */
-  const setScroll = (next: SidebarItemKey[]) => props.update('sidebarOrder', [...next, ...props.order.filter((k) => !next.includes(k))])
+  const setScroll = (next: SidebarKey[]) => props.update('sidebarOrder', [...next, ...props.order.filter((k) => !next.includes(k))])
   const place = (dock: string, id: string, index: number) => {
-    const k = id as SidebarItemKey
+    const k = id as SidebarKey
     if (props.hidden.includes(k)) props.update('sidebarHidden', props.hidden.filter((x) => x !== k))
     if (dock === 'pinned') {
       const next = pinned.filter((x) => x !== k)

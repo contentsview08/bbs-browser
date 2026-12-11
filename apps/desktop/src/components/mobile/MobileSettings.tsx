@@ -76,7 +76,7 @@ const TITLES: Record<PageId, string> = {
   buttons: 'ボタンの配置',
   ng: 'NG',
   boards: '板を探す',
-  sites: 'お気に入り板とサイト',
+  sites: '板の登録とサイト',
   accounts: 'アカウント',
   backup: 'バックアップ',
   about: 'このアプリについて',
@@ -155,7 +155,7 @@ function renderPage(page: PageId, props: SettingsProps, s: AppSettings, update: 
             <NavRow icon="block" color="#ef4444" label="NG" value={`${s.ngRules.length} 件`} onClick={() => push('ng')} />
           </Group>
           <Group title="板とデータ">
-            <NavRow icon="star" color="#14b8a6" label="お気に入り板とサイト" value={`${props.favorites.length} 板`} onClick={() => push('sites')} />
+            <NavRow icon="folder" color="#14b8a6" label="板の登録とサイト" value={`${props.favorites.length} 板${props.folders.length > 0 ? `・${props.folders.length} フォルダ` : ''}`} onClick={() => push('sites')} />
             <NavRow icon="travel_explore" color="#0891b2" label="板を探す" desc="BBS メニューから板を選ぶ" onClick={() => push('boards')} />
             <NavRow icon="backup" color="#64748b" label="バックアップ" onClick={() => push('backup')} />
             <NavRow icon="info" color="#6b7280" label="このアプリについて" onClick={() => push('about')} />
@@ -514,7 +514,7 @@ function renderPage(page: PageId, props: SettingsProps, s: AppSettings, update: 
     case 'buttons':
       return (
         <Embed>
-          <ToolbarsTab settings={s} update={update} />
+          <ToolbarsTab settings={s} update={update} folders={props.folders} />
         </Embed>
       )
     case 'ng':

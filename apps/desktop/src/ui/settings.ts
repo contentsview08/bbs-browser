@@ -238,11 +238,23 @@ export const SIDEBAR_ITEMS = [
   { key: 'url', name: 'URL を開く', icon: 'link' },
 ] as const
 export type SidebarItemKey = (typeof SIDEBAR_ITEMS)[number]['key']
-/** 保存した並びを今の項目に合わせる(知らない鍵は外し、新しい項目は後ろに足す) */
-export function sidebarKeys(saved: readonly string[] | undefined): SidebarItemKey[] {
-  const known = SIDEBAR_ITEMS.map((i) => i.key) as SidebarItemKey[]
-  const out = (saved ?? []).filter((k): k is SidebarItemKey => (known as string[]).includes(k))
-  for (const k of known) if (!out.includes(k)) out.push(k)
+/** 左のメニューの項目の鍵。決まった項目と、自分で作った板のフォルダ(folder:<id>。utils/folders の folderKey) */
+export type SidebarKey = SidebarItemKey | `folder:${string}`
+/**
+ * 保存した並びを今の項目に合わせる(知らない鍵・消したフォルダは外し、新しい項目は後ろに足す)。
+ * 新しいフォルダは、ほかのフォルダの後ろ(なければお気に入り板のすぐ後ろ)に入れる
+ */
+export function sidebarKeys(saved: readonly string[] | undefined, folderIds: readonly string[] = []): SidebarKey[] {
+  const known: string[] = [...SIDEBAR_ITEMS.map((i) => i.key), ...folderIds.map((id) => `folder:${id}`)]
+  const out = (saved ?? []).filter((k): k is SidebarKey => known.includes(k))
+  for (const k of SIDEBAR_ITEMS.map((i) => i.key)) if (!out.includes(k)) out.push(k)
+  for (const id of folderIds) {
+    const k = `folder:${id}` as const
+    if (out.includes(k)) continue
+    const lastFolder = out.findLastIndex((x) => x.startsWith('folder:'))
+    const at = lastFolder >= 0 ? lastFolder + 1 : out.indexOf('favboards') + 1
+    out.splice(at, 0, k)
+  }
   return out
 }
 
@@ -344,9 +356,9 @@ export interface AppSettings {
   /** サイドバーを広げたときの幅 */
   sidebarWidth: number
   /** 左のサイドバーの項目(スマホの左のメニューと同じ考え方): 並び・出さないもの・下に固定するもの(通知・設定のすぐ上。お気に入り板が増えても隠れない) */
-  sidebarOrder: SidebarItemKey[]
-  sidebarHidden: SidebarItemKey[]
-  sidebarPinned: SidebarItemKey[]
+  sidebarOrder: SidebarKey[]
+  sidebarHidden: SidebarKey[]
+  sidebarPinned: SidebarKey[]
   /** スレ表示のヘッダー(スレタイの行)・スレ一覧のヘッダー(板名の行)・スレ一覧のフッターの高さ(px)。0 なら既定 */
   threadHeaderHeight: number
   listHeaderHeight: number

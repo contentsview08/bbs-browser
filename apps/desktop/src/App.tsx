@@ -108,6 +108,7 @@ import { initOgp } from './host/ogp'
 import { KEY_ACTIONS, modalOpen, actionFor, keyEventsOf, keyString, resolveKeymap, type KeyAction } from './utils/keymap'
 import ConfirmDialog from './components/ConfirmDialog'
 import { FolderNameDialog, FolderPickDialog } from './components/FolderDialogs'
+import { applyFolderOp, FOLDERS_CHANGED, writeFolderOp, type FolderOp } from './utils/folders'
 import { findNextThreads, nextUnreadThread } from './utils/nextThread'
 import { favIncreases } from './utils/watch'
 import { LIST_REFRESH_COOLDOWN_MS, REFRESH_COOLDOWN_MS } from './utils/cooldown'
@@ -2491,38 +2492,21 @@ export default function App() {
   const [folderPick, setFolderPick] = useState<Board>()
   const [folderName, setFolderName] = useState<{ folder?: BoardFolder; addBoard?: Board }>()
   const [folderDelete, setFolderDelete] = useState<BoardFolder>()
-  /** 先に画面を変えてから DB に書き、書いたら DB から読み直す(ずれを残さない) */
-  const changeFolders = (local: (list: BoardFolder[]) => BoardFolder[], write: (s: LogStore) => Promise<void>) => {
+  /** 先に画面を変えてから DB に書き、書いたら DB から読み直して(ずれを残さない)、設定の窓にも知らせる */
+  const folderOp = (o: FolderOp) => {
     if (!store) return
-    setFolders(local)
+    setFolders((list) => applyFolderOp(list, o))
     void run(null, async () => {
-      await write(store)
+      await writeFolderOp(store, o)
       setFolders(await store.listFolders())
+      void broadcast(FOLDERS_CHANGED, null)
     })
   }
-  const createFolder = (name: string, addBoard?: Board) => {
-    const id = crypto.randomUUID()
-    changeFolders(
-      (list) => [...list, { id, name, boards: addBoard ? [addBoard] : [] }],
-      async (s) => {
-        await s.createFolder(id, name)
-        if (addBoard) await s.addToFolder(id, addBoard)
-      },
-    )
-  }
-  const toggleInFolder = (folderId: string, b: Board, on: boolean) =>
-    changeFolders(
-      (list) => list.map((f) => (f.id !== folderId ? f : { ...f, boards: on ? [...f.boards.filter((x) => x.url !== b.url), b] : f.boards.filter((x) => x.url !== b.url) })),
-      (s) => (on ? s.addToFolder(folderId, b) : s.removeFromFolder(folderId, b.url)),
-    )
-  const reorderFolder = (folderId: string, urls: string[]) =>
-    changeFolders(
-      (list) => list.map((f) => (f.id !== folderId ? f : { ...f, boards: urls.map((u) => f.boards.find((x) => x.url === u)!).filter(Boolean) })),
-      (s) => s.reorderFolder(folderId, urls),
-    )
-  const renameFolder = (folderId: string, name: string) =>
-    changeFolders((list) => list.map((f) => (f.id === folderId ? { ...f, name } : f)), (s) => s.renameFolder(folderId, name))
-  const deleteFolder = (folderId: string) => changeFolders((list) => list.filter((f) => f.id !== folderId), (s) => s.removeFolder(folderId))
+  const createFolder = (name: string, board?: Board) => folderOp({ op: 'create', id: crypto.randomUUID(), name, board })
+  const toggleInFolder = (id: string, b: Board, on: boolean) => folderOp(on ? { op: 'add', id, board: b } : { op: 'remove', id, url: b.url })
+  const reorderFolder = (id: string, urls: string[]) => folderOp({ op: 'reorder', id, urls })
+  const renameFolder = (id: string, name: string) => folderOp({ op: 'rename', id, name })
+  const deleteFolder = (id: string) => folderOp({ op: 'delete', id })
 
   const addFavoriteUrl = async (url: string) => {
     if (!store) return
@@ -2833,6 +2817,7 @@ export default function App() {
         ...syncRpc,
       }),
       onBroadcast('favorites-changed', () => void reloadFavorites(store)),
+      onBroadcast(FOLDERS_CHANGED, () => void store.listFolders().then(setFolders)),
       onBroadcast('sites-changed', () => void store.listSites().then(setSites)),
       onBroadcast('accounts-changed', () => void reloadAccounts()),
       // 設定(別のウィンドウのこともある)から、板やスレの URL をアプリの中で開く(運営要望板など)
@@ -3211,6 +3196,8 @@ export default function App() {
     settings,
     update: updateSetting,
     favorites: favorites ?? [],
+    folders,
+    onFolderOp: folderOp,
     sites,
     onAddFavoriteUrl: addFavoriteUrl,
     onRemoveFavorite: (url: string) =>
@@ -3362,7 +3349,7 @@ export default function App() {
         onManageBoards={() => openSettings('boardlist')}
         onOpenUrl={isMobile ? () => setUrlPrompt('') : undefined}
         onOpenFavSearch={() => setFavSearchOpen(true)}
-        items={{ order: sidebarKeys(settings.sidebarOrder), hidden: settings.sidebarHidden, pinned: settings.sidebarPinned }}
+        items={{ order: sidebarKeys(settings.sidebarOrder, folders.map((f) => f.id)), hidden: settings.sidebarHidden, pinned: settings.sidebarPinned }}
       />
       </div>
       </div>

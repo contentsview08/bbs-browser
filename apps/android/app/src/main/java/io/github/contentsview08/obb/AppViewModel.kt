@@ -271,7 +271,47 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var settingsKey by mutableStateOf(0)
         private set
 
+    // ── 新しい版(GitHub の最新のリリース。data/AppUpdate.kt)──
+    /** いま入っている版 */
+    val appVersion: String by lazy {
+        runCatching { getApplication<android.app.Application>().let { it.packageManager.getPackageInfo(it.packageName, 0).versionName } }.getOrNull() ?: ""
+    }
+    /** 最後に確かめた最新のリリース(前に確かめたものを覚えておく) */
+    var latestRelease by mutableStateOf(io.github.contentsview08.obb.data.AppUpdate.decode(prefs.updateLatest))
+        private set
+    var updateChecking by mutableStateOf(false)
+        private set
+    /** 手で確かめて取れなかったときの理由 */
+    var updateError by mutableStateOf<String?>(null)
+        private set
+    /** 入っている版より新しいリリース(なければ null) */
+    val newerRelease get() = latestRelease?.takeIf { appVersion.isNotEmpty() && io.github.contentsview08.obb.data.AppUpdate.isNewer(it.version, appVersion) }
+
+    /** 新しい版があるか確かめる。手でなければ、前に確かめてから CHECK_INTERVAL_MS 経つまで行かない */
+    fun checkUpdate(manual: Boolean) {
+        if (updateChecking) return
+        if (!manual && System.currentTimeMillis() - prefs.updateCheckedAt < io.github.contentsview08.obb.data.AppUpdate.CHECK_INTERVAL_MS) return
+        updateChecking = true
+        updateError = null
+        viewModelScope.launch {
+            runCatching { io.github.contentsview08.obb.data.AppUpdate.latest() }
+                .onSuccess { r ->
+                    latestRelease = r
+                    prefs.updateLatest = io.github.contentsview08.obb.data.AppUpdate.encode(r)
+                    prefs.updateCheckedAt = System.currentTimeMillis()
+                    if (manual && newerRelease == null) toast = "いまの版(${appVersion})が最新です"
+                }
+                .onFailure { if (manual) updateError = it.message ?: it.toString() }
+            updateChecking = false
+        }
+    }
+
+    /** 設定の一番上の「新しい版があります」を、この版のあいだは出さない */
+    fun dismissUpdate() { newerRelease?.let { prefs.updateDismissed = it.version } }
+
     fun openSettings(start: String? = null) {
+        // 設定を開いたら、ときどき新しい版を確かめる(一番上に知らせを出すため)
+        checkUpdate(manual = false)
         drawerOpen = false
         // スキンのパネルは設定より上に重なるので、設定を開くときは閉じる(開いたままだと設定が見えない)
         skinOpen = false

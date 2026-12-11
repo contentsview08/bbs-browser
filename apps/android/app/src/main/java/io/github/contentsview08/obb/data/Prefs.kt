@@ -345,6 +345,10 @@ class Prefs(context: Context) {
     var closedFolders by wordsPref("closedFolders", emptyList(), ",")
     /** ☆ で入れる先(前に選んだフォルダの id。お気に入りは "fav"。端末ごと) */
     var defaultBoardFolder by pref("defaultBoardFolder", "fav")
+    /** 新しい版の確かめ: 最後に確かめた時刻・そのときの最新のリリース(AppUpdate.encode)・設定の一番上の知らせを × で消した版 */
+    var updateCheckedAt by pref("updateCheckedAt", 0L)
+    var updateLatest by pref("updateLatest", "")
+    var updateDismissed by pref("updateDismissed", "")
     /** 履歴の画面のタブの置き場: footer / header */
     var pastTabsPosition by pref("pastTabsPosition", "footer")
     /** 開いていないスレのログを消すまでの日数(0 なら消さない) */

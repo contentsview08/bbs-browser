@@ -415,6 +415,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     /** 板を入れるフォルダを選ぶ窓を出している板 */
     var folderPick by mutableStateOf<Board?>(null)
+    /** その窓の上に出す知らせ(☆ で入れたとき「お気に入りに入れました」) */
+    var folderPickNotice by mutableStateOf<String?>(null)
     var boards by mutableStateOf<List<Board>>(emptyList())
         private set
     var boardsLoading by mutableStateOf(false)
@@ -1160,8 +1162,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun createFolder(name: String, addBoard: Board? = null) {
+    fun createFolder(name: String, addBoard: Board? = null, remember: Boolean = false) {
         val id = java.util.UUID.randomUUID().toString()
+        // ☆ の小窓で作って入れたときは、次の ☆ の入れ先にする
+        if (remember) prefs.defaultBoardFolder = id
         changeFolders({ it + io.github.contentsview08.obb.data.BoardFolder(id, name, listOfNotNull(addBoard)) }) {
             db.createFolder(id, name)
             addBoard?.let { db.addToFolder(id, it) }
@@ -1190,6 +1194,50 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (i !in list.indices || j !in list.indices) return
         list.add(j, list.removeAt(i))
         changeFolders({ list }) { db.reorderFolders(list.map { it.id }) }
+    }
+
+    /** お気に入りか、どれかのフォルダに入っているか(☆ を塗るか) */
+    fun isRegistered(board: Board): Boolean {
+        val k = io.github.contentsview08.obb.data.favoriteKey(board.url)
+        return isFavorite(board) || folders.any { f -> f.boards.any { io.github.contentsview08.obb.data.favoriteKey(it.url) == k } }
+    }
+
+    /**
+     * 板の ☆(Chrome のブックマークと同じ動き。PC 版の useBoardStar): どこにも入っていなければ前に選んだフォルダ(初めはお気に入り)にすぐ入れ、
+     * 入れる先を選び直す窓を出す。入っていれば窓だけ
+     */
+    fun starBoard(board: Board) {
+        if (isRegistered(board)) { folderPickNotice = null; folderPick = board; return }
+        val to = prefs.defaultBoardFolder.takeIf { id -> folders.any { it.id == id } } ?: "fav"
+        if (to == "fav") setFavorite(board, true) else setInFolder(to, board, true)
+        folderPickNotice = if (to == "fav") "お気に入りに入れました" else "フォルダ「${folders.first { it.id == to }.name}」に入れました"
+        folderPick = board
+    }
+
+    /**
+     * 板の登録の整理の画面で並べ直した結果を書く(お気に入りの並びと、フォルダごとの並び)。いまとの違いだけを書く。
+     * 先に画面を変えてから、DB に書いて読み直す
+     */
+    fun applyOrganize(fav: List<Board>, byFolder: Map<String, List<Board>>) {
+        val before = favorites
+        favorites = fav
+        folders = folders.map { f -> byFolder[f.id]?.let { f.copy(boards = it) } ?: f }
+        viewModelScope.launch {
+            runCatching {
+                for (b in fav) if (before.none { it.url == b.url }) db.userOps.setFavorite(b, true)
+                for (b in before) if (fav.none { it.url == b.url }) db.userOps.setFavorite(b, false)
+                if (fav.map { it.url } != before.map { it.url }) db.userOps.reorderFavorites(fav.map { it.url })
+                val now = db.folders()
+                for ((id, list) in byFolder) {
+                    val cur = now.firstOrNull { it.id == id }?.boards ?: continue
+                    for (b in list) if (cur.none { it.url == b.url }) db.addToFolder(id, b)
+                    for (b in cur) if (list.none { it.url == b.url }) db.removeFromFolder(id, b.url)
+                    db.reorderFolder(id, list.map { it.url })
+                }
+            }.onFailure { toast = "保存できませんでした: ${it.message}" }
+            favorites = db.favorites()
+            folders = db.folders()
+        }
     }
 
     fun deleteFolder(folderId: String) = changeFolders({ list -> list.filter { it.id != folderId } }) { db.removeFolder(folderId) }

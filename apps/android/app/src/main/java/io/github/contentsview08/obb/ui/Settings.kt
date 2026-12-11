@@ -1274,24 +1274,10 @@ private fun SitesPage(vm: AppViewModel, menus: Boolean) {
     /** 設定を開いている板(URL と板名) */
     var editingBoard by remember { mutableStateOf<Pair<String, String>?>(null) }
     editingBoard?.let { (url, name) -> BoardMetaSheet(vm, url, name) { editingBoard = null } }
-    if (!menus) Group("お気に入り", note = "左のメニューの「お気に入り板」に出る順です。≡ を掴んで並べ替えます(左のメニューでも、長押しして動かせます)。⚙ でその板だけの設定(別名・名前欄・名無しの扱い)") {
-        if (vm.favorites.isEmpty()) Text("お気に入り板はありません(板を探す・スレ一覧の ︙ から足せます)", Modifier.padding(16.dp), color = Palette.textMuted, fontSize = 14.sp)
-        ReorderableColumn(vm.favorites, { it.url }, { from, to -> vm.moveFavorite(from, to) }) { b, handle, _ ->
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(vm.prefs.boardMeta[b.url]?.alias ?: b.name, color = Palette.textStrong, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(b.url.removePrefix("https://"), color = Palette.textMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                IconButton(onClick = { editingBoard = b.url to b.name }) {
-                    Icon(Icons.Filled.Tune, "この板の設定", tint = if (vm.prefs.boardMeta[b.url] != null) Palette.accent else Palette.textMuted)
-                }
-                IconButton(onClick = { vm.toggleFavorite(b) }) { Icon(Icons.Filled.Close, "外す", tint = Palette.textMuted) }
-                DragHandleIcon(handle)
-            }
-        }
-    }
     if (!menus) {
-        for ((i, f) in vm.folders.withIndex()) FolderGroup(vm, f, i, onEditBoard = { editingBoard = it })
+        Group("板とフォルダ", note = "お気に入りと、自分で作ったフォルダです。≡ を掴んでほかのフォルダの段へ動かすと移ります。同じ段の中なら並べ替え。ほかのフォルダにも入れるときは 📁 から。左のメニューでの並び・下に固定・出さないは「ボタンの配置 → 左のメニュー」で決めます") {
+            BoardOrganizer(vm, onEditBoard = { editingBoard = it })
+        }
         Group("フォルダを作る", note = "お気に入りのほかに、板をまとめるフォルダを作れます。1 つの板をいくつのフォルダにも入れられます。左のメニューでの並び・下に固定・出さないは「ボタンの配置 → 左のメニュー」で決めます") {
             ActionRow("フォルダを作る", Icons.Filled.CreateNewFolder) { creatingFolder = true }
         }
@@ -1997,38 +1983,78 @@ private fun formatBytes(bytes: Long): String = when {
     else -> "%.2f GB".format(bytes / 1024.0 / 1024 / 1024)
 }
 
-/** 板の登録の、自分で作ったフォルダ 1 つ: 名前を変える・上下に動かす・消す、中の板の並べ替え・外す・板の設定、お気に入りの板から入れる */
+/** 整理の画面の 1 行: 段の見出し(お気に入り = fav、ほかはフォルダの id)か、その段の板 */
+private sealed interface OrgRow {
+    val key: String
+    data class Head(val zone: String) : OrgRow { override val key = "h:$zone" }
+    data class Item(val zone: String, val board: io.github.contentsview08.obb.bbs.Board) : OrgRow { override val key = "b:$zone:${board.url}" }
+}
+
+/**
+ * 板の登録の整理の画面(PC 版の BoardOrganizer と同じ): お気に入りと各フォルダを段にして 1 本に並べ、≡ を掴んで段のあいだを動かす(移る)。
+ * 掴んでいる間は画面の中だけで動かし、離したときに、いまとの違いをまとめて書く。ほかのフォルダにも入れるのは行の 📁 から
+ */
 @Composable
-private fun FolderGroup(vm: AppViewModel, f: io.github.contentsview08.obb.data.BoardFolder, index: Int, onEditBoard: (Pair<String, String>) -> Unit) {
-    var renaming by remember { mutableStateOf(false) }
-    var deleting by remember { mutableStateOf(false) }
-    var adding by remember { mutableStateOf(false) }
-    Group("フォルダ: ${f.name}") {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { renaming = true }) { Text("名前を変える", color = Palette.accent) }
-            IconButton(enabled = index > 0, onClick = { vm.moveFolder(index, index - 1) }) { Icon(Icons.Filled.ArrowUpward, "上へ", tint = Palette.textMuted) }
-            IconButton(enabled = index < vm.folders.size - 1, onClick = { vm.moveFolder(index, index + 1) }) { Icon(Icons.Filled.ArrowDownward, "下へ", tint = Palette.textMuted) }
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = { deleting = true }) { Text("消す", color = Palette.markDanger) }
+private fun BoardOrganizer(vm: AppViewModel, onEditBoard: (Pair<String, String>) -> Unit) {
+    fun build(): List<OrgRow> = buildList {
+        add(OrgRow.Head("fav")); vm.favorites.forEach { add(OrgRow.Item("fav", it)) }
+        for (f in vm.folders) { add(OrgRow.Head(f.id)); f.boards.forEach { add(OrgRow.Item(f.id, it)) } }
+    }
+    var rows by remember(vm.favorites, vm.folders) { mutableStateOf(build()) }
+    var renaming by remember { mutableStateOf<io.github.contentsview08.obb.data.BoardFolder?>(null) }
+    var deleting by remember { mutableStateOf<io.github.contentsview08.obb.data.BoardFolder?>(null) }
+    /** 離したとき: 行の並びから段ごとの板を決め直し、違いを書く(同じ段に同じ板が 2 つ来たら 1 つに) */
+    fun commit() {
+        val by = linkedMapOf<String, MutableList<io.github.contentsview08.obb.bbs.Board>>()
+        var zone = "fav"
+        for (r in rows) when (r) {
+            is OrgRow.Head -> { zone = r.zone; by.getOrPut(zone) { mutableListOf() } }
+            is OrgRow.Item -> by.getOrPut(zone) { mutableListOf() }.let { l -> if (l.none { it.url == r.board.url }) l += r.board }
         }
-        if (f.boards.isEmpty()) Text("まだありません(スレ一覧の ︙ の「フォルダに入れる」か、下から入れられます)", Modifier.padding(16.dp), color = Palette.textMuted, fontSize = 14.sp)
-        ReorderableColumn(f.boards, { it.url }, { from, to -> vm.moveInFolder(f.id, from, to) }) { b, handle, _ ->
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(vm.prefs.boardMeta[b.url]?.alias ?: b.name, color = Palette.textStrong, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(b.url.removePrefix("https://"), color = Palette.textMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val fav = by["fav"].orEmpty()
+        val folders = vm.folders.associate { it.id to by[it.id].orEmpty() }
+        val same = fav.map { it.url } == vm.favorites.map { it.url } && vm.folders.all { f -> folders[f.id]?.map { it.url } == f.boards.map { it.url } }
+        if (!same) vm.applyOrganize(fav, folders) else rows = build()
+    }
+    ReorderableColumn(rows, { it.key }, { from, to ->
+        // 見出しは動かさない。いちばん上(お気に入りの見出し)より上には置かない
+        if (rows[from] is OrgRow.Head || to == 0) return@ReorderableColumn
+        rows = rows.toMutableList().also { it.add(to, it.removeAt(from)) }
+    }, onDrop = { commit() }) { r, handle, _ ->
+        when (r) {
+            is OrgRow.Head -> {
+                val i = vm.folders.indexOfFirst { it.id == r.zone }
+                val f = vm.folders.getOrNull(i)
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 10.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(if (f == null) Icons.Filled.Star else Icons.Filled.Folder, null, tint = if (f == null) Palette.markFav else Palette.textMuted, modifier = Modifier.size(20.dp))
+                    Text(f?.name ?: "お気に入り", Modifier.weight(1f).padding(start = 10.dp), color = Palette.textStrong, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (f != null) {
+                        IconButton(onClick = { renaming = f }) { Icon(Icons.Filled.Edit, "名前を変える", tint = Palette.textMuted, modifier = Modifier.size(20.dp)) }
+                        IconButton(enabled = i > 0, onClick = { vm.moveFolder(i, i - 1) }) { Icon(Icons.Filled.ArrowUpward, "上へ", tint = Palette.textMuted, modifier = Modifier.size(20.dp)) }
+                        IconButton(enabled = i < vm.folders.size - 1, onClick = { vm.moveFolder(i, i + 1) }) { Icon(Icons.Filled.ArrowDownward, "下へ", tint = Palette.textMuted, modifier = Modifier.size(20.dp)) }
+                        IconButton(onClick = { deleting = f }) { Icon(Icons.Filled.Delete, "フォルダを消す", tint = Palette.textMuted, modifier = Modifier.size(20.dp)) }
+                    }
                 }
-                IconButton(onClick = { onEditBoard(b.url to b.name) }) {
-                    Icon(Icons.Filled.Tune, "この板の設定", tint = if (vm.prefs.boardMeta[b.url] != null) Palette.accent else Palette.textMuted)
+            }
+            is OrgRow.Item -> {
+                val b = r.board
+                Row(Modifier.fillMaxWidth().padding(start = 28.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(vm.prefs.boardMeta[b.url]?.alias ?: b.name, color = Palette.textStrong, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(b.url.removePrefix("https://"), color = Palette.textMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    IconButton(onClick = { onEditBoard(b.url to b.name) }) {
+                        Icon(Icons.Filled.Tune, "この板の設定", tint = if (vm.prefs.boardMeta[b.url] != null) Palette.accent else Palette.textMuted)
+                    }
+                    IconButton(onClick = { vm.folderPickNotice = null; vm.folderPick = b }) { Icon(Icons.Filled.CreateNewFolder, "ほかのフォルダにも入れる", tint = Palette.textMuted) }
+                    IconButton(onClick = { if (r.zone == "fav") vm.setFavorite(b, false) else vm.setInFolder(r.zone, b, false) }) {
+                        Icon(Icons.Filled.Close, if (r.zone == "fav") "お気に入りから外す" else "このフォルダから外す", tint = Palette.textMuted)
+                    }
+                    DragHandleIcon(handle)
                 }
-                IconButton(onClick = { vm.setInFolder(f.id, b, false) }) { Icon(Icons.Filled.Close, "このフォルダから外す", tint = Palette.textMuted) }
-                DragHandleIcon(handle)
             }
         }
-        val addable = vm.favorites.filter { b -> f.boards.none { it.url == b.url } }
-        if (addable.isNotEmpty()) ActionRow("お気に入りの板から入れる", Icons.Filled.Add) { adding = true }
-        if (adding) MenuSheet(listOf(addable.map { b -> MenuItem(vm.prefs.boardMeta[b.url]?.alias ?: b.name, Icons.Filled.Star) { vm.setInFolder(f.id, b, true) } }), at = MenuAt.Center) { adding = false }
     }
-    if (renaming) FolderNameDialog("フォルダの名前を変える", f.name, "変える", { vm.renameFolder(f.id, it) }) { renaming = false }
-    if (deleting) FolderDeleteDialog(f.name, { vm.deleteFolder(f.id) }) { deleting = false }
+    renaming?.let { f -> FolderNameDialog("フォルダの名前を変える", f.name, "変える", { vm.renameFolder(f.id, it) }) { renaming = null } }
+    deleting?.let { f -> FolderDeleteDialog(f.name, { vm.deleteFolder(f.id) }) { deleting = null } }
 }

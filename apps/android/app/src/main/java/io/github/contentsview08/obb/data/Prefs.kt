@@ -343,6 +343,8 @@ class Prefs(context: Context) {
     var drawerPinned by wordsPref("drawerPinned", emptyList(), ",")
     /** 左のメニューで閉じている板のフォルダ(フォルダの id を , でつなぐ。端末ごと。同期しない) */
     var closedFolders by wordsPref("closedFolders", emptyList(), ",")
+    /** ☆ で入れる先(前に選んだフォルダの id。お気に入りは "fav"。端末ごと) */
+    var defaultBoardFolder by pref("defaultBoardFolder", "fav")
     /** 履歴の画面のタブの置き場: footer / header */
     var pastTabsPosition by pref("pastTabsPosition", "footer")
     /** 開いていないスレのログを消すまでの日数(0 なら消さない) */

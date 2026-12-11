@@ -46,12 +46,14 @@ fun FolderPickPanel(vm: AppViewModel, board: Board, onDismiss: () -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
     val label = vm.prefs.boardMeta[board.url]?.alias ?: board.name
     CenterPanel("「$label」を入れるフォルダ", onDismiss) {
+        vm.folderPickNotice?.let { Text("$it。ほかのフォルダにも入れるなら選んでください", Modifier.padding(horizontal = 16.dp, vertical = 4.dp), color = Palette.accent, fontSize = 13.sp) }
         Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
             val fav = vm.isFavorite(board)
-            PickRow(Icons.Filled.Star, "お気に入り", fav) { vm.setFavorite(board, !fav) }
+            // 入れた先を、次の ☆ の入れ先として覚える(Chrome のブックマークと同じ)
+            PickRow(Icons.Filled.Star, "お気に入り", fav) { if (!fav) vm.prefs.defaultBoardFolder = "fav"; vm.setFavorite(board, !fav) }
             for (f in vm.folders) {
                 val on = f.boards.any { it.url == board.url }
-                PickRow(Icons.Filled.Folder, f.name, on) { vm.setInFolder(f.id, board, !on) }
+                PickRow(Icons.Filled.Folder, f.name, on) { if (!on) vm.prefs.defaultBoardFolder = f.id; vm.setInFolder(f.id, board, !on) }
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -59,7 +61,7 @@ fun FolderPickPanel(vm: AppViewModel, board: Board, onDismiss: () -> Unit) {
                 name, { name = it.take(FOLDER_NAME_MAX) }, Modifier.weight(1f), singleLine = true,
                 placeholder = { Text("新しいフォルダの名前") },
             )
-            TextButton(enabled = name.isNotBlank(), onClick = { vm.createFolder(name.trim(), board); name = "" }) { Text("作って入れる", color = Palette.accent) }
+            TextButton(enabled = name.isNotBlank(), onClick = { vm.createFolder(name.trim(), board, remember = true); name = "" }) { Text("作って入れる", color = Palette.accent) }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = onDismiss) { Text("閉じる", color = Palette.textMuted) }

@@ -265,7 +265,7 @@ fun ThreadListScreen(vm: AppViewModel, page: Page.Threads, modifier: Modifier = 
             "quickAccess" -> vm.openQuick()
             "refresh" -> vm.refreshBoard(page, manual = true)
             "newThread" -> vm.openNewThread(page)
-            "favorite" -> vm.toggleFavorite(page.board)
+            "favorite" -> vm.starBoard(page.board)
             "style" -> styleSheet = true
             "top" -> scope.launch { listState.scrollToItem(0); bars.show() }
             "openBrowser" -> openExternal(barContext, page.board.url, false)
@@ -614,18 +614,16 @@ fun ThreadListScreen(vm: AppViewModel, page: Page.Threads, modifier: Modifier = 
         }
     }
 
-    // 板を入れるフォルダを選ぶ
-    vm.folderPick?.let { b -> FolderPickPanel(vm, b) { vm.folderPick = null } }
     // ヘッダーの板名と ︙ は同じメニュー
     if (menu) {
-        val fav = vm.isFavorite(page.board)
+        val fav = vm.isRegistered(page.board)
         val context = androidx.compose.ui.platform.LocalContext.current
         MenuSheet(
             listOf(
                 listOf(
                     MenuItem("スレを立てる", Icons.Filled.EditNote) { vm.openNewThread(page) },
-                    MenuItem(if (fav) "お気に入り板から外す" else "お気に入り板に追加", if (fav) Icons.Filled.Star else Icons.Filled.StarBorder) { vm.toggleFavorite(page.board) },
-                    MenuItem("フォルダに入れる", Icons.Filled.CreateNewFolder) { vm.folderPick = page.board },
+                    // ☆: 入っていなければ前に選んだフォルダに入れ、入れる先を選び直す窓を出す(Chrome のブックマークと同じ)
+                    MenuItem(if (fav) "入れる先を選び直す" else "お気に入りに追加", if (fav) Icons.Filled.Star else Icons.Filled.StarBorder) { vm.starBoard(page.board) },
                     MenuItem("更新", Icons.Filled.Refresh) { vm.refreshBoard(page, manual = true) },
                     MenuItem("スレッド検索", Icons.Filled.Search) { searching = true; bars.show() },
                     styleMenuItem { styleSheet = true },

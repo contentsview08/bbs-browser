@@ -40,6 +40,8 @@ fun <T> ReorderableColumn(
     onMove: (from: Int, to: Int) -> Unit,
     modifier: Modifier = Modifier,
     longPress: Boolean = false,
+    /** 離したとき(掴んでいる間に並びを画面の中だけで動かし、離したときにまとめて保存するとき) */
+    onDrop: (() -> Unit)? = null,
     row: @Composable (item: T, handle: Modifier, dragging: Boolean) -> Unit,
 ) {
     var draggingKey by remember { mutableStateOf<Any?>(null) }
@@ -48,6 +50,7 @@ fun <T> ReorderableColumn(
     val view = LocalView.current
     val current by rememberUpdatedState(items)
     val move by rememberUpdatedState(onMove)
+    val drop by rememberUpdatedState(onDrop)
 
     /** 指が動いた分を足し、隣の行の半分を越えたら入れ替える */
     fun drag(k: Any, dy: Float) {
@@ -71,7 +74,7 @@ fun <T> ReorderableColumn(
                 val dragging = draggingKey == k
                 val handle = Modifier.pointerInput(k, longPress) {
                     val start = { _: androidx.compose.ui.geometry.Offset -> draggingKey = k; offset = 0f; Haptics.longPress(view) }
-                    val end = { draggingKey = null; offset = 0f }
+                    val end = { draggingKey = null; offset = 0f; drop?.invoke(); Unit }
                     if (longPress) detectDragGesturesAfterLongPress(onDragStart = start, onDragEnd = end, onDragCancel = end) { change, d -> change.consume(); drag(k, d.y) }
                     else detectDragGestures(onDragStart = start, onDragEnd = end, onDragCancel = end) { change, d -> change.consume(); drag(k, d.y) }
                 }

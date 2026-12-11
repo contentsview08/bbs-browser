@@ -87,7 +87,6 @@ fun BoardsScreen(vm: AppViewModel, page: io.github.contentsview08.obb.Page.Board
     var query by rememberSaveable { mutableStateOf("") }
     var urlDialog by rememberSaveable { mutableStateOf(false) }
     // 板一覧と同期で来た行は URL の書き方が違うことがあるので、同じ板の鍵で比べる
-    val favKeys = remember(vm.favorites) { io.github.contentsview08.obb.data.favoriteKeys(vm.favorites) }
     androidx.compose.runtime.LaunchedEffect(Unit) { vm.reloadSites() }
     // サイトを選んだら、その板の一覧を読む
     androidx.compose.runtime.LaunchedEffect(page.site) { page.site?.let { if (vm.siteUrl != it || vm.boards.isEmpty()) vm.selectSite(it) } }
@@ -110,7 +109,7 @@ fun BoardsScreen(vm: AppViewModel, page: io.github.contentsview08.obb.Page.Board
                 val q = query.trim()
                 val hits = vm.boards.filter { it.name.contains(q, true) || (it.category ?: "").contains(q, true) }
                 LazyColumn(Modifier.fillMaxSize()) {
-                    items(hits, key = { it.url }) { b -> BoardRow(b, io.github.contentsview08.obb.data.favoriteKey(b.url) in favKeys, onStar = { on -> vm.setFavorite(b, on) }, onClick = { vm.openBoard(b) }) }
+                    items(hits, key = { it.url }) { b -> BoardRow(b, vm.isRegistered(b), onStar = { vm.starBoard(b) }, onClick = { vm.openBoard(b) }) }
                     item { Spacer(Modifier.navigationBarsPadding()) }
                 }
             }
@@ -139,7 +138,7 @@ fun BoardsScreen(vm: AppViewModel, page: io.github.contentsview08.obb.Page.Board
             else -> {
                 val list = remember(vm.boards, page.category) { vm.boards.filter { (it.category ?: "その他") == page.category } }
                 LazyColumn(Modifier.fillMaxSize()) {
-                    items(list, key = { it.url }) { b -> BoardRow(b, io.github.contentsview08.obb.data.favoriteKey(b.url) in favKeys, onStar = { on -> vm.setFavorite(b, on) }, onClick = { vm.openBoard(b) }) }
+                    items(list, key = { it.url }) { b -> BoardRow(b, vm.isRegistered(b), onStar = { vm.starBoard(b) }, onClick = { vm.openBoard(b) }) }
                     item { Spacer(Modifier.navigationBarsPadding()) }
                 }
             }

@@ -185,7 +185,8 @@ class LogDb(private val context: Context) : SQLiteOpenHelper(context, FullBackup
      */
     suspend fun exportDatabase(path: String) = io {
         val db = writableDatabase
-        db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).close()
+        // rawQuery は、カーソルを動かすまで文を実行しない。動かして、WAL を本体に書き戻すのを確かに走らせる(古い Android の写す道で、最新の変更が抜けないように)
+        db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() }
         File(path).delete()
         try {
             db.execSQL("VACUUM INTO ?", arrayOf(path))

@@ -268,6 +268,8 @@ object ImageStore {
                 if (!res.isSuccessful) error("HTTP ${res.code}")
                 val body = res.body ?: error("中身がありません")
                 val total = body.contentLength()
+                // 1 枚の大きさの上限(レスに巨大なファイルを書かれても、表示しただけで端末を埋めないように)
+                if (total > MAX_ONE_BYTES) error("大きすぎます(${MAX_ONE_BYTES / 1024 / 1024}MB まで)")
                 setState(State.Loading(0, total))
                 var read = 0L
                 var lastShown = 0L
@@ -279,6 +281,7 @@ object ImageStore {
                             if (n < 0) break
                             output.write(buf, 0, n)
                             read += n
+                            if (read > MAX_ONE_BYTES) error("大きすぎます(${MAX_ONE_BYTES / 1024 / 1024}MB まで)")
                             // 進み具合は 0.1 秒ごとに知らせる(細かすぎると画面が重くなる)
                             val now = System.currentTimeMillis()
                             if (now - lastShown > 100) { lastShown = now; setState(State.Loading(read, total)) }
@@ -290,6 +293,8 @@ object ImageStore {
             if (run.canceled) { part.delete(); return null }
             if (!part.renameTo(out)) error("置けませんでした")
             setState(State.Done(out))
+            // 起動のときだけでなく、ときどき片づける(使っている間に上限を大きく超えないように)
+            if (doneCount.incrementAndGet() % TRIM_EVERY == 0) scope.launch { trim() }
             out
         } catch (e: Exception) {
             part.delete()
@@ -304,9 +309,17 @@ object ImageStore {
         }
     }
 
+    /** 1 枚の大きさの上限 */
+    private const val MAX_ONE_BYTES = 50L * 1024 * 1024
+    /** 何枚取るごとに片づけるか */
+    private const val TRIM_EVERY = 40
+    private val doneCount = java.util.concurrent.atomic.AtomicInteger(0)
+
     private fun trim() {
         val files = dir.listFiles()?.filter { !it.name.endsWith(".part") } ?: return
-        dir.listFiles()?.filter { it.name.endsWith(".part") }?.forEach { it.delete() }
+        // 取っている途中のもの(.part)は消さない。1 時間より古いもの(前の起動の残り)だけ
+        val stale = System.currentTimeMillis() - 60 * 60 * 1000
+        dir.listFiles()?.filter { it.name.endsWith(".part") && it.lastModified() < stale }?.forEach { it.delete() }
         var size = files.sumOf { it.length() }
         if (size <= MAX_BYTES) return
         for (f in files.sortedBy { it.lastModified() }) {

@@ -35,11 +35,23 @@ val DRAWER_ITEMS = listOf(
 )
 
 /** 保存した並びに、知っている項目を全部そろえたもの(保存にない項目は後ろに足す。知らない項目は落とす) */
-fun drawerKeys(saved: String): List<String> {
-    val known = DRAWER_ITEMS.map { it.first }
-    val kept = saved.split(',').filter { it in known }.distinct()
-    return kept + known.filter { it !in kept }
+fun drawerKeys(saved: String, folderIds: List<String> = emptyList()): List<String> {
+    val fixed = DRAWER_ITEMS.map { it.first }
+    val known = fixed + folderIds.map { FOLDER_KEY_PREFIX + it }
+    val out = saved.split(',').filter { it in known }.distinct().toMutableList()
+    for (k in fixed) if (k !in out) out += k
+    // 新しいフォルダは、ほかのフォルダの後ろ(なければお気に入り板のすぐ後ろ)に入れる(PC 版の sidebarKeys と同じ)
+    for (id in folderIds) {
+        val k = FOLDER_KEY_PREFIX + id
+        if (k in out) continue
+        val lastFolder = out.indexOfLast { it.startsWith(FOLDER_KEY_PREFIX) }
+        out.add(if (lastFolder >= 0) lastFolder + 1 else out.indexOf("favboards") + 1, k)
+    }
+    return out
 }
+
+/** 左のメニューの項目の鍵のうち、自分で作った板のフォルダのもの(folder:<id>) */
+const val FOLDER_KEY_PREFIX = "folder:"
 
 /** 保存した並びのうち、いま出せるタブ。バックアップなどで 1 つも残らなければ全部を出す(履歴の画面からタブが消えないように) */
 fun shownPastTabs(saved: String): List<String> {

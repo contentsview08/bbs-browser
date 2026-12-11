@@ -1184,6 +1184,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun renameFolder(folderId: String, name: String) =
         changeFolders({ list -> list.map { if (it.id == folderId) it.copy(name = name) else it } }) { db.renameFolder(folderId, name) }
 
+    /** フォルダを i から j へ動かす(板の登録の上へ・下へ) */
+    fun moveFolder(i: Int, j: Int) {
+        val list = folders.toMutableList()
+        if (i !in list.indices || j !in list.indices) return
+        list.add(j, list.removeAt(i))
+        changeFolders({ list }) { db.reorderFolders(list.map { it.id }) }
+    }
+
     fun deleteFolder(folderId: String) = changeFolders({ list -> list.filter { it.id != folderId } }) { db.removeFolder(folderId) }
 
     fun moveFavorite(i: Int, j: Int) {

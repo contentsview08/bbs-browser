@@ -304,6 +304,18 @@ class LogDb(private val context: Context) : SQLiteOpenHelper(context, FullBackup
         }
     }
 
+    /** フォルダを ids の順に並べ直す */
+    suspend fun reorderFolders(ids: List<String>) = io {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            ids.forEachIndexed { i, id -> db.execSQL("UPDATE board_folders SET sort = ? WHERE id = ?", arrayOf<Any>(i, id)) }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     /** フォルダに板を入れる(いちばん後ろに。入っていれば何もしない) */
     suspend fun addToFolder(folderId: String, board: Board) = io {
         writableDatabase.execSQL(

@@ -313,7 +313,8 @@ fun ThreadScreen(vm: AppViewModel, page: Page.Thread, modifier: Modifier = Modif
     /** 広げたまとまり(先頭のレス番号) */
     var openRuns by remember { mutableStateOf(emptySet<Int>()) }
     val listState = page.listState
-    VolumeScrollEffect(listState, enabled = vm.stack.lastOrNull() === page)
+    // ポップアップを出している間は、いちばん上のポップアップを送る(後ろの本文は動かさない)
+    VolumeScrollEffect(popups.lastOrNull()?.state ?: listState, enabled = vm.stack.lastOrNull() === page)
 
     val ctl = page.scroll
     var footerH by remember { mutableFloatStateOf(0f) }
@@ -438,12 +439,12 @@ fun ThreadScreen(vm: AppViewModel, page: Page.Thread, modifier: Modifier = Modif
                 }
                 'r' -> {
                     val no = v.toInt()
-                    val list = (index.replies[no] ?: emptyList()).mapNotNull { n -> index.posts.getOrNull(n - 1)?.takeIf { it.no == n } }
+                    val list = (index.replies[no] ?: emptyList()).mapNotNull { n -> index.byNo[n] }
                     openPopup(list)
                 }
                 'i' -> openPopup(index.posts.filter { it.id == v }, focus = downNo)
                 // 名前: 同じ名前のレス(タグはレス番号。名前に何が入っていてもよいように)
-                'n' -> index.posts.getOrNull(v.toInt() - 1)?.let { src -> openPopup(index.posts.filter { it.name == src.name }, focus = src.no) }
+                'n' -> index.byNo[v.toInt()]?.let { src -> openPopup(index.posts.filter { it.name == src.name }, focus = src.no) }
                 'x' -> v.toIntOrNull()?.let { if (it !in page.expandedImages) page.expandedImages += it }
                 'u' -> when {
                     // 画像はサムネイルから見るので URL はブラウザで開く。サムネイルを出さない設定ならビューアーでしか見られない
@@ -497,7 +498,7 @@ fun ThreadScreen(vm: AppViewModel, page: Page.Thread, modifier: Modifier = Modif
     fun iconKey(p: Post): String? = if (vm.prefs.iconFromWatchoi) watchoiOf(p.name) ?: p.id else p.id
     val iconCounts = remember(index, vm.prefs.iconFromWatchoi) { index.posts.mapNotNull { iconKey(it) }.groupingBy { it }.eachCount() }
     fun previewOf(no: Int): ReplyPreview? {
-        val t = index.posts.getOrNull(no - 1)?.takeIf { it.no == no } ?: return null
+        val t = index.byNo[no] ?: return null
         val body = io.github.contentsview08.obb.bbs.splitBeIcon(t.body).second
         // 全文: 画面に出す本文(続いた空行を整えたもの)を全部。引用元があぼーんなら全文でも「あぼーん」の 1 行(PC と同じ)
         if (styleOpts.quote == "full" && no in page.ngNos) return ReplyPreview(no, null, "あぼーん")
@@ -604,7 +605,7 @@ fun ThreadScreen(vm: AppViewModel, page: Page.Thread, modifier: Modifier = Modif
                 ) } else PostItem(
                     it, style = style, id = p.id, iconCount = iconCounts[iconKey(p)] ?: 0, continued = continued, reply = if (LocalInTree.current) null else replyOf(it),
                     highlight = highlightTerms,
-                    onReply = { n -> index.posts.getOrNull(n - 1)?.let { t -> openPopup(listOf(t)) } },
+                    onReply = { n -> index.byNo[n]?.let { t -> openPopup(listOf(t)) } },
                     heat = Palette.heat(index.heatCount[p.no] ?: 0),
                     imagesExpanded = p.no in page.expandedImages,
                     onAvatar = iconKey(p)?.let { k -> { openPopup(index.posts.filter { iconKey(it) == k }, focus = p.no) } },

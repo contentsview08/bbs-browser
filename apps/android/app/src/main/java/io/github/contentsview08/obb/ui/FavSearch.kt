@@ -47,6 +47,10 @@ fun FavSearchScreen(vm: AppViewModel, page: Page.FavSearch) {
     val focus = remember { FocusRequester() }
     // 開いたら入力欄に入る(まだ探していないとき)
     LaunchedEffect(Unit) { if (!page.searched) runCatching { focus.requestFocus() } }
+    // 戻るで閉じたら(積み重ねから外れたら)、走っている取得を止める。スレを開いて上に重ねただけなら続ける
+    androidx.compose.runtime.DisposableEffect(page) {
+        onDispose { if (vm.stack.none { it === page }) { page.job?.cancel(); page.loading = false } }
+    }
     Column(Modifier.fillMaxSize().background(Palette.base)) {
         HeaderBar("お気に入り板からスレ検索", onNav = { vm.drawerOpen = true })
         HorizontalDivider(color = Palette.border)

@@ -1369,7 +1369,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val old = lt.saved(prefs).firstOrNull { lt.nameOf(it) == n }
         val theme = lt.export(prefs, n)
         old?.optString("note")?.takeIf { it.isNotEmpty() }?.let { theme.put("note", it) }
-        if (editingSkin != null && editingSkin != n) lt.remove(prefs, editingSkin!!)
+        // 別の名前で保存したときは、元のスキンを残す(前は消していた。名前を変えたいときは、保存してから元を消す)
         lt.save(prefs, theme)
         prefs.lookThemeKey = "saved:$n"
         editingSkin = n

@@ -344,6 +344,8 @@ internal fun SchemeRow(p: Prefs) {
                     // スマホのダーク・ライトに合わせているときは、いまの明るさの方の配色を変える(PC 版の pickSchemeNow)
                     if (p.followOsTheme) { if (s.dark == Palette.dark) { if (s.dark) p.darkScheme = s.key else p.lightScheme = s.key } else { p.followOsTheme = false; p.scheme = s.key } }
                     else p.scheme = s.key
+                    // 配色を変えたら、もうスキンのままではない(印が残ると、スキンの保存で今のスキンを上書きしてしまう)
+                    p.lookThemeKey = ""
                 }.padding(vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {

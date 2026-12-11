@@ -92,6 +92,8 @@ class PostIndex(
     }
 
     /** スレの中の画像を、出てきた順に全部(ビューアーで左右に送る) */
+    /** 番号 → レス(ログの番号は飛ぶことがある。あぼーんで消えた・途中から取った・ふたばなど。並びの位置で引かない) */
+    val byNo: Map<Int, Post> by lazy { posts.associateBy { it.no } }
     val allImages: List<String> by lazy { posts.flatMap { info[it.no]?.images ?: emptyList() } }
     /** allImages と同じ並びの、その画像が載っていたレス(ビューアーの下の帯に出す) */
     val allImagePosts: List<Post> by lazy { posts.flatMap { p -> (info[p.no]?.images ?: emptyList()).map { p } } }

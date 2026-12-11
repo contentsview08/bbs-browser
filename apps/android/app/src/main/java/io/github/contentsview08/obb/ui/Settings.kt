@@ -413,8 +413,8 @@ fun SkinPanel(vm: AppViewModel) {
                             SkinCards(plain.map { s -> schemeEntry(s, on = p.lookThemeKey.isEmpty() && p.scheme == s.key) { p.scheme = s.key; p.lookThemeKey = "" } })
                         }
                     } else {
-                        Group("ダークのとき") { SkinCards(plain.filter { it.dark }.map { s -> schemeEntry(s, on = p.darkScheme == s.key) { p.darkScheme = s.key } }) }
-                        Group("ライトのとき") { SkinCards(plain.filter { !it.dark }.map { s -> schemeEntry(s, on = p.lightScheme == s.key) { p.lightScheme = s.key } }) }
+                        Group("ダークのとき") { SkinCards(plain.filter { it.dark }.map { s -> schemeEntry(s, on = p.darkScheme == s.key) { p.darkScheme = s.key; p.lookThemeKey = "" } }) }
+                        Group("ライトのとき") { SkinCards(plain.filter { !it.dark }.map { s -> schemeEntry(s, on = p.lightScheme == s.key) { p.lightScheme = s.key; p.lookThemeKey = "" } }) }
                     }
                     Group("スキン", note = "配色とレスの見た目(と細かい表示・文字と余白)をまとめたものです。前の方が同梱、後ろが入れた・保存したスキン。長押しで、編集・消す") {
                         val builtin = lt.BUILTIN_SKINS.map { (key, style) ->
@@ -1210,7 +1210,7 @@ fun NgEditSheet(
                         placeholder = { Text(if (r.isRegex) "正規表現(例: ^ｷﾀ━+|ｗ{5,})" else "NG にする言葉") },
                         textStyle = androidx.compose.ui.text.TextStyle(fontFamily = if (r.isRegex) androidx.compose.ui.text.font.FontFamily.Monospace else null),
                         supportingText = {
-                            Text(err ?: if (r.isRegex) "正規表現で当てます(大文字と小文字は区別します。先頭に (?i) と書くと区別しません)" else if (r.target == "id") "ID が同じときだけ当てます(完全一致)" else "この言葉を含めば当てます(部分一致。大文字と小文字は区別しません)")
+                            Text(err ?: if (r.isRegex) "正規表現で当てます(大文字と小文字は区別します。先頭に (?i) と書くと区別しません)" else if (r.target == "posterId") "ID が同じときだけ当てます(完全一致)" else "この言葉を含めば当てます(部分一致。大文字と小文字は区別しません)")
                         },
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {

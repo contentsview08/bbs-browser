@@ -332,12 +332,17 @@ object Uploader {
         // 上限を超えると分かった所で読むのをやめる(大きな動画でメモリを使い切らないように)
         val raw = cr.openInputStream(uri)?.use { readUpTo(it, MAX_BYTES + 1) } ?: throw UploadException("ファイルを読めませんでした")
         if (raw.size > MAX_BYTES) throw UploadException("このアプリから上げられるのは 50MB までです")
+        // 動画(MP4・MOV)は描き直せないので、moov の中の撮影場所だけを 0 に塗る(PC 版と同じ)
+        if (type in VideoLocation.SCRUBBABLE) return Triple("file.${type.substringAfter('/')}", type, VideoLocation.scrub(raw).first)
+        // 描き直さずに上げてよい形式(撮影場所などの情報を持たない。GIF は描き直すとアニメが崩れる)と、ほかの動画
+        if (type == "image/gif" || type == "image/bmp" || type.startsWith("video/")) return Triple("file.${type.substringAfter('/')}", type, raw)
+        // HEIC・AVIF など: 描けるなら JPEG に描き直す(EXIF の撮影場所が付いたまま上げないように)。描けなければ上げない
         val format = when (type) {
-            "image/jpeg" -> Bitmap.CompressFormat.JPEG
             "image/png" -> Bitmap.CompressFormat.PNG
             "image/webp" -> Bitmap.CompressFormat.WEBP_LOSSY
-            else -> return Triple("file.${type.substringAfter('/')}", type, raw)
+            else -> Bitmap.CompressFormat.JPEG
         }
+        val outType = when (format) { Bitmap.CompressFormat.PNG -> "image/png"; Bitmap.CompressFormat.JPEG -> "image/jpeg"; else -> type }
         // 大きな写真をそのままの大きさで読むと、1 枚で数十 MB を使い、何枚も続けて上げるとメモリが足りなくなる。
         // 先に大きさだけ読み、縮める先を下回らない所まで間引いて読む(最後に正確な大きさへ縮める)
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -347,7 +352,7 @@ object Uploader {
         if (maxDimension > 0) while (longSide / (sample * 2) >= maxDimension) sample *= 2
         // 描き直す(EXIF は付かなくなる)。JPEG の向き(EXIF の Orientation)は、描き直すと失われるので先に回しておく
         var bmp = BitmapFactory.decodeByteArray(raw, 0, raw.size, BitmapFactory.Options().apply { inSampleSize = sample })
-            ?: throw UploadException("画像を読めませんでした")
+            ?: throw UploadException(if (type == "image/jpeg") "画像を読めませんでした" else "この形式の画像は、撮影場所などを取り除けないので上げられません。JPEG か PNG にしてから上げてください")
         val rotation = runCatching {
             when (android.media.ExifInterface(raw.inputStream()).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1)) {
                 android.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90
@@ -370,6 +375,6 @@ object Uploader {
         bmp.compress(format, 90, out)
         bmp.recycle()
         val ext = when (format) { Bitmap.CompressFormat.JPEG -> "jpg"; Bitmap.CompressFormat.PNG -> "png"; else -> "webp" }
-        return Triple("image.$ext", type, out.toByteArray())
+        return Triple("image.$ext", outType, out.toByteArray())
     }
 }

@@ -109,7 +109,7 @@ export function UploadTab({ settings: s, update }: Pick<SettingsProps, 'settings
           <li>imgur は API の登録(Client-ID)が今はできないので、ブラウザでアップロードの画面を開くだけです。上げたら、出てきたリンクを本文に貼ってください</li>
         </ul>
       </Section>
-      <Section advanced title="上げる前に" note="JPEG・PNG・WebP は描き直して、位置情報など(EXIF)をいつも取り除きます。GIF と動画は描き直すとアニメが崩れるので、そのまま上げます">
+      <Section advanced title="上げる前に" note="JPEG・PNG・WebP は描き直して、位置情報など(EXIF)をいつも取り除きます。HEIC・AVIF などは JPEG に描き直します。動画(MP4・MOV)は撮影場所だけを消します。GIF は描き直すとアニメが崩れるので、そのまま上げます">
         <div className="mt-3">
           <p className="text-sm text-c-text-body mb-1.5">大きい画像を縮めて上げる(長い辺)</p>
           <Choice

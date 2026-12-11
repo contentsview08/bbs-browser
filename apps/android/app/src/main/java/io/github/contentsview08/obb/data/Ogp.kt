@@ -141,3 +141,26 @@ fun isAutoLoadable(url: String): Boolean {
     if (Regex("^[0-9.]+$").matches(host) || host.startsWith("0x") || host.contains(".0x")) return false
     return host.contains('.')
 }
+
+/**
+ * 表示しただけで読む画像(Coil。リンクのカードの絵など)の通信で、リダイレクトを 1 段ずつたどり、家の中のアドレスへ向かうものは止める。
+ * クライアントは followRedirects(false) で使う(OkHttp の既定のままだと、行き先を確かめずにたどる)
+ */
+object SafeRedirects : okhttp3.Interceptor {
+    private const val MAX_HOPS = 5
+    override fun intercept(chain: okhttp3.Interceptor.Chain): okhttp3.Response {
+        var req = chain.request()
+        if (!isAutoLoadable(req.url.toString())) throw java.io.IOException("家の中のアドレスは表示しただけでは読みません")
+        var res = chain.proceed(req)
+        var hops = 0
+        while (res.isRedirect && hops < MAX_HOPS) {
+            val next = res.header("Location")?.let { req.url.resolve(it) } ?: break
+            if (!isAutoLoadable(next.toString())) { res.close(); throw java.io.IOException("家の中のアドレスへのリダイレクトは止めました") }
+            res.close()
+            req = req.newBuilder().url(next).build()
+            res = chain.proceed(req)
+            hops++
+        }
+        return res
+    }
+}

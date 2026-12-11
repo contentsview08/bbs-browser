@@ -6,6 +6,8 @@ import { fetch } from '@tauri-apps/plugin-http'
 import type { LogStore } from '@bbs-browser/logstore'
 import { toBase64 } from '../utils/base64'
 import { fetchHttpsFirst } from '../utils/httpsFirst'
+import { fetchCheckingRedirects, isAutoLoadable, isRedirectStatus } from '../utils/safeUrl'
+import { readCapped } from '../utils/cappedBody'
 import { BROWSER_LIKE_UA as USER_AGENT } from './userAgent'
 
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
@@ -45,14 +47,24 @@ async function findIconUrl(boardUrl: string): Promise<string> {
   }
 }
 
-/** 画像を取って data: URL にする。画像でなければ undefined */
+/** ファビコンの大きさの上限(DB に data: URL で入れるので小さく) */
+const MAX_ICON_BYTES = 1024 * 1024
+
+/** 画像を取って data: URL にする。画像でなければ undefined。
+ *  リダイレクトは 1 段ずつ確かめ、家の中のアドレスへは行かない(CLAUDE.md の決まり)。大きすぎるものは読まない */
 async function download(url: string): Promise<string | undefined> {
-  const res = await fetchHttpsFirst(url, (u) => fetch(u, { headers: { 'User-Agent': USER_AGENT } }), (r) => r.ok)
-  if (!res.ok) return undefined
+  if (!isAutoLoadable(url)) return undefined
+  const res = await fetchCheckingRedirects(url, (target) =>
+    fetchHttpsFirst(target, (u) => fetch(u, { headers: { 'User-Agent': USER_AGENT }, maxRedirections: 0 }), (r) => r.ok || isRedirectStatus(r.status)),
+  )
+  if (!res?.ok) return undefined
   const type = (res.headers.get('content-type') ?? '').split(';')[0].trim() || 'image/x-icon'
-  if (!type.startsWith('image/')) return undefined
-  const bytes = new Uint8Array(await res.arrayBuffer())
-  return bytes.length > 0 ? `data:${type};base64,${toBase64(bytes)}` : undefined
+  if (!type.startsWith('image/')) {
+    void res.body?.cancel().catch(() => undefined)
+    return undefined
+  }
+  const bytes = await readCapped(res, MAX_ICON_BYTES).catch(() => undefined)
+  return bytes && bytes.length > 0 ? `data:${type};base64,${toBase64(bytes)}` : undefined
 }
 
 async function load(key: string, sourceUrl: () => Promise<string>): Promise<string | undefined> {

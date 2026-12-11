@@ -359,21 +359,41 @@ fn save_path_preview(pattern: String, url: String, ext: String, vars: save_name:
 /// 背景画像を、アプリのデータフォルダにコピーしてそのパスを返す。
 /// 画面からはアセット(このフォルダの中だけ読める)で読むので、元のファイルを動かしても表示が崩れない。
 /// 名前に時刻を入れて、画像を替えたときに古いものが表示に残らないようにし、前のコピーは消す
+/// key: 板ごとの画像なら、その板の鍵(英数字だけ使う)。全体の画像は background-<時刻>、板の画像は background-b<鍵>-<時刻> に置き、
+/// 同じ種類の前の画像だけを消す(前は key を受けておらず、板の画像を選ぶと全体とほかの板の画像まで消していた)。
+/// 新しい画像を写してから古いものを消す(写すのに失敗しても前の画像が残る)
 #[tauri::command]
-fn set_background_image(app: tauri::AppHandle, chosen: tauri::State<'_, ChosenPaths>, source: String) -> Result<String, String> {
+fn set_background_image(app: tauri::AppHandle, chosen: tauri::State<'_, ChosenPaths>, source: String, key: Option<String>) -> Result<String, String> {
     let source = chosen.take(&source)?;
     let dir = data_dir(&app)?;
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    for path in background_files(&dir) {
-        let _ = std::fs::remove_file(path);
-    }
+    let key: Option<String> = key.map(|k| k.chars().filter(|c| c.is_ascii_alphanumeric()).take(32).collect()).filter(|k: &String| !k.is_empty());
+    let prefix = match &key {
+        Some(k) => format!("background-b{k}-"),
+        None => "background-".to_string(),
+    };
     let ext = Path::new(&source)
         .extension()
         .map(|e| e.to_string_lossy().to_lowercase())
+        .filter(|e| e.chars().all(|c| c.is_ascii_alphanumeric()) && e.len() <= 5)
         .unwrap_or_else(|| "png".into());
     let stamp = since_epoch().as_millis();
-    let dest = dir.join(format!("background-{stamp}.{ext}"));
+    let dest = dir.join(format!("{prefix}{stamp}.{ext}"));
     std::fs::copy(&source, &dest).map_err(|e| e.to_string())?;
+    // 同じ種類の前の画像だけ消す。全体の画像を替えるときは、板の画像(background-b…)は残す
+    for path in background_files(&dir) {
+        if path == dest {
+            continue;
+        }
+        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let same_kind = match &key {
+            Some(_) => name.starts_with(&prefix),
+            None => !name.starts_with("background-b"),
+        };
+        if same_kind {
+            let _ = std::fs::remove_file(path);
+        }
+    }
     allow_background_asset(&app, &dest);
     Ok(dest.to_string_lossy().into_owned())
 }

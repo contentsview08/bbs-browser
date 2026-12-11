@@ -112,6 +112,31 @@ function datUrl(thread: ThreadSummary): string {
  * 5ch の初めての書き込みでは「書き込み確認」が返る。利用規約への承諾なので勝手には送り直さず、
  * 確認画面のフォームの項目と送り先を添えて返す。承諾されたら submitConfirm で送る
  */
+/**
+ * 確認画面のフォームの送り先。元の書き込み先と同じオリジン(スキーム・ホスト・ポート)のときだけ使う。
+ * 違えば元の書き込み先へ送る(悪い板が別の掲示板への書き込みを確認させ、その掲示板の Cookie 付きで任意の本文を書かせるのを防ぐ)
+ */
+export function confirmTarget(url: string, action: string | undefined): string {
+  if (!action) return url
+  try {
+    const to = new URL(action, url)
+    return to.origin === new URL(url).origin ? to.href : url
+  } catch {
+    return url
+  }
+}
+
+/** 書き込みの中身(板・スレ・本文・名前・メール・スレタイ)は、確認画面の隠し項目で書き換えさせない。ほかの隠し項目は足す */
+const CONFIRM_PROTECTED = ['bbs', 'key', 'MESSAGE', 'FROM', 'mail', 'subject']
+export function confirmFields(fields: Record<string, string>, hidden: Record<string, string>): Record<string, string> {
+  const out = { ...fields, ...hidden }
+  for (const k of CONFIRM_PROTECTED) {
+    if (k in fields) out[k] = fields[k]
+    else delete out[k]
+  }
+  return out
+}
+
 async function sendBbsCgi(
   url: string,
   fields: Record<string, string>,
@@ -135,8 +160,8 @@ async function sendBbsCgi(
       message: r.message,
       html,
       confirm: {
-        url: confirmForm.action ? new URL(confirmForm.action, url).href : url,
-        fields: { ...fields, ...confirmForm.hidden },
+        url: confirmTarget(url, confirmForm.action),
+        fields: confirmFields(fields, confirmForm.hidden),
         referer,
         excludeCookies,
       },

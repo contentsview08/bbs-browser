@@ -260,3 +260,20 @@ describe('shiftJisByteLength: 書き込みのバイト数', () => {
     expect(shiftJisByteLength('😀')).toBe('&#128512;'.length)
   })
 })
+
+describe('書き込みの確認画面の送り先と項目', async () => {
+  const { confirmTarget, confirmFields } = await import('../src/twoch/connector')
+  it('同じオリジンの送り先だけ使う。別のオリジンなら元の書き込み先', () => {
+    const url = 'https://mi.5ch.io/test/bbs.cgi'
+    expect(confirmTarget(url, '/test/bbs.cgi?guid=ON')).toBe('https://mi.5ch.io/test/bbs.cgi?guid=ON')
+    expect(confirmTarget(url, 'https://evil.example/test/bbs.cgi')).toBe(url)
+    expect(confirmTarget(url, 'http://mi.5ch.io/test/bbs.cgi')).toBe(url)
+    expect(confirmTarget(url, undefined)).toBe(url)
+  })
+  it('板・スレ・本文などは隠し項目で書き換えさせない', () => {
+    const f = confirmFields({ bbs: 'a', key: '1', MESSAGE: 'hi', FROM: '', mail: 'sage' }, { bbs: 'b', key: '2', MESSAGE: 'spam', yuki: 'akari', submit: '承諾' })
+    expect(f).toEqual({ bbs: 'a', key: '1', MESSAGE: 'hi', FROM: '', mail: 'sage', yuki: 'akari', submit: '承諾' })
+    // 元にない subject は隠し項目からも入れない(スレ立てでない書き込みがスレ立てにされない)
+    expect(confirmFields({ bbs: 'a' }, { subject: 'x' })).toEqual({ bbs: 'a' })
+  })
+})

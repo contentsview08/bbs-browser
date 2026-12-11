@@ -370,8 +370,9 @@ pub fn font_css(app: tauri::AppHandle, key: String) -> Result<Option<LocalFont>,
 /// 自分で選んだフォントのファイル(ttf/otf/woff/woff2/ttc。ttc は最初の字だけ使われる)を fonts/user に写し、font.css を書く。表示用にファイル名を返す。
 /// 前に入れたものは消す(1 つだけ)。絵文字などその字にない文字は、CSS の後ろの既定の字で出る
 #[tauri::command]
-pub fn import_user_font(app: tauri::AppHandle, path: String) -> Result<String, String> {
-    let src = PathBuf::from(&path);
+pub fn import_user_font(app: tauri::AppHandle, chosen: tauri::State<'_, crate::chosen_paths::ChosenPaths>, path: String) -> Result<String, String> {
+    // ダイアログで本人が選んだパスだけ読む(CLAUDE.md の決まり。画面から好きなパスを渡させない)
+    let src = chosen.take(&path)?;
     let ext = src.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase()).ok_or("フォントのファイル(ttf・otf・ttc・woff・woff2)を選んでください")?;
     if !USER_EXTS.contains(&ext.as_str()) {
         return Err("フォントのファイル(ttf・otf・ttc・woff・woff2)を選んでください".into());

@@ -128,7 +128,10 @@ class MainActivity : ComponentActivity() {
         coil3.SingletonImageLoader.setSafe { context ->
             coil3.ImageLoader.Builder(context).serviceLoaderEnabled(false).components {
                 add(coil3.network.okhttp.OkHttpNetworkFetcherFactory(callFactory = {
-                    okhttp3.OkHttpClient.Builder().addInterceptor(io.github.contentsview08.obb.data.HttpsFirst).build()
+                    // リダイレクトは自分でたどり、行き先が家の中のアドレスなら止める(リンクのカードの og:image が外の URL から家の中へ飛ばすのを防ぐ。CLAUDE.md の決まり)
+                    okhttp3.OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
+                        .addInterceptor(io.github.contentsview08.obb.data.SafeRedirects)
+                        .addInterceptor(io.github.contentsview08.obb.data.HttpsFirst).build()
                 }))
             }.build()
         }

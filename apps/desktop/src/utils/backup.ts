@@ -4,7 +4,7 @@
 // - 設定のファイルには、お気に入り板・お気に入りのスレ・サイト・上げた画像の履歴も入れる(Android 版のバックアップと同じ形。互いに読める)
 
 import { isAutoLoadable } from './safeUrl'
-import { migrateOld, migrateValues, type AppSettings } from '../ui/settings'
+import { migrateOld, migrateValues, LIST_TABS, HISTORY_TABS, type AppSettings } from '../ui/settings'
 import type { NgRule, NgTarget } from './ng'
 import { isKeywordRule, migrateLegacyKeywords } from './keywords'
 
@@ -138,7 +138,8 @@ const isString = (v: unknown) => typeof v === 'string'
 const ARRAY_ITEM_CHECKS: Partial<Record<keyof AppSettings, (v: unknown) => boolean>> = {
   ngRules: isNgRule,
   aiNgRules: (v) => !!v && typeof v === 'object' && ['id', 'name', 'prompt'].every((k) => typeof (v as Record<string, unknown>)[k] === 'string'),
-  listTabs: isString,
+  // 知らないタブ(Android にだけあるタブ・古い名前)は捨てる。残すとスレ一覧が落ちた
+  listTabs: (v) => typeof v === 'string' && [...LIST_TABS, ...HISTORY_TABS].some((t) => t.key === v),
   threadToolbar: isString,
   pastTabs: isString,
   keywords: isString,
@@ -147,6 +148,40 @@ const ARRAY_ITEM_CHECKS: Partial<Record<keyof AppSettings, (v: unknown) => boole
   grossWords: isString,
   quickPhrases: isString,
   postToolbar2: isString,
+}
+
+/** 選択肢から選ぶ文字の設定。知らない値は読まない(既定のまま) */
+/** 既定が空のオブジェクトの設定の、値の見本(キー操作は「操作 → キーの並び」) */
+const OBJECT_VALUE_SAMPLES: Partial<Record<keyof AppSettings, unknown>> = {
+  keymap: ['G'],
+}
+
+const ENUM_VALUES: Partial<Record<keyof AppSettings, readonly string[]>> = {
+  threadSort: ['subject', 'momentum', 'newest', 'count'],
+}
+
+/**
+ * オブジェクトの設定(keymap・fieldHistory・ジェスチャーなど)の中身を、既定の値と同じ形のものだけに絞る。
+ * 既定にある鍵は既定の値と同じ種類(配列・オブジェクト・文字・数・真偽)だけ、既定にない鍵は既定の値のどれかと同じ種類だけ残す。
+ * 前は「オブジェクトか」しか見ず、"keymap": {"reply": "W"} のような値で画面が落ちた
+ */
+function sameShape(def: Record<string, unknown>, v: Record<string, unknown>, sample?: unknown): Record<string, unknown> {
+  const kind = (x: unknown) => (Array.isArray(x) ? 'array' : x === null ? 'null' : typeof x)
+  // 既定が空のオブジェクト(keymap など)は、決めておいた見本の形で確かめる
+  if (sample !== undefined && Object.keys(def).length === 0) def = { __sample__: sample }
+  const samples = new Set(Object.values(def).map(kind))
+  const out: Record<string, unknown> = {}
+  for (const [k, x] of Object.entries(v)) {
+    const want = Object.hasOwn(def, k) ? kind(def[k]) : undefined
+    if (want ? kind(x) !== want : samples.size > 0 && !samples.has(kind(x))) continue
+    // 配列なら、既定の配列の中身と同じ種類だけ(既定が空なら文字だけ)
+    if (Array.isArray(x)) {
+      const d = Object.hasOwn(def, k) && k !== '__sample__' ? (def[k] as unknown[]) : (Object.values(def).find(Array.isArray) as unknown[] | undefined)
+      const itemKind = d && d.length > 0 ? kind(d[0]) : 'string'
+      out[k] = x.filter((i) => kind(i) === itemKind)
+    } else out[k] = x
+  }
+  return out
 }
 
 /** 確かめる間隔の範囲(設定の画面と同じ)。外れた値だと、タイマーがすぐ回り続けて通信を送り続ける */
@@ -196,7 +231,12 @@ export function importableSettings(file: SettingsFile, defaults: AppSettings): P
     if (!sameType || (typeof v === 'number' && !Number.isFinite(v))) continue
     const check = ARRAY_ITEM_CHECKS[k]
     const limit = INTERVAL_LIMITS[k]
-    ;(out as Record<string, unknown>)[k] = check && Array.isArray(v) ? v.filter(check) : limit !== undefined ? Math.min(limit, Math.max(0, Math.round(v as number))) : v
+    const enumValues = ENUM_VALUES[k]
+    if (enumValues && !enumValues.includes(v as string)) continue
+    const value = check && Array.isArray(v) ? v.filter(check) : limit !== undefined ? Math.min(limit, Math.max(0, Math.round(v as number))) : v
+    // オブジェクトの設定は中身の形まで確かめる
+    ;(out as Record<string, unknown>)[k] =
+      typeof d === 'object' && d !== null && !Array.isArray(d) ? sameShape(d as Record<string, unknown>, value as Record<string, unknown>, OBJECT_VALUE_SAMPLES[k]) : value
   }
   // id がないと消すときに見分けられず、enabled がないと黙って切れてしまう
   if (out.ngRules) out.ngRules = out.ngRules.map((r) => ({ ...r, id: r.id || crypto.randomUUID(), enabled: r.enabled !== false }))

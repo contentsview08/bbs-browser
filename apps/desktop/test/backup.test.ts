@@ -266,3 +266,13 @@ describe('お気に入りなどを一緒に書き出す・Android 版のファ�
     expect(parseBackup(JSON.stringify({ app: 'other', version: 1, settings: {} })).kind).toBe('error')
   })
 })
+
+describe('読み込む設定の中身の確かめ', () => {
+  it('知らないタブ・並び、形の違うオブジェクトの中身は読まない', () => {
+    const f = { app: 'OBB', kind: 'settings' as const, version: 1, settings: { listTabs: ['images', 'unread'], threadSort: 'foo', keymap: { reply: 'W', search: ['/'] } } }
+    const out = importableSettings(f as never, DEFAULT_SETTINGS)
+    expect(out.listTabs).toEqual(['unread'])
+    expect(out.threadSort).toBeUndefined()
+    expect(out.keymap).toEqual({ search: ['/'] })
+  })
+})

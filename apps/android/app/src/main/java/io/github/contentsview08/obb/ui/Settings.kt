@@ -1275,9 +1275,13 @@ private fun SitesPage(vm: AppViewModel, menus: Boolean) {
     var editingBoard by remember { mutableStateOf<Pair<String, String>?>(null) }
     editingBoard?.let { (url, name) -> BoardMetaSheet(vm, url, name) { editingBoard = null } }
     if (!menus) {
-        Group("板とフォルダ", note = "お気に入りと、自分で作ったフォルダです。≡ を掴んでほかのフォルダの段へ動かすと移ります。同じ段の中なら並べ替え。ほかのフォルダにも入れるときは 📁 から。左のメニューでの並び・下に固定・出さないは「ボタンの配置 → 左のメニュー」で決めます") {
-            BoardOrganizer(vm, onEditBoard = { editingBoard = it })
-        }
+        // フォルダごとに 1 枚のカードにして並べる(1 枚の段に入れると、どこまでがどのフォルダか分からなかった)
+        Text("板とフォルダ", Modifier.padding(start = 20.dp, top = 22.dp, bottom = 2.dp), color = Palette.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Text(
+            "≡ を掴んでほかのフォルダのカードへ動かすと、そのフォルダに移ります。同じカードの中なら並べ替え。ほかのフォルダにも入れるときは 📁 から。フォルダの並び・左のメニューに出すかは「ボタンの配置 → 左のメニュー」で決めます",
+            Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp), color = Palette.textMuted, fontSize = 12.sp,
+        )
+        BoardOrganizer(vm, onEditBoard = { editingBoard = it })
         Group("フォルダを作る", note = "お気に入りのほかに、板をまとめるフォルダを作れます。1 つの板をいくつのフォルダにも入れられます。左のメニューでの並び・下に固定・出さないは「ボタンの配置 → 左のメニュー」で決めます") {
             ActionRow("フォルダを作る", Icons.Filled.CreateNewFolder) { creatingFolder = true }
         }
@@ -1983,63 +1987,105 @@ private fun formatBytes(bytes: Long): String = when {
     else -> "%.2f GB".format(bytes / 1024.0 / 1024 / 1024)
 }
 
-/** 整理の画面の 1 行: 段の見出し(お気に入り = fav、ほかはフォルダの id)か、その段の板 */
+/** 整理の画面の 1 行: フォルダの見出し(お気に入り = fav、ほかはフォルダの id)・その中の板・空のときの案内 */
 private sealed interface OrgRow {
     val key: String
     data class Head(val zone: String) : OrgRow { override val key = "h:$zone" }
     data class Item(val zone: String, val board: io.github.contentsview08.obb.bbs.Board) : OrgRow { override val key = "b:$zone:${board.url}" }
+    data class Empty(val zone: String) : OrgRow { override val key = "e:$zone" }
 }
 
 /**
- * 板の登録の整理の画面(PC 版の BoardOrganizer と同じ): お気に入りと各フォルダを段にして 1 本に並べ、≡ を掴んで段のあいだを動かす(移る)。
- * 掴んでいる間は画面の中だけで動かし、離したときに、いまとの違いをまとめて書く。ほかのフォルダにも入れるのは行の 📁 から
+ * 板の登録の整理の画面(PC 版の BoardOrganizer と同じ): お気に入りと各フォルダを 1 枚ずつのカードにして並べ、≡ を掴んでカードのあいだを動かす(移る)。
+ * フォルダの並びは左のメニューと同じ(並べ替えはボタンの配置で)。掴んでいる間は画面の中だけで動かし、離したときに、いまとの違いをまとめて書く
  */
 @Composable
 private fun BoardOrganizer(vm: AppViewModel, onEditBoard: (Pair<String, String>) -> Unit) {
+    // フォルダは左のメニューの並びの順に
+    val order = io.github.contentsview08.obb.data.drawerKeys(vm.prefs.drawerOrder, vm.folders.map { it.id })
+    val folders = vm.folders.sortedBy { order.indexOf(io.github.contentsview08.obb.data.FOLDER_KEY_PREFIX + it.id) }
     fun build(): List<OrgRow> = buildList {
-        add(OrgRow.Head("fav")); vm.favorites.forEach { add(OrgRow.Item("fav", it)) }
-        for (f in vm.folders) { add(OrgRow.Head(f.id)); f.boards.forEach { add(OrgRow.Item(f.id, it)) } }
+        add(OrgRow.Head("fav")); vm.favorites.forEach { add(OrgRow.Item("fav", it)) }; add(OrgRow.Empty("fav"))
+        for (f in folders) { add(OrgRow.Head(f.id)); f.boards.forEach { add(OrgRow.Item(f.id, it)) }; add(OrgRow.Empty(f.id)) }
     }
-    var rows by remember(vm.favorites, vm.folders) { mutableStateOf(build()) }
+    var rows by remember(vm.favorites, vm.folders, vm.prefs.drawerOrder) { mutableStateOf(build()) }
     var renaming by remember { mutableStateOf<io.github.contentsview08.obb.data.BoardFolder?>(null) }
     var deleting by remember { mutableStateOf<io.github.contentsview08.obb.data.BoardFolder?>(null) }
-    /** 離したとき: 行の並びから段ごとの板を決め直し、違いを書く(同じ段に同じ板が 2 つ来たら 1 つに) */
+    // 行ごとの属するフォルダ・カードの最後の行か・板の入っていないフォルダ(いまの並びから。掴んでいる間も描き直す)
+    val zoneOf = HashMap<String, String>()
+    val lastKeys = HashSet<String>()
+    val filled = HashSet<String>()
+    run {
+        var zone = "fav"
+        for ((i, r) in rows.withIndex()) {
+            if (r is OrgRow.Head) zone = r.zone
+            zoneOf[r.key] = zone
+            if (r is OrgRow.Item) filled += zone
+            if (rows.getOrNull(i + 1) == null || rows[i + 1] is OrgRow.Head) lastKeys += r.key
+        }
+    }
+    fun nameOf(zone: String) = if (zone == "fav") "お気に入り" else vm.folders.firstOrNull { it.id == zone }?.name ?: ""
+    /** 離したとき: 行の並びから、フォルダごとの板を決め直し、違いを書く(同じフォルダに同じ板が 2 つ来たら 1 つに) */
     fun commit() {
         val by = linkedMapOf<String, MutableList<io.github.contentsview08.obb.bbs.Board>>()
         var zone = "fav"
         for (r in rows) when (r) {
             is OrgRow.Head -> { zone = r.zone; by.getOrPut(zone) { mutableListOf() } }
             is OrgRow.Item -> by.getOrPut(zone) { mutableListOf() }.let { l -> if (l.none { it.url == r.board.url }) l += r.board }
+            is OrgRow.Empty -> {}
         }
         val fav = by["fav"].orEmpty()
-        val folders = vm.folders.associate { it.id to by[it.id].orEmpty() }
-        val same = fav.map { it.url } == vm.favorites.map { it.url } && vm.folders.all { f -> folders[f.id]?.map { it.url } == f.boards.map { it.url } }
-        if (!same) vm.applyOrganize(fav, folders) else rows = build()
+        val byFolder = vm.folders.associate { it.id to by[it.id].orEmpty() }
+        val same = fav.map { it.url } == vm.favorites.map { it.url } && vm.folders.all { f -> byFolder[f.id]?.map { it.url } == f.boards.map { it.url } }
+        if (!same) vm.applyOrganize(fav, byFolder) else rows = build()
     }
+    // カードの形: 見出しは上の角を丸め、最後の行は下の角を丸めて、カードのあいだを空ける
+    val cardColor = Palette.surface
+    fun Modifier.card(top: Boolean, bottom: Boolean) = this
+        .padding(start = 12.dp, end = 12.dp, top = if (top) 14.dp else 0.dp)
+        .clip(RoundedCornerShape(topStart = if (top) 12.dp else 0.dp, topEnd = if (top) 12.dp else 0.dp, bottomStart = if (bottom) 12.dp else 0.dp, bottomEnd = if (bottom) 12.dp else 0.dp))
     ReorderableColumn(rows, { it.key }, { from, to ->
-        // 見出しは動かさない。いちばん上(お気に入りの見出し)より上には置かない
-        if (rows[from] is OrgRow.Head || to == 0) return@ReorderableColumn
+        // 見出しと案内は動かさない。いちばん上(お気に入りの見出し)より上には置かない
+        if (rows[from] !is OrgRow.Item || to == 0) return@ReorderableColumn
         rows = rows.toMutableList().also { it.add(to, it.removeAt(from)) }
-    }, onDrop = { commit() }) { r, handle, _ ->
+    }, onDrop = { commit() }) { r, handle, dragging ->
+        val last = r.key in lastKeys
         when (r) {
             is OrgRow.Head -> {
-                val i = vm.folders.indexOfFirst { it.id == r.zone }
-                val f = vm.folders.getOrNull(i)
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 10.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(if (f == null) Icons.Filled.Star else Icons.Filled.Folder, null, tint = if (f == null) Palette.markFav else Palette.textMuted, modifier = Modifier.size(20.dp))
-                    Text(f?.name ?: "お気に入り", Modifier.weight(1f).padding(start = 10.dp), color = Palette.textStrong, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val f = vm.folders.firstOrNull { it.id == r.zone }
+                val n = rows.count { it is OrgRow.Item && zoneOf[it.key] == r.zone }
+                Row(
+                    Modifier.fillMaxWidth().card(top = true, bottom = last).background(Palette.accentWash).heightIn(min = 52.dp).padding(start = 14.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(if (f == null) Icons.Filled.Star else Icons.Filled.Folder, null, tint = if (f == null) Palette.markFav else Palette.accent, modifier = Modifier.size(24.dp))
+                    Text(f?.name ?: "お気に入り", Modifier.weight(1f).padding(start = 12.dp), color = Palette.textStrong, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("$n 板", Modifier.padding(end = 4.dp), color = Palette.textMuted, fontSize = 12.sp)
                     if (f != null) {
                         IconButton(onClick = { renaming = f }) { Icon(Icons.Filled.Edit, "名前を変える", tint = Palette.textMuted, modifier = Modifier.size(20.dp)) }
-                        IconButton(enabled = i > 0, onClick = { vm.moveFolder(i, i - 1) }) { Icon(Icons.Filled.ArrowUpward, "上へ", tint = Palette.textMuted, modifier = Modifier.size(20.dp)) }
-                        IconButton(enabled = i < vm.folders.size - 1, onClick = { vm.moveFolder(i, i + 1) }) { Icon(Icons.Filled.ArrowDownward, "下へ", tint = Palette.textMuted, modifier = Modifier.size(20.dp)) }
                         IconButton(onClick = { deleting = f }) { Icon(Icons.Filled.Delete, "フォルダを消す", tint = Palette.textMuted, modifier = Modifier.size(20.dp)) }
                     }
                 }
             }
+            is OrgRow.Empty -> {
+                // 板の入っていないフォルダにだけ出す(ここへ動かせば入る、と分かるように)
+                val zone = zoneOf[r.key] ?: r.zone
+                if (zone !in filled) Box(Modifier.fillMaxWidth().card(top = false, bottom = true).background(cardColor).padding(12.dp)) {
+                    Box(Modifier.fillMaxWidth().border(1.dp, Palette.border, RoundedCornerShape(8.dp)).padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
+                        Text("ここへ動かすと「${nameOf(zone)}」に入ります", color = Palette.textMuted, fontSize = 13.sp)
+                    }
+                } else if (last) Spacer(Modifier.fillMaxWidth().card(top = false, bottom = true).background(cardColor).height(6.dp))
+            }
             is OrgRow.Item -> {
                 val b = r.board
-                Row(Modifier.fillMaxWidth().padding(start = 28.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
+                val zone = zoneOf[r.key] ?: r.zone
+                Row(
+                    Modifier.fillMaxWidth().card(top = false, bottom = last).background(if (dragging) Palette.surface2 else cardColor).padding(start = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    // このフォルダの中、と分かる縦の線
+                    Box(Modifier.width(3.dp).height(36.dp).background(Palette.accent.copy(alpha = 0.5f), RoundedCornerShape(2.dp)))
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
                         Text(vm.prefs.boardMeta[b.url]?.alias ?: b.name, color = Palette.textStrong, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(b.url.removePrefix("https://"), color = Palette.textMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -2047,8 +2093,8 @@ private fun BoardOrganizer(vm: AppViewModel, onEditBoard: (Pair<String, String>)
                         Icon(Icons.Filled.Tune, "この板の設定", tint = if (vm.prefs.boardMeta[b.url] != null) Palette.accent else Palette.textMuted)
                     }
                     IconButton(onClick = { vm.folderPickNotice = null; vm.folderPick = b }) { Icon(Icons.Filled.CreateNewFolder, "ほかのフォルダにも入れる", tint = Palette.textMuted) }
-                    IconButton(onClick = { if (r.zone == "fav") vm.setFavorite(b, false) else vm.setInFolder(r.zone, b, false) }) {
-                        Icon(Icons.Filled.Close, if (r.zone == "fav") "お気に入りから外す" else "このフォルダから外す", tint = Palette.textMuted)
+                    IconButton(onClick = { if (zone == "fav") vm.setFavorite(b, false) else vm.setInFolder(zone, b, false) }) {
+                        Icon(Icons.Filled.Close, if (zone == "fav") "お気に入りから外す" else "このフォルダから外す", tint = Palette.textMuted)
                     }
                     DragHandleIcon(handle)
                 }

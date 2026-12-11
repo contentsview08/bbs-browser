@@ -1,7 +1,7 @@
 // 道具のウィンドウ(PC)。設定・NG の管理表を、メインのウィンドウの外に出す(index.html?window=settings / ng)。
 // DB は同じものを開く。設定の変更は useSettings が settings-changed で写し合う。
 // お気に入り板・サイト・アカウントは DB に直に書き、*-changed でメインに知らせる。メインでしかできないこと(板の一覧を取る・ログイン・板を開く)は callMain で頼む
-import { applyFolderOp, FOLDERS_CHANGED, withFolderOrder, writeFolderOp, type FolderOp } from '../utils/folders'
+import { applyFolderOp, FOLDERS_CHANGED, writeFolderOp, type FolderOp } from '../utils/folders'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { findConnector, type Board, type LoginResult, type PostConfirm, type PostInput, type PostResult, type SiteConfig, type ThreadSummary } from '@bbs-browser/connectors'
 import { UserOps, type AccountRecord, type BoardFolder, type LogStore } from '@bbs-browser/logstore'
@@ -212,8 +212,6 @@ function SettingsWindow({ store, settings, update }: { store: LogStore; settings
       onFolderOp: (o: FolderOp | FolderOp[]) => {
         const ops = Array.isArray(o) ? o : [o]
         setFolders((list) => ops.reduce(applyFolderOp, list))
-        // フォルダの順を変えたら、左のメニューの並びのフォルダも同じ順に
-        for (const x of ops) if (x.op === 'reorderFolders') update('sidebarOrder', withFolderOrder(sidebarKeys(settingsRef.current.sidebarOrder, x.ids), x.ids))
         // 順に書く(入れてから並べ替える、など)
         void ops
           .reduce((p, x) => p.then(() => writeFolderOp(store, x)), Promise.resolve())

@@ -87,8 +87,7 @@ fun parseBbsCgi(html: String, url: String, fields: Map<String, String>, referer:
     if (kind == "true" || (kind == null && title.contains("書きこみました"))) return PostResult.Ok(message.ifEmpty { title }, resNumber)
     if (kind == "cookie" || Regex("書き込み確認|書込確認|承諾して書き込む").containsMatchIn(html)) {
         val (action, hidden) = parseConfirmForm(html)
-        val to = action?.let { runCatching { java.net.URI(url).resolve(it).toString() }.getOrNull() } ?: url
-        return PostResult.Confirm(message, to, fields + hidden, referer)
+        return PostResult.Confirm(message, confirmTarget(url, action), confirmFields(fields, hidden), referer)
     }
     val link = Regex("https?://[^\\s<>\"']+").find(message)?.value
     if (link != null && Regex("auth|認証|ユーザー登録").containsMatchIn(message)) {
@@ -117,4 +116,26 @@ private fun parseConfirmForm(html: String): Pair<String?, Map<String, String>> {
         if ((type == "hidden" || type == "submit") && !name.isNullOrEmpty()) hidden[name] = a["value"] ?: ""
     }
     return action to hidden
+}
+
+/**
+ * 確認画面のフォームの送り先。元の書き込み先と同じオリジン(スキーム・ホスト・ポート)のときだけ使う(PC 版の confirmTarget と同じ)。
+ * 違えば元の書き込み先へ送る(悪い板が別の掲示板への書き込みを確認させ、その掲示板の Cookie 付きで任意の本文を書かせるのを防ぐ)
+ */
+internal fun confirmTarget(url: String, action: String?): String {
+    if (action.isNullOrEmpty()) return url
+    return runCatching {
+        val base = java.net.URI(url)
+        val to = base.resolve(action)
+        fun origin(u: java.net.URI) = Triple(u.scheme?.lowercase(), u.host?.lowercase(), if (u.port == -1) (if (u.scheme.equals("https", true)) 443 else 80) else u.port)
+        if (origin(to) == origin(base)) to.toString() else url
+    }.getOrDefault(url)
+}
+
+/** 書き込みの中身(板・スレ・本文・名前・メール・スレタイ)は、確認画面の隠し項目で書き換えさせない。ほかの隠し項目は足す(PC 版の confirmFields と同じ) */
+private val CONFIRM_PROTECTED = listOf("bbs", "key", "MESSAGE", "FROM", "mail", "subject")
+internal fun confirmFields(fields: Map<String, String>, hidden: Map<String, String>): Map<String, String> {
+    val out = LinkedHashMap(fields + hidden)
+    for (k in CONFIRM_PROTECTED) { val v = fields[k]; if (v != null) out[k] = v else out.remove(k) }
+    return out
 }

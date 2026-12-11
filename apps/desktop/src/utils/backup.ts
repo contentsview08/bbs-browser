@@ -3,6 +3,7 @@
 // - NG は、読み込むときに今のものへ足す(同じものは重ねない)
 // - 設定のファイルには、お気に入り板・お気に入りのスレ・サイト・上げた画像の履歴も入れる(Android 版のバックアップと同じ形。互いに読める)
 
+import { isAutoLoadable } from './safeUrl'
 import { migrateOld, migrateValues, type AppSettings } from '../ui/settings'
 import type { NgRule, NgTarget } from './ng'
 import { isKeywordRule, migrateLegacyKeywords } from './keywords'
@@ -69,16 +70,18 @@ export function settingsFile(settings: AppSettings, extras: BackupExtras = {}, n
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
 const strs = (o: Record<string, unknown>, keys: string[]) => keys.every((k) => typeof o[k] === 'string' && o[k] !== '')
+/** ファイルから読んだ URL は http(s) で、家の中のアドレスでないものだけ受ける(人からもらったファイルで家の中の機器へ通信させない) */
+const okUrl = (v: unknown) => typeof v === 'string' && /^https?:\/\//i.test(v) && isAutoLoadable(v)
 
 /** ファイルの中の、お気に入り板・スレ・サイト・画像の履歴のうち、形の合う行だけ(ファイルは人の手で書き換えられる) */
 export function backupExtras(d: Record<string, unknown>): BackupExtras {
   const rows = (name: string) => (Array.isArray(d[name]) ? (d[name] as unknown[]).filter(isObj) : [])
   const out: BackupExtras = {}
-  const boards = rows('favoriteBoards').filter((r) => strs(r, ['url'])).map((r) => ({ url: r.url as string, name: typeof r.name === 'string' ? r.name : '' }))
-  const threads = rows('favoriteThreads').filter((r) => strs(r, ['boardUrl', 'key'])).map((r) => ({ boardUrl: r.boardUrl as string, key: r.key as string, title: typeof r.title === 'string' ? r.title : '' }))
-  const sites = rows('sites').filter((r) => strs(r, ['url'])).map((r) => ({ url: r.url as string, name: typeof r.name === 'string' ? r.name : '' }))
+  const boards = rows('favoriteBoards').filter((r) => strs(r, ['url']) && okUrl(r.url)).map((r) => ({ url: r.url as string, name: typeof r.name === 'string' ? r.name : '' }))
+  const threads = rows('favoriteThreads').filter((r) => strs(r, ['boardUrl', 'key']) && okUrl(r.boardUrl)).map((r) => ({ boardUrl: r.boardUrl as string, key: r.key as string, title: typeof r.title === 'string' ? r.title : '' }))
+  const sites = rows('sites').filter((r) => strs(r, ['url']) && okUrl(r.url)).map((r) => ({ url: r.url as string, name: typeof r.name === 'string' ? r.name : '' }))
   const uploads = rows('uploads')
-    .filter((r) => strs(r, ['url']) && typeof r.uploadedAt === 'number' && Number.isFinite(r.uploadedAt))
+    .filter((r) => strs(r, ['url']) && okUrl(r.url) && typeof r.uploadedAt === 'number' && Number.isFinite(r.uploadedAt))
     .map((r) => ({
       url: r.url as string,
       name: typeof r.name === 'string' ? r.name : '',
@@ -86,7 +89,7 @@ export function backupExtras(d: Record<string, unknown>): BackupExtras {
       uploadedAt: r.uploadedAt as number,
       withAccount: r.withAccount === true,
       ...(typeof r.hash === 'string' && r.hash ? { hash: r.hash } : {}),
-      ...(typeof r.deleteUrl === 'string' && r.deleteUrl ? { deleteUrl: r.deleteUrl } : {}),
+      ...(okUrl(r.deleteUrl) ? { deleteUrl: r.deleteUrl as string } : {}),
     }))
   if (boards.length) out.favoriteBoards = boards
   if (threads.length) out.favoriteThreads = threads

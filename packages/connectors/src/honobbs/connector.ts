@@ -92,6 +92,18 @@ export function apiBaseAllowed(origin: string, api: string): boolean {
 export async function apiBaseOf(origin: string, ctx: ConnectorContext): Promise<string> {
   const known = apiBases.get(origin)
   if (known) return known
+  // 同時に何本も頼まれても(開いたときの一覧・ファビコン・板の設定など)、ページを読みに行くのは 1 本だけ
+  const running = apiBaseLookups.get(origin)
+  if (running) return running
+  const p = lookUpApiBase(origin, ctx).finally(() => apiBaseLookups.delete(origin))
+  apiBaseLookups.set(origin, p)
+  return p
+}
+
+/** 調べている最中の API の場所(origin ごと) */
+const apiBaseLookups = new Map<string, Promise<string>>()
+
+async function lookUpApiBase(origin: string, ctx: ConnectorContext): Promise<string> {
   let base: string | undefined
   let read = false
   try {

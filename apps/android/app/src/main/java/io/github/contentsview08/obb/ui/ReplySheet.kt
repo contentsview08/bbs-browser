@@ -361,7 +361,7 @@ private fun ByteMeter(body: String, boardUrl: String) {
         }
         Spacer(Modifier.width(8.dp))
         Text(
-            "$bytes/${limit} バイト" + (maxLines?.let { "・$lines/$it 行" } ?: ""),
+            "$bytes/${limit} " + (if (io.github.contentsview08.obb.bbs.HonoBbs.isBoardUrl(boardUrl)) "文字" else "バイト") + (maxLines?.let { "・$lines/$it 行" } ?: ""),
             color = c, fontSize = 11.sp,
         )
     }

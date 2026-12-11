@@ -2,6 +2,7 @@ package io.github.contentsview08.obb.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -20,6 +21,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.MarkEmailUnread
 import androidx.compose.material.icons.filled.PhotoLibrary
@@ -67,6 +72,10 @@ private const val BAD_URL_NOTICE = "開けない URL です(2ch 互換・した�
 fun DrawerContent(vm: AppViewModel) {
     var favOpen by rememberSaveable { mutableStateOf(true) }
     var urlDialog by rememberSaveable { mutableStateOf(false) }
+    // 長押しのメニューを出しているフォルダ・名前の窓(元の名前と、変えるフォルダの id。作るときは null)・消す確かめのフォルダ
+    var folderMenu by rememberSaveable { mutableStateOf<String?>(null) }
+    var folderName by androidx.compose.runtime.remember { mutableStateOf<Pair<String, String?>?>(null) }
+    var folderDelete by rememberSaveable { mutableStateOf<String?>(null) }
     // 設定を重ねている間は、下の画面の行を「今いる所」にしない
     val current = if (vm.settingsOpen) null else vm.stack.lastOrNull()
     val p = vm.prefs
@@ -82,7 +91,8 @@ fun DrawerContent(vm: AppViewModel) {
     fun item(k: String) {
         when (k) {
             "favboards" -> {
-                DrawerRow(Icons.Filled.Star, "お気に入り板", Palette.markFav, trailing = if (favOpen) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore) { favOpen = !favOpen }
+                // 長押しで「フォルダを作る」
+                DrawerRow(Icons.Filled.Star, "お気に入り板", Palette.markFav, trailing = if (favOpen) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, onLongClick = { folderName = "" to null }) { favOpen = !favOpen }
                 if (favOpen) {
                     // 長押しして掴むと、上下に動かして並べ替えられる
                     ReorderableColumn(vm.favorites, { it.url }, { from, to -> vm.moveFavorite(from, to) }, longPress = true) { b, handle, _ ->
@@ -90,6 +100,22 @@ fun DrawerContent(vm: AppViewModel) {
                         Box(handle) { DrawerRow(Icons.Filled.Forum, boardUrl = b.url, label = vm.prefs.boardMeta[b.url]?.alias ?: b.name, tint = Palette.textMuted, sub = true, active = active) { vm.openBoard(b) } }
                     }
                     DrawerRow(Icons.Filled.Add, "板を追加", Palette.textMuted, sub = true, muted = true) { vm.openRoot(Page.Boards()) }
+                }
+                // 自分で作ったフォルダ(お気に入りのすぐ下)。押すと開け閉め、長押しで名前を変える・消す
+                val closed = p.closedFolders.split(',').toSet()
+                for (f in vm.folders) {
+                    val open = f.id !in closed
+                    DrawerRow(
+                        Icons.Filled.Folder, f.name, Palette.textMuted, trailing = if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                        onLongClick = { folderMenu = f.id },
+                    ) { p.closedFolders = (if (open) closed + f.id else closed - f.id).filter { it.isNotEmpty() }.joinToString(",") }
+                    if (open) {
+                        ReorderableColumn(f.boards, { it.url }, { from, to -> vm.moveInFolder(f.id, from, to) }, longPress = true) { b, handle, _ ->
+                            val active = current is Page.Threads && current.board.url == b.url
+                            Box(handle) { DrawerRow(Icons.Filled.Forum, boardUrl = b.url, label = vm.prefs.boardMeta[b.url]?.alias ?: b.name, tint = Palette.textMuted, sub = true, active = active) { vm.openBoard(b) } }
+                        }
+                        if (f.boards.isEmpty()) Text("板のメニューの「フォルダに入れる」から足せます", Modifier.padding(start = 28.dp, top = 2.dp, bottom = 6.dp), color = Palette.textMuted, fontSize = 12.sp)
+                    }
                 }
             }
             "fav", "history", "posts", "unread", "uploads" -> {
@@ -127,6 +153,23 @@ fun DrawerContent(vm: AppViewModel) {
     }
 
     if (urlDialog) OpenUrlDialog(vm) { urlDialog = false }
+    // フォルダの長押しのメニュー・名前の窓・消す確かめ
+    vm.folders.firstOrNull { it.id == folderMenu }?.let { f ->
+        MenuSheet(
+            listOf(listOf(
+                MenuItem("名前を変える", Icons.Filled.Edit) { folderName = f.name to f.id },
+                MenuItem("フォルダを作る", Icons.Filled.CreateNewFolder) { folderName = "" to null },
+                MenuItem("フォルダを消す", Icons.Filled.Delete, danger = true) { folderDelete = f.id },
+            )),
+            at = MenuAt.Center, header = { Text(f.name, Modifier.padding(16.dp), color = Palette.textStrong, fontWeight = FontWeight.Bold) },
+        ) { folderMenu = null }
+    }
+    folderName?.let { (initial, id) ->
+        FolderNameDialog(if (id == null) "フォルダを作る" else "フォルダの名前を変える", initial, if (id == null) "作る" else "変える", { name ->
+            if (id == null) vm.createFolder(name) else vm.renameFolder(id, name)
+        }) { folderName = null }
+    }
+    vm.folders.firstOrNull { it.id == folderDelete }?.let { f -> FolderDeleteDialog(f.name, { vm.deleteFolder(f.id) }) { folderDelete = null } }
 }
 
 /** URL を開く(左のメニュー・板を探す)。クリップボードは、開いただけでは読まず、貼り付けのボタンを押したときだけ読む(SyncPage の「コードを貼る」と同じ) */
@@ -158,6 +201,7 @@ fun OpenUrlDialog(vm: AppViewModel, onDismiss: () -> Unit) {
         )
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun DrawerRow(
     icon: ImageVector,
@@ -173,12 +217,14 @@ private fun DrawerRow(
     /** 右に出す数(未読の数・お気に入りのスレの数)。badgeUnread なら未読の色の札、そうでなければ薄い数 */
     badge: Int? = null,
     badgeUnread: Boolean = false,
+    /** 長押し(フォルダの名前を変える・消す など)。なければ長押しは押したのと同じ */
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 1.dp)
             .background(if (active) Palette.accentWash else Color.Transparent, RoundedCornerShape(6.dp))
-            .clickable(onClick = onClick)
+            .then(if (onLongClick != null) Modifier.combinedClickable(onLongClick = onLongClick, onClick = onClick) else Modifier.clickable(onClick = onClick))
             .heightIn(min = if (sub) 44.dp else 54.dp)
             .padding(start = if (sub) 20.dp else 16.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,

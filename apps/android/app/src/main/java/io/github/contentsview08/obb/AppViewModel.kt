@@ -410,6 +410,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     var favorites by mutableStateOf<List<Board>>(emptyList())
         private set
+    /** 自分で作った板のフォルダ(左のメニューでお気に入りの下に並べる) */
+    var folders by mutableStateOf<List<io.github.contentsview08.obb.data.BoardFolder>>(emptyList())
+        private set
+    /** 板を入れるフォルダを選ぶ窓を出している板 */
+    var folderPick by mutableStateOf<Board?>(null)
     var boards by mutableStateOf<List<Board>>(emptyList())
         private set
     var boardsLoading by mutableStateOf(false)
@@ -441,6 +446,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun reloadSide() {
         viewModelScope.launch {
             favorites = db.favorites()
+            folders = db.folders()
             history = db.history()
             favThreads = db.favoriteThreads()
         }
@@ -1144,6 +1150,42 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** お気に入り板を i 番目から j 番目へ(掴んで並べ替え) */
+    // ── 板のフォルダ ──
+    /** 先に画面を変えてから DB に書き、書いたら DB から読み直す(ずれを残さない) */
+    private fun changeFolders(local: (List<io.github.contentsview08.obb.data.BoardFolder>) -> List<io.github.contentsview08.obb.data.BoardFolder>, write: suspend () -> Unit) {
+        folders = local(folders)
+        viewModelScope.launch {
+            runCatching { write() }.onFailure { toast = "フォルダを保存できませんでした: ${it.message}" }
+            folders = db.folders()
+        }
+    }
+
+    fun createFolder(name: String, addBoard: Board? = null) {
+        val id = java.util.UUID.randomUUID().toString()
+        changeFolders({ it + io.github.contentsview08.obb.data.BoardFolder(id, name, listOfNotNull(addBoard)) }) {
+            db.createFolder(id, name)
+            addBoard?.let { db.addToFolder(id, it) }
+        }
+    }
+
+    fun setInFolder(folderId: String, board: Board, on: Boolean) =
+        changeFolders({ list -> list.map { f -> if (f.id != folderId) f else f.copy(boards = f.boards.filter { it.url != board.url } + if (on) listOf(board) else emptyList()) } }) {
+            if (on) db.addToFolder(folderId, board) else db.removeFromFolder(folderId, board.url)
+        }
+
+    fun moveInFolder(folderId: String, i: Int, j: Int) {
+        val f = folders.firstOrNull { it.id == folderId } ?: return
+        val list = f.boards.toMutableList()
+        if (i !in list.indices || j !in list.indices) return
+        list.add(j, list.removeAt(i))
+        changeFolders({ all -> all.map { if (it.id == folderId) it.copy(boards = list) else it } }) { db.reorderFolder(folderId, list.map { it.url }) }
+    }
+
+    fun renameFolder(folderId: String, name: String) =
+        changeFolders({ list -> list.map { if (it.id == folderId) it.copy(name = name) else it } }) { db.renameFolder(folderId, name) }
+
+    fun deleteFolder(folderId: String) = changeFolders({ list -> list.filter { it.id != folderId } }) { db.removeFolder(folderId) }
+
     fun moveFavorite(i: Int, j: Int) {
         val list = favorites.toMutableList()
         if (i !in list.indices || j !in list.indices) return

@@ -265,6 +265,69 @@ class LogDb(private val context: Context) : SQLiteOpenHelper(context, FullBackup
         }
     }
 
+    // ── 板のフォルダ(お気に入りのほかに自分で作るもの。PC 版の logstore と同じ表)──
+
+    /** フォルダと中の板(フォルダの並び・中の板の並びのまま) */
+    suspend fun folders(): List<BoardFolder> = io {
+        val db = readableDatabase
+        val rows = db.rawQuery("SELECT folder_id, url, name FROM folder_boards ORDER BY sort, name", null).use { c ->
+            buildList { while (c.moveToNext()) add(Triple(c.getString(0), c.getString(1), c.getString(2))) }
+        }
+        db.rawQuery("SELECT id, name FROM board_folders ORDER BY sort, name", null).use { c ->
+            buildList {
+                while (c.moveToNext()) {
+                    val id = c.getString(0)
+                    add(BoardFolder(id, c.getString(1), rows.filter { it.first == id }.map { Board(it.second, it.third) }))
+                }
+            }
+        }
+    }
+
+    suspend fun createFolder(id: String, name: String) = io {
+        writableDatabase.execSQL("INSERT OR IGNORE INTO board_folders (id, name, sort) VALUES (?, ?, (SELECT COALESCE(MAX(sort), 0) + 1 FROM board_folders))", arrayOf<Any>(id, name))
+    }
+
+    suspend fun renameFolder(id: String, name: String) = io {
+        writableDatabase.execSQL("UPDATE board_folders SET name = ? WHERE id = ?", arrayOf<Any>(name, id))
+    }
+
+    /** フォルダを消す(中の板は、お気に入り・ほかのフォルダからは消えない) */
+    suspend fun removeFolder(id: String) = io {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.execSQL("DELETE FROM folder_boards WHERE folder_id = ?", arrayOf<Any>(id))
+            db.execSQL("DELETE FROM board_folders WHERE id = ?", arrayOf<Any>(id))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    /** フォルダに板を入れる(いちばん後ろに。入っていれば何もしない) */
+    suspend fun addToFolder(folderId: String, board: Board) = io {
+        writableDatabase.execSQL(
+            "INSERT OR IGNORE INTO folder_boards (folder_id, url, connector_id, name, sort) VALUES (?, ?, ?, ?, (SELECT COALESCE(MAX(sort), 0) + 1 FROM folder_boards WHERE folder_id = ?))",
+            arrayOf<Any>(folderId, board.url, connectorOf(board.url), board.name, folderId),
+        )
+    }
+
+    suspend fun removeFromFolder(folderId: String, url: String) = io {
+        writableDatabase.execSQL("DELETE FROM folder_boards WHERE folder_id = ? AND url = ?", arrayOf<Any>(folderId, url))
+    }
+
+    /** フォルダの中の板を urls の順に並べ直す */
+    suspend fun reorderFolder(folderId: String, urls: List<String>) = io {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            urls.forEachIndexed { i, u -> db.execSQL("UPDATE folder_boards SET sort = ? WHERE folder_id = ? AND url = ?", arrayOf<Any>(i, folderId, u)) }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     /** 板一覧の取得元(bbsmenu)を足す・外す */
     suspend fun addSite(menuUrl: String, name: String) = io {
         writableDatabase.execSQL(SiteSql.ADD, SiteSql.addArgs(menuUrl, name).toTypedArray())
@@ -579,3 +642,6 @@ internal fun cursorFromJson(s: String): DatCursor? = runCatching {
     val o = JSONObject(s)
     DatCursor(o.getLong("bytes"), o.getInt("postCount"), o.optString("lastModified").ifEmpty { null }, o.optBoolean("kako"))
 }.getOrNull()
+
+/** 自分で作った板のフォルダ。お気に入り(favorite_boards)は含まない */
+data class BoardFolder(val id: String, val name: String, val boards: List<Board>)

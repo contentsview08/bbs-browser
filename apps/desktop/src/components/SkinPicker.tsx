@@ -346,9 +346,8 @@ export function SkinDialog(props: Props & { onClose: () => void; onEditColors?: 
     const old = s.lookThemes.find((t) => lookThemeName(t) === n)
     const theme = lookThemeOf(s, n)
     if (old?.note) theme.note = old.note
-    let list = s.lookThemes
-    if (editing.name && editing.name !== n) list = withoutSavedTheme(list, editing.name)
-    update('lookThemes', withSavedTheme(list, theme))
+    // 別の名前で保存したときは、元のスキンを残す(前は消していた。スマホ版と同じ)
+    update('lookThemes', withSavedTheme(s.lookThemes, theme))
     update('lookThemeKey', `saved:${n}`)
     setEditing({ name: n })
     setNotice(`スキン「${n}」に保存しました`)

@@ -300,7 +300,7 @@ fun CustomSchemeEditor(prefs: io.github.contentsview08.obb.data.Prefs) {
             if (using) "使っています" else "この配色を使う",
             Modifier.clip(RoundedCornerShape(6.dp)).background(if (using) Palette.surface2 else Palette.accent)
                 // 自分の配色の「強調」が差し色の役目をするので、別に選んだ差し色は外す
-                .clickable(enabled = !using) { save(def); prefs.followOsTheme = false; prefs.scheme = "custom"; prefs.accent = "" }.padding(horizontal = 16.dp, vertical = 10.dp),
+                .clickable(enabled = !using) { save(def); prefs.followOsTheme = false; prefs.scheme = "custom"; prefs.accent = ""; prefs.lookThemeKey = "" }.padding(horizontal = 16.dp, vertical = 10.dp),
             color = if (using) Palette.textMuted else Palette.accentText, fontSize = 14.sp, fontWeight = FontWeight.Bold,
         )
         Text(

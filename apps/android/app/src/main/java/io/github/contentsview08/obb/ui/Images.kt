@@ -289,8 +289,9 @@ internal fun VideoThumbnail(url: String, autoLoad: Boolean, onOpen: () -> Unit, 
         Box(box.background(Palette.surface2).clickable { load = true }, contentAlignment = Alignment.Center) { Text("動画", color = Palette.textMuted, fontSize = 13.sp) }
         return
     }
-    LaunchedEffect(url) { io.github.contentsview08.obb.data.VideoThumbs.request(url) }
     val st = io.github.contentsview08.obb.data.VideoThumbs.stateOf(url)
+    // 状態がないときに頼む(キャッシュを消して空に戻ったときも、出ているものは頼み直す。前は回り続けた)
+    LaunchedEffect(url, st == null) { if (st == null) io.github.contentsview08.obb.data.VideoThumbs.request(url) }
     Box(box.background(Color.Black).clickable(onClick = onOpen), contentAlignment = Alignment.Center) {
         when (st) {
             is io.github.contentsview08.obb.data.VideoThumbs.State.Done -> AsyncImage(

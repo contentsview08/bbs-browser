@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import io.github.contentsview08.obb.AppViewModel
 import io.github.contentsview08.obb.data.Prefs
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -154,10 +155,14 @@ fun BackgroundRows(
 ) {
     val context = LocalContext.current
     val key = boardUrl?.let { BackgroundStore.keyOf(it) } ?: "global"
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        val p = BackgroundStore.import(context, uri, key)
-        if (p == null) notice("画像として読めませんでした") else { BackgroundStore.delete(path); onPath(p) }
+        // 写して確かめるのは裏のスレッドで(大きな画像やクラウドのファイルで、画面が固まらないように)
+        scope.launch {
+            val p = withContext(Dispatchers.IO) { BackgroundStore.import(context, uri, key) }
+            if (p == null) notice("画像として読めませんでした") else { if (path != p) BackgroundStore.delete(path); onPath(p) }
+        }
     }
     val board = boardUrl != null
     val shown = path?.takeIf { it != BG_NONE }

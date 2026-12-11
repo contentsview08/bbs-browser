@@ -1,6 +1,7 @@
 package io.github.contentsview08.obb.data
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ensureActive
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -29,7 +30,15 @@ object ConditionalGet {
     suspend fun get(url: String): HttpResponse {
         val mine = CompletableDeferred<HttpResponse>()
         val running = inflight.putIfAbsent(url, mine)
-        if (running != null) return running.await()
+        if (running != null) {
+            return try {
+                running.await()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                // 先に取りに行った人が取り消されただけ(自分は取り消されていない)なら、自分で取り直す。前は取り消しが待ち手にうつった
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                get(url)
+            }
+        }
         try {
             val res = fetch(url)
             mine.complete(res)

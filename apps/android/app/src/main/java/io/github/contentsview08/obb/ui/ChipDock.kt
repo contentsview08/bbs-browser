@@ -32,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -104,11 +105,19 @@ fun ChipDock(
     screenMock: String? = null,
 ) {
     val view = LocalView.current
+    // 掴む操作(pointerInput)は部品ごとに 1 度だけ作られるので、離したときに読む箱の中身と呼び先は、いまのものを読む
+    // (前は掴み始めたときの古い並びで計算し、直前の変更を消していた)
+    val docksNow by rememberUpdatedState(docks)
+    val paletteNow by rememberUpdatedState(palette)
+    val onPlaceNow by rememberUpdatedState(onPlace)
+    val onMoveNow by rememberUpdatedState(onMove)
+    val onRemoveNow by rememberUpdatedState(onRemove)
+    val allowInNow by rememberUpdatedState(allowIn)
     val dockBounds = remember { mutableStateMapOf<String, Rect>() }
     val chipBounds = remember { mutableStateMapOf<String, Rect>() } // "dock:index"
     var rootBounds by remember { mutableStateOf(Rect.Zero) }
     var dragging by remember { mutableStateOf<DockDrag?>(null) }
-    fun itemOf(id: String) = (palette + docks.flatMap { it.items }).firstOrNull { it.id == id }
+    fun itemOf(id: String) = (paletteNow + docksNow.flatMap { it.items }).firstOrNull { it.id == id }
 
     /** 指の位置で、その箱の何番目に入るか(掴んでいる部品は数えない) */
     fun insertIndex(target: DockSpec, d: DockDrag): Int {
@@ -123,22 +132,22 @@ fun ChipDock(
 
     fun drop(d: DockDrag) {
         val item = itemOf(d.id) ?: return
-        val target = docks.firstOrNull { dk -> dockBounds[dk.key]?.inflate(16f)?.contains(d.pos) == true && allowIn(item, dk.key) }
+        val target = docksNow.firstOrNull { dk -> dockBounds[dk.key]?.inflate(16f)?.contains(d.pos) == true && allowInNow(item, dk.key) }
         if (target == null) {
-            val from = docks.firstOrNull { it.key == d.from }
-            if (from != null && from.items.size > from.minItems) onRemove(from.key, d.fromIndex)
+            val from = docksNow.firstOrNull { it.key == d.from }
+            if (from != null && from.items.size > from.minItems) onRemoveNow(from.key, d.fromIndex)
             return
         }
         val index = insertIndex(target, d)
         if (target.key == d.from) {
-            if (index != d.fromIndex) onMove(target.key, d.fromIndex, index)
+            if (index != d.fromIndex) onMoveNow(target.key, d.fromIndex, index)
         } else {
-            val from = docks.firstOrNull { it.key == d.from }
+            val from = docksNow.firstOrNull { it.key == d.from }
             if (from != null) {
                 if (from.items.size <= from.minItems) return
-                onRemove(from.key, d.fromIndex)
+                onRemoveNow(from.key, d.fromIndex)
             }
-            onPlace(target.key, d.id, index)
+            onPlaceNow(target.key, d.id, index)
         }
         Haptics.tick(view)
     }

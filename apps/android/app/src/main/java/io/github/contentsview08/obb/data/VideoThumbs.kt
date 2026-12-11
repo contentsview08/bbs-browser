@@ -37,6 +37,9 @@ object VideoThumbs {
     private fun cell(url: String): MutableState<State?> = states.getOrPut(url) { mutableStateOf(null) }
     fun stateOf(url: String): State? = cell(url).value
 
+    /** 全部消した回数(消す前に始めた取得の結果を捨てるため。画面のスレッドだけで読み書き) */
+    private var clearGen = 0
+
     private lateinit var dir: File
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     // 動画を解く処理は重いので、同時に 2 本まで
@@ -72,9 +75,11 @@ object VideoThumbs {
         // 家の中のアドレスなどは、押しても動画を解きに行かない(押せば再生側で開く)
         if (!isAutoLoadable(url)) { cell(url).value = State.Failed; return }
         cell(url).value = State.Loading
+        val gen = clearGen
         scope.launch {
             val file = slots.withPermit { runCatching { extract(url) }.getOrNull() }
-            withContext(Dispatchers.Main) { cell(url).value = if (file != null) State.Done(file) else State.Failed }
+            // 取っている間に全部消したなら、古い結果(消したファイル)は置かない
+            withContext(Dispatchers.Main) { if (gen == clearGen) cell(url).value = if (file != null) State.Done(file) else State.Failed }
         }
     }
 
@@ -89,7 +94,7 @@ object VideoThumbs {
     suspend fun clearAll() {
         if (!::dir.isInitialized) return
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { dir.listFiles()?.forEach { it.delete() } }
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { for (c in states.values) c.value = null }
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { clearGen++; for (c in states.values) c.value = null }
     }
 
     private fun extract(url: String): File? {

@@ -3,13 +3,14 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Board } from '@bbs-browser/connectors'
 import type { BoardFolder } from '@bbs-browser/logstore'
-import type { FolderOp } from '../../utils/folders'
+import { folderKey } from '../../utils/folders'
 import { FOLDER_NAME_MAX } from '../FolderDialogs'
 import type { BoardMeta } from '../../ui/settings'
 import { DragHandle, DragZones, type ZoneDef } from '../DragSort'
 import { BTN_DANGER, BTN_PRIMARY, BTN_SECONDARY, ICON_BTN, INPUT } from '../DialogParts'
 import BoardIcon from '../BoardIcon'
 import { type SettingsProps, Section, withBoardMeta, BoardMetaEditor } from './common'
+import { sidebarKeys } from '../../ui/settings'
 
 export function BoardsTab(
   props: Pick<
@@ -53,7 +54,7 @@ export function BoardsTab(
 
   return (
     <>
-      {part !== 'menus' && <Section title="板とフォルダ" note="お気に入りと、自分で作ったフォルダです。≡ をつかんでほかのフォルダへ動かすと移ります(Ctrl を押しながら離すと、元にも残して両方に入れます)。同じフォルダの中なら並べ替え。1 つの板をいくつのフォルダにも入れられます。左のメニューでの並び・下に固定・出さないは「ボタンの配置 → 左のメニューの項目」で決めます。下の欄は、板の URL を貼ってお気に入りに足します">
+      {part !== 'menus' && <Section title="板とフォルダ" note="お気に入りと、自分で作ったフォルダです。≡ をつかんでほかのフォルダへ動かすと移ります(Ctrl を押しながら離すと、元にも残して両方に入れます)。同じフォルダの中なら並べ替え。1 つの板をいくつのフォルダにも入れられます。フォルダの並び・左のメニューに出すか・下に固定するかは「ボタンの配置 → 左のメニューの項目」で決めます。下の欄は、板の URL を貼ってお気に入りに足します">
         <div className="mb-3">
           <BoardOrganizer {...props} metaOf={metaOf} setMeta={setMeta} />
         </div>
@@ -160,7 +161,7 @@ const urlOfRow = (id: string) => id.slice(id.indexOf('\n') + 1)
  * ほかの段へ動かすと移る(Ctrl を押しながら離すと写す。Windows のエクスプローラーと同じ)。同じ段の中なら並べ替え
  */
 function BoardOrganizer(
-  props: Pick<SettingsProps, 'favorites' | 'folders' | 'onFolderOp' | 'onToggleFavorite' | 'onReorderFavorites' | 'onRemoveFavorite'> & {
+  props: Pick<SettingsProps, 'favorites' | 'folders' | 'onFolderOp' | 'onToggleFavorite' | 'onReorderFavorites' | 'onRemoveFavorite' | 'settings'> & {
     metaOf: (url: string) => BoardMeta
     setMeta: (url: string, m: BoardMeta) => void
   },
@@ -180,9 +181,12 @@ function BoardOrganizer(
     }
   }, [])
   const boardsOf = (zone: string): Board[] => (zone === FAV ? props.favorites : (props.folders.find((f) => f.id === zone)?.boards ?? []))
+  // フォルダは左のメニューの並びの順に(並べ替えはボタンの配置で。ここで並べ替えても左のメニューとずれるだけなので、ここではしない)
+  const order = sidebarKeys(props.settings.sidebarOrder, props.folders.map((f) => f.id))
+  const folders = [...props.folders].sort((a, b) => (order as string[]).indexOf(folderKey(a.id)) - (order as string[]).indexOf(folderKey(b.id)))
   const zones: ZoneDef<string>[] = [
     { key: FAV, title: 'お気に入り', items: props.favorites.map((b) => rowId(FAV, b.url)) },
-    ...props.folders.map((f) => ({ key: f.id, title: f.name, items: f.boards.map((b) => rowId(f.id, b.url)) })),
+    ...folders.map((f) => ({ key: f.id, title: f.name, items: f.boards.map((b) => rowId(f.id, b.url)) })),
   ]
   /** 段 to の index 番目に、板を置いた並び(もとからあれば動かす) */
   const placed = (to: string, url: string, index: number) => {
@@ -211,20 +215,13 @@ function BoardOrganizer(
       else props.onFolderOp({ op: 'remove', id: from, url })
     }
   }
-  const moveFolder = (i: number, d: -1 | 1) => {
-    const ids = props.folders.map((f) => f.id)
-    const [x] = ids.splice(i, 1)
-    ids.splice(i + d, 0, x)
-    props.onFolderOp({ op: 'reorderFolders', ids })
-  }
   return (
     <DragZones
       zones={zones}
       onMove={(id, zone, index) => void move(id, zone, index)}
       emptyText={() => 'ここへ板をつかんで動かすと入ります'}
       header={(z) => {
-        const i = props.folders.findIndex((f) => f.id === z.key)
-        const f = props.folders[i]
+        const f = props.folders.find((x) => x.id === z.key)
         return (
           <div className="mb-1.5 flex items-center gap-1.5 min-h-8">
             <span className={`material-symbols-outlined text-lg ${f ? 'text-c-text-muted' : 'text-mark-fav fill'}`}>{f ? 'folder' : 'star'}</span>
@@ -265,12 +262,6 @@ function BoardOrganizer(
                 <>
                   <button type="button" className={ICON_BTN} title="名前を変える" onClick={() => setRenaming({ id: f.id, name: f.name })}>
                     <span className="material-symbols-outlined text-base">edit</span>
-                  </button>
-                  <button type="button" className={ICON_BTN} title="上へ" disabled={i === 0} onClick={() => moveFolder(i, -1)}>
-                    <span className="material-symbols-outlined text-base">arrow_upward</span>
-                  </button>
-                  <button type="button" className={ICON_BTN} title="下へ" disabled={i === props.folders.length - 1} onClick={() => moveFolder(i, 1)}>
-                    <span className="material-symbols-outlined text-base">arrow_downward</span>
                   </button>
                   <button type="button" className={ICON_BTN} title="フォルダを消す" onClick={() => setDeleting(f.id)}>
                     <span className="material-symbols-outlined text-base">delete</span>

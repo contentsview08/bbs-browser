@@ -33,10 +33,3 @@ describe('左のメニューのフォルダ', () => {
     expect(sidebarKeys(['folder:gone', 'favboards'], [])).not.toContain('folder:gone')
   })
 })
-
-describe('フォルダの順を左のメニューに写す', () => {
-  it('フォルダの入っている場所はそのままに、フォルダの順だけを変える', async () => {
-    const { withFolderOrder } = await import('../src/utils/folders')
-    expect(withFolderOrder(['folder:a', 'history', 'folder:b', 'fav'], ['b', 'a'])).toEqual(['folder:b', 'history', 'folder:a', 'fav'])
-  })
-})

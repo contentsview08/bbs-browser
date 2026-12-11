@@ -108,7 +108,7 @@ import { initOgp } from './host/ogp'
 import { KEY_ACTIONS, modalOpen, actionFor, keyEventsOf, keyString, resolveKeymap, type KeyAction } from './utils/keymap'
 import ConfirmDialog from './components/ConfirmDialog'
 import { FolderNameDialog, useBoardStar } from './components/FolderDialogs'
-import { applyFolderOp, FOLDERS_CHANGED, withFolderOrder, writeFolderOp, type FolderOp } from './utils/folders'
+import { applyFolderOp, FOLDERS_CHANGED, writeFolderOp, type FolderOp } from './utils/folders'
 import { findNextThreads, nextUnreadThread } from './utils/nextThread'
 import { favIncreases } from './utils/watch'
 import { LIST_REFRESH_COOLDOWN_MS, REFRESH_COOLDOWN_MS } from './utils/cooldown'
@@ -2496,8 +2496,6 @@ export default function App() {
     if (!store) return
     const ops = Array.isArray(o) ? o : [o]
     setFolders((list) => ops.reduce(applyFolderOp, list))
-    // フォルダの順を変えたら、左のメニューの並びのフォルダも同じ順に
-    for (const x of ops) if (x.op === 'reorderFolders') updateSetting('sidebarOrder', withFolderOrder(sidebarKeys(settingsRef.current.sidebarOrder, folders.map((f) => f.id)), x.ids))
     void run(null, async () => {
       // 順に書く(入れてから並べ替える、など。並べて走らせると、並べ替えが先に終わって順がずれる)
       for (const x of ops) await writeFolderOp(store, x)

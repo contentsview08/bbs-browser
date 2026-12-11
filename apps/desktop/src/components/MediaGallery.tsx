@@ -87,6 +87,8 @@ export default function MediaGallery(props: {
   }, [props.items])
   const [saving, setSaving] = useState<SaveProgress>()
   const busy = !!saving && !saving.finished
+  const busyRef = useRef(busy)
+  busyRef.current = busy
   const stopSaving = useRef<() => void>(undefined)
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
   const anchor = useRef<string>(undefined)
@@ -120,8 +122,9 @@ export default function MediaGallery(props: {
       list.map((m) =>
         removeMediaCache(m.url).then(
           (bytes) => {
+            if (bytes === 0) return 'none'
             evictThumbsOf(m.url)
-            return bytes > 0 ? 'removed' : 'none'
+            return 'removed'
           },
           () => 'failed',
         ),
@@ -140,15 +143,17 @@ export default function MediaGallery(props: {
     const many = picked.has(m.url) && selectedFiles.length > 1 ? selectedFiles : undefined
     const items: MenuItem[] = many
       ? [
-          { label: `保存(${many.length})`, icon: 'download', onClick: () => void saveFiles(many, true) },
+          // 保存している間は、2 本目の保存を始めない(「やめる」が 1 本目を止められなくなる)
+          ...(busy ? [] : [{ label: `保存(${many.length})`, icon: 'download', onClick: () => void saveFiles(many, true) }]),
           { label: `すべての URL をコピー(${many.length})`, icon: 'link', onClick: () => copyUrls(many) },
           { label: `キャッシュを削除(${many.length})`, icon: 'delete_sweep', onClick: () => evict(many) },
         ]
       : [
           { label: '見る', icon: 'visibility', onClick: () => props.onOpen(shown, index) },
-          ...(m.kind === 'image' ? [{ label: '保存', icon: 'download', onClick: () => void saveFiles([m], false) }] : []),
+          ...(m.kind === 'image' && !busy ? [{ label: '保存', icon: 'download', onClick: () => void saveFiles([m], false) }] : []),
           { label: 'URL をコピー', icon: 'link', onClick: () => copyUrls([m]) },
-          ...(m.kind !== 'youtube' ? [{ label: 'キャッシュを削除', icon: 'delete_sweep', onClick: () => evict([m]) }] : []),
+          // 動画・YouTube は画像のキャッシュを通らない
+          ...(m.kind === 'image' ? [{ label: 'キャッシュを削除', icon: 'delete_sweep', onClick: () => evict([m]) }] : []),
           ...(props.onOpenExternal
             ? [
                 { label: 'ブラウザで開く', icon: 'open_in_browser', onClick: () => props.onOpenExternal!(m.url) },
@@ -163,6 +168,7 @@ export default function MediaGallery(props: {
 
   /** 画像と動画のファイルを保存する(家の中のアドレスは一度に読みに行かない)。キャッシュにあるものを先に写し、ないものだけ控えめに取る */
   const saveFiles = async (files: MediaItem[], clearAfter: boolean) => {
+    if (busyRef.current) return
     if (files.length === 0) return
     const urls = files.filter((m) => isAutoLoadable(m.url)).map((m) => m.url)
     const noOf = new Map(files.map((m) => [m.url, m.post.no]))

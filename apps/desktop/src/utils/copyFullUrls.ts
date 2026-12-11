@@ -12,16 +12,25 @@ const POST_ATTR = 'data-copy-post'
 function multiPostText(sel: Selection, range: Range): string | undefined {
   const root = range.commonAncestorContainer instanceof Element ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement
   if (!root || root.closest(`[${POST_ATTR}]`)) return undefined
-  const posts = [...root.querySelectorAll<HTMLElement>(`[${POST_ATTR}]`)].filter((el) => sel.containsNode(el, true))
+  // 端が触れただけ(1 文字も選んでいない)のレスは数えない。レスの範囲と選んだ範囲の重なりに文字があるものだけ
+  const posts = [...root.querySelectorAll<HTMLElement>(`[${POST_ATTR}]`)].filter((el) => {
+    if (!sel.containsNode(el, true)) return false
+    const r = document.createRange()
+    r.selectNodeContents(el)
+    if (range.compareBoundaryPoints(Range.START_TO_START, r) > 0) r.setStart(range.startContainer, range.startOffset)
+    if (range.compareBoundaryPoints(Range.END_TO_END, r) < 0) r.setEnd(range.endContainer, range.endOffset)
+    return r.toString().trim() !== ''
+  })
   if (posts.length < 2) return undefined
   return posts.map((el) => el.getAttribute(POST_ATTR) ?? '').join('\n\n')
 }
 
 /** 選んだ範囲を、data-copy を元の文字に置き換えた文字にする。置き換えるものがなければ undefined */
-export function selectionTextWithFullUrls(sel: Selection | null): string | undefined {
+export function selectionTextWithFullUrls(sel: Selection | null, opts: { posts?: boolean } = { posts: true }): string | undefined {
   if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return undefined
   const range = sel.getRangeAt(0)
-  const multi = multiPostText(sel, range)
+  // レスをまたいだときにヘッダーと本文を写すのはコピーだけ(検索・NG・引用には、選んだ文字そのものを渡す)
+  const multi = opts.posts ? multiPostText(sel, range) : undefined
   if (multi !== undefined) return multi
   // 札の中だけを選んだとき: その札の元の文字
   const startEl = range.commonAncestorContainer instanceof Element ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement

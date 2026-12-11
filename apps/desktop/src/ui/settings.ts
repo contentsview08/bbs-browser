@@ -1061,6 +1061,8 @@ export function migrateOld(saved: Record<string, unknown>): Partial<AppSettings>
  */
 function migrateMouseGestures(g: Record<string, string> | undefined): Record<string, string> {
   if (!g) return DEFAULT_SETTINGS.mouseGestures
+  // 0.1.20 で「未読を開く」の鍵を unread → openUnread に改めた(キー操作の「前回読んだところへ」とぶつかっていた。前の動きは未読を開く)
+  g = Object.fromEntries(Object.entries(g).map(([k, v]) => [k, v === 'unread' ? 'openUnread' : v]))
   const dirs = new Set(['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'])
   if (Object.keys(g).every((k) => dirs.has(k))) return g
   const old: Record<string, string> = { up: 'n', down: 's', left: 'w', right: 'e' }

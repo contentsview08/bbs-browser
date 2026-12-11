@@ -11,7 +11,7 @@ export const GESTURE_ONLY_ACTIONS: { key: string; name: string }[] = [
 const TAB_ACTIONS = new Set(['nextTab', 'prevTab', 'closeTab', 'reopenTab'])
 
 /** スワイプにも出す「開く」操作の鍵 */
-const OPEN_FOR_SWIPE_KEYS = new Set(['unread', 'history', 'favThreads', 'postHistory', 'uploads', 'favSearch', 'settings'])
+const OPEN_FOR_SWIPE_KEYS = new Set(['openUnread', 'history', 'favThreads', 'postHistory', 'uploads', 'favSearch', 'settings'])
 
 
 /** なぞっている間に出す、操作の短い名前(説明の括弧書きを除く) */
@@ -26,7 +26,8 @@ export const MOUSE_OPEN_ACTIONS: { key: string; name: string }[] = [
   { key: 'favThreads', name: 'お気に入りのスレを開く' },
   { key: 'postHistory', name: '書き込み履歴を開く' },
   { key: 'uploads', name: '上げた画像を開く' },
-  { key: 'unread', name: '未読を開く' },
+  // キー操作の unread(前回読んだところへ)とぶつからない鍵にする
+  { key: 'openUnread', name: '未読を開く' },
   { key: 'favSearch', name: 'お気に入り板からスレ検索' },
   { key: 'notifications', name: '通知を開く' },
   { key: 'openUrl', name: 'URL を開く(入力欄)' },

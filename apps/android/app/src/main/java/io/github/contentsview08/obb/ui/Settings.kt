@@ -35,10 +35,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Add
@@ -285,6 +289,8 @@ private fun SettingsTop(vm: AppViewModel, openFromSearch: (String) -> Unit, open
     val p = vm.prefs
     // 設定の検索(項目の名前と説明から探し、押すとその項目のあるページを開く)
     var q by rememberSaveable { mutableStateOf("") }
+    // 新しい版があれば一番上に知らせる(× で消せる。消してもこの版のあいだ出さないだけで、使うのに差し支えはない)
+    vm.newerRelease?.takeIf { it.version != p.updateDismissed }?.let { r -> UpdateBanner(vm, r) }
     SearchField(q, { q = it }, "設定を探す")
     val words = q.trim().split(Regex("[\\s　]+")).filter { it.isNotEmpty() }
     if (words.isNotEmpty()) {
@@ -1651,6 +1657,17 @@ private fun AboutPage(vm: AppViewModel, open: (String) -> Unit) {
     Group("商標") {
         Text("5ちゃんねる・エッヂ・ふたば・したらば・まちBBS、imgur・imgbb・catbox・imgbox は各サービスの商標で、OBB はどのサービスとも提携・承認の関係にありません。OBB は個人が作っている無料のアプリです", Modifier.padding(horizontal = 16.dp, vertical = 12.dp), color = Palette.textMuted, fontSize = 13.sp, lineHeight = 19.sp)
     }
+    Group("更新", note = "新しい版は GitHub のリリースに置いています。「ダウンロード」でブラウザが APK を落とすので、落ちたら開いて入れてください(上書きで入れ替わり、ログや設定はそのまま)") {
+        val newer = vm.newerRelease
+        InfoRow("いまの版", version)
+        if (newer != null) {
+            InfoRow("新しい版", newer.version)
+            ActionRow("ダウンロード(OBB-${newer.version}.apk)", Icons.Filled.Download) { openUpdate(context, newer) }
+        }
+        ActionRow(if (vm.updateChecking) "確かめています…" else "新しい版を確かめる", Icons.Filled.Refresh) { vm.checkUpdate(manual = true) }
+        vm.updateError?.let { Text("確かめられませんでした: $it", Modifier.padding(horizontal = 16.dp, vertical = 6.dp), color = Palette.markDanger, fontSize = 13.sp) }
+        ActionRow("リリースのページを開く", Icons.AutoMirrored.Filled.OpenInNew) { openExternal(context, (newer ?: vm.latestRelease)?.pageUrl ?: "https://github.com/contentsview08/bbs-browser/releases/latest", false) }
+    }
     Group {
         InfoRow("名前", "OBB(Open BBS Browser)")
         InfoRow("版", version)
@@ -2103,4 +2120,27 @@ private fun BoardOrganizer(vm: AppViewModel, onEditBoard: (Pair<String, String>)
     }
     renaming?.let { f -> FolderNameDialog("フォルダの名前を変える", f.name, "変える", { vm.renameFolder(f.id, it) }) { renaming = null } }
     deleting?.let { f -> FolderDeleteDialog(f.name, { vm.deleteFolder(f.id) }) { deleting = null } }
+}
+
+/** 新しい版の APK をブラウザで落とす(APK がなければリリースのページを開く) */
+private fun openUpdate(context: android.content.Context, r: io.github.contentsview08.obb.data.AppUpdate.Release) {
+    openExternal(context, r.apkUrl ?: r.pageUrl, false)
+}
+
+/** 設定の一番上の「新しい版があります」。押すとダウンロード、× で消す */
+@Composable
+private fun UpdateBanner(vm: AppViewModel, r: io.github.contentsview08.obb.data.AppUpdate.Release) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Row(
+        Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Palette.accentWash)
+            .clickable { openUpdate(context, r) }.padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Filled.SystemUpdate, null, tint = Palette.accent, modifier = Modifier.size(22.dp))
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text("新しい版 ${r.version} があります", color = Palette.textStrong, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text("いまは ${vm.appVersion}。押すと APK をダウンロードします", color = Palette.textMuted, fontSize = 12.sp)
+        }
+        IconButton(onClick = { vm.dismissUpdate() }) { Icon(Icons.Filled.Close, "この知らせを消す", tint = Palette.textMuted, modifier = Modifier.size(20.dp)) }
+    }
 }

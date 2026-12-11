@@ -20,6 +20,8 @@ const THUMB_RESTORE_EVENT = 'obb-thumb-restore'
 
 /** その URL のサムネイルを、画面のどこにあっても(スレ表示・画像一覧)「押して読み込む」に戻す */
 export function evictThumbsOf(url: string) {
+  // 今描かれていないサムネイル(作り足す前・やめた・失敗)も、あとで描くとき勝手に読み直さないよう、先に覚える
+  evictedThumbs.add(url)
   for (const el of document.querySelectorAll<HTMLElement>(`[data-media-url="${CSS.escape(url)}"]`)) el.dispatchEvent(new Event(THUMB_EVICT_EVENT))
 }
 

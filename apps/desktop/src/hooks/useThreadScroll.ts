@@ -713,6 +713,11 @@ export function useThreadScroll(o: Options) {
 
   // ── 開いたとき ──
 
+  /** 開いたときの測り直しと、眺めているだけで既読にするタイマー(外れるときだけ止める) */
+  const openTimers = useRef<{ raf: number; dwell?: ReturnType<typeof setTimeout> }>({ raf: 0 })
+  const reportReadRef = useRef(reportRead)
+  reportReadRef.current = reportRead
+
   // 最初にレスが出たときだけ、設定どおりの位置へ移動する
   useLayoutEffect(() => {
     const root = rootRef.current
@@ -767,14 +772,19 @@ export function useThreadScroll(o: Options) {
     reportRead()
     // 描いたレスの高さは、1 度描いてからでないと測れない(content-visibility で省いた枠は、最初の描画で見える範囲が決まる)。
     // 次のコマで測って見積もりの寸法を合わせ、全部の仮の高さを早いうちに実測に近づける(待つと、しばらくしてスクロールバーが縮む)
-    const raf = requestAnimationFrame(() => requestAnimationFrame(() => latest.current.active && reportRead()))
+    // この 2 つは依存(log など)が変わっても止めない。開いた直後に新着が届いて log が変わると、後片付けで消えて、2 回目は早く戻るので
+    // 作り直されず、触らずに読んでいても既読が進まなかった。止めるのは外れるとき(下の effect)だけ
+    openTimers.current.raf = requestAnimationFrame(() => requestAnimationFrame(() => latest.current.active && reportReadRef.current()))
     // 触らずに眺めているだけでも、少し経ったら見えているレスは読んだことにする
-    const dwell = setTimeout(() => latest.current.active && reportRead(), READ_DWELL_MS + 100)
-    return () => {
-      cancelAnimationFrame(raf)
-      clearTimeout(dwell)
-    }
+    openTimers.current.dwell = setTimeout(() => latest.current.active && reportReadRef.current(), READ_DWELL_MS + 100)
   }, [log, unreadFrom, byNo, rootRef, headerOffset, reportRead, scrollToUnread])
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(openTimers.current.raf)
+      clearTimeout(openTimers.current.dwell)
+    },
+    [],
+  )
 
   // 開き直したスレは、閉じるときの位置をまた覚える
   useEffect(() => void droppedThreads.delete(latest.current.threadKey), [])

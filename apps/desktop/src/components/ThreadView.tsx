@@ -7,7 +7,7 @@
 import { removeMediaCache, saveImage, type SaveThread } from '../host/saveImage'
 import { uploadDeletion } from '../host/uploader'
 import { ownUploadDeleteUrl } from '../utils/uploadIndex'
-import { THUMB_EVICT_EVENT } from './MediaFailed'
+import { evictThumbsOf } from './MediaFailed'
 import { countIconKeys, iconKeyOf, watchoiOf } from '../utils/watchoi'
 import { isMobile } from '../utils/platform'
 import { useHideOnScroll } from '../hooks/useHideOnScroll'
@@ -727,6 +727,9 @@ export default function ThreadView(props: Props) {
     x: 0,
     y: 0,
   })
+  /** 作り置きのハンドラ(サムネイルの右クリックの保存)からも、いまの保存先を読む */
+  const saveToRef = useRef(saveTo)
+  saveToRef.current = saveTo
 
   // 端でさらにホイールを回すと更新する。上端と下端で別々に持つ
   // 手で更新したあとのクールダウン中(App が決める)は、引っぱっても数えない
@@ -2148,7 +2151,7 @@ export default function ThreadView(props: Props) {
         onOpenExternal: (url) => void openUrl(url),
         // サムネイルの右クリック「保存」: ビューアーの保存と同じ保存先へ
         onSaveImage: (url, p) => {
-          saveImage(url, saveTo, p.no).then(
+          saveImage(url, saveToRef.current, p.no).then(
             (r) => props.onNotice?.({ icon: 'download', title: '画像を保存しました', body: r.path }),
             (e: unknown) => props.onNotice?.({ icon: 'error', title: '画像を保存できませんでした', body: e instanceof Error ? e.message : String(e) }),
           )
@@ -2157,7 +2160,8 @@ export default function ThreadView(props: Props) {
         onEvictCache: (url) => {
           removeMediaCache(url).then(
             (bytes) => {
-              for (const el of listRef.current?.querySelectorAll<HTMLElement>(`[data-media-url="${CSS.escape(url)}"]`) ?? []) el.dispatchEvent(new Event(THUMB_EVICT_EVENT))
+              // ポップアップ・画像一覧の中のサムネイルも含めて、画面のどこにあっても
+              if (bytes > 0) evictThumbsOf(url)
               props.onNotice?.({ icon: 'delete_sweep', title: bytes > 0 ? `キャッシュから ${formatKb(bytes)} を消しました(押すと読み直します)` : 'キャッシュにはありませんでした' })
             },
             (e: unknown) => props.onNotice?.({ icon: 'error', title: '消せませんでした', body: e instanceof Error ? e.message : String(e) }),
@@ -2894,7 +2898,8 @@ export default function ThreadView(props: Props) {
           saveTo={saveTo}
           onOpen={(items, index) => setLightbox({ urls: items.map((m) => m.url), index, posts: items.map((m) => m.post) })}
           onClose={() => setGalleryOpen(false)}
-          onOpenExternal={props.onUrl}
+          // 「ブラウザで開く」は OS のブラウザで(設定でアプリの中で開くようにしていても。後ろに隠れて見えなかった・動画が再生できなかった)
+          onOpenExternal={(u) => void openUrl(u)}
         />
       )}
       {styleOpen && props.onUpdateSetting && (
@@ -2943,7 +2948,8 @@ export default function ThreadView(props: Props) {
           saveTo={saveTo}
           onIndex={(index) => setLightbox((l) => l && { ...l, index })}
           onClose={() => setLightbox(undefined)}
-          onOpenExternal={props.onUrl}
+          // 「ブラウザで開く」は OS のブラウザで(設定でアプリの中で開くようにしていても。後ろに隠れて見えなかった・動画が再生できなかった)
+          onOpenExternal={(u) => void openUrl(u)}
           uploadDeleteLabel={(u) => {
             const d = uploadDeletion(ownUploadDeleteUrl(u))
             return d?.kind === 'api' ? `${d.host} から消す` : d?.kind === 'page' ? `置き場の削除ページを開く(${d.host})` : undefined

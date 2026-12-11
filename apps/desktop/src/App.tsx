@@ -2182,7 +2182,7 @@ export default function App() {
     if (action === 'favThreads') return openFavThreads()
     if (action === 'postHistory') return openHistory(true, 'posted')
     if (action === 'uploads') return void openUploads()
-    if (action === 'unread') return openHistory(true, 'unread')
+    if (action === 'openUnread') return openHistory(true, 'unread')
     if (action === 'favSearch') return setFavSearchOpen(true)
     if (action === 'notifications') return openNotifications()
     if (action === 'openUrl') return setUrlPrompt('')

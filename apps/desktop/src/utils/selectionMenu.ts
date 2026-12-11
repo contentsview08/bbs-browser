@@ -24,6 +24,8 @@ function shortText(text: string, max = 16): string {
 
 export interface SelectionActions {
   copy: (text: string) => void
+  /** 「コピー」で写す文(レスをまたいだときの写し)。なければ text */
+  copyText?: string
   /** 選んだ文を「>」付きで書き込み欄へ。書き込めない・選んだ所がほかのレスにまたがるときは undefined */
   quoteReply?: (text: string) => void
   /** このスレの中を検索 */
@@ -39,7 +41,7 @@ export interface SelectionActions {
 /** 文字を選んでいるときの右クリックの項目 */
 export function selectionMenuItems(text: string, a: SelectionActions): MenuItem[] {
   const items: MenuItem[] = [
-    { label: 'コピー', icon: 'content_copy', onClick: () => a.copy(text) },
+    { label: 'コピー', icon: 'content_copy', onClick: () => a.copy(a.copyText ?? text) },
     ...(a.quoteReply ? [{ label: '引用して返信', icon: 'format_quote', onClick: () => a.quoteReply!(text) }] : []),
     { label: '引用をコピー', icon: 'content_copy', onClick: () => a.copy(quoteLines(text)) },
     ...(a.searchThread ? [{ label: 'このスレで検索', icon: 'search', onClick: () => a.searchThread!(text) }] : []),
@@ -55,12 +57,14 @@ export function selectionMenuItems(text: string, a: SelectionActions): MenuItem[
  * 右クリックした要素(el)にかかっている選んだ文。選んでいない・el にかかっていなければ undefined。
  * inside は、選んだ所が el の中だけに収まっているか(ほかのレスにまたがっていれば、どのレスへの引用か決まらない)
  */
-export function selectionOn(el: HTMLElement): { text: string; inside: boolean } | undefined {
+export function selectionOn(el: HTMLElement): { text: string; copyText: string; inside: boolean } | undefined {
   const sel = window.getSelection()
   if (!sel || sel.isCollapsed || !sel.anchorNode || !sel.focusNode) return undefined
   const inside = el.contains(sel.anchorNode) && el.contains(sel.focusNode)
   if (!inside && !sel.containsNode(el, true)) return undefined
   // 短く見せた URL は元の URL で(右クリックの「コピー」も Ctrl+C と同じに)
-  const text = (selectionTextWithFullUrls(sel) ?? sel.toString()).trim()
-  return text ? { text, inside } : undefined
+  // 検索・NG・引用には選んだ文字そのものを、「コピー」だけは Ctrl+C と同じ写し(レスをまたげばヘッダーと本文)を渡す
+  const text = (selectionTextWithFullUrls(sel, { posts: false }) ?? sel.toString()).trim()
+  const copyText = (selectionTextWithFullUrls(sel) ?? sel.toString()).trim()
+  return text ? { text, copyText: copyText || text, inside } : undefined
 }

@@ -588,9 +588,10 @@ function PostArticle(props: Props) {
         ]
 
   /** 文字を選んで右クリックしたときの項目。選んだ所がほかのレスにまたがるときは、どのレスへの引用か決まらないので引用して返信を出さない */
-  const selectionItems = (sel: { text: string; inside: boolean }): MenuItem[] =>
+  const selectionItems = (sel: { text: string; copyText?: string; inside: boolean }): MenuItem[] =>
     selectionMenuItems(sel.text, {
       copy,
+      copyText: sel.copyText,
       quoteReply: sel.inside && handlers.onQuoteReply ? (text) => handlers.onQuoteReply!(post.no, text) : undefined,
       searchThread: handlers.onSearchText,
       openExternal: handlers.onOpenExternal,

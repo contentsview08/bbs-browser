@@ -230,6 +230,7 @@ fn migrations() -> Vec<Migration> {
         m!(16, "upload_hash", "016_upload_hash.sql"),
         m!(17, "upload_delete_url", "017_upload_delete_url.sql"),
         m!(18, "sync", "018_sync.sql"),
+        m!(19, "board_folders", "019_board_folders.sql"),
     ]
 }
 

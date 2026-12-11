@@ -29,6 +29,7 @@ import {
 } from '@bbs-browser/connectors'
 import {
   type AccountRecord,
+  type BoardFolder,
   applyFetch,
   type FavoriteThreadEntry,
   type HistoryEntry,
@@ -106,6 +107,7 @@ import { initFavicons } from './host/favicon'
 import { initOgp } from './host/ogp'
 import { KEY_ACTIONS, modalOpen, actionFor, keyEventsOf, keyString, resolveKeymap, type KeyAction } from './utils/keymap'
 import ConfirmDialog from './components/ConfirmDialog'
+import { FolderNameDialog, FolderPickDialog } from './components/FolderDialogs'
 import { findNextThreads, nextUnreadThread } from './utils/nextThread'
 import { favIncreases } from './utils/watch'
 import { LIST_REFRESH_COOLDOWN_MS, REFRESH_COOLDOWN_MS } from './utils/cooldown'
@@ -319,6 +321,8 @@ export default function App() {
   updateSettingRef.current = updateSetting
   const [sites, setSites] = useState<SiteConfig[]>([])
   const [favorites, setFavorites] = useState<Board[]>()
+  /** 自分で作った板のフォルダ(お気に入りの下に並べる) */
+  const [folders, setFolders] = useState<BoardFolder[]>([])
   const [board, setBoard] = useState<Board>()
   const [threads, setThreads] = useState<ThreadSummary[]>([])
   const [states, setStates] = useState(new Map<string, ThreadState>())
@@ -595,10 +599,11 @@ export default function App() {
       initFavicons(s)
       initOgp(s)
       void reloadRecent(s)
-      const [list, favs, favThreadList] = await Promise.all([s.listSites(), s.listFavorites(), s.listFavoriteThreads()])
+      const [list, favs, favThreadList, folderList] = await Promise.all([s.listSites(), s.listFavorites(), s.listFavoriteThreads(), s.listFolders()])
       setStore(s)
       setSites(list)
       setFavorites(favs)
+      setFolders(folderList)
       setFavThreads(favThreadList)
       void s
         .listTrollMarks()
@@ -2413,6 +2418,8 @@ export default function App() {
           setFavorites((list) => (list?.some((f) => f.url === b.url && f.name !== title) ? list.map((f) => (f.url === b.url ? { ...f, name: title } : f)) : list))
           setBoard((cur) => (cur && cur.url === b.url && cur.name !== title ? { ...cur, name: title } : cur))
           void store?.renameFavorite(b.url, title).catch(backgroundError('板名の更新'))
+          setFolders((list) => (list.some((f) => f.boards.some((x) => x.url === b.url && x.name !== title)) ? list.map((f) => ({ ...f, boards: f.boards.map((x) => (x.url === b.url ? { ...x, name: title } : x)) })) : list))
+          void store?.renameFolderBoard(b.url, title).catch(backgroundError('板名の更新'))
         })
         .catch(() => undefined)
     }
@@ -2478,6 +2485,44 @@ export default function App() {
       if (change.add) await ops.favoriteBoardAdd(change.add)
     })
   }
+
+  // ── 板のフォルダ ──
+  /** 板を入れるフォルダを選ぶ窓・フォルダを作る/名前を変える窓・消す確かめ */
+  const [folderPick, setFolderPick] = useState<Board>()
+  const [folderName, setFolderName] = useState<{ folder?: BoardFolder; addBoard?: Board }>()
+  const [folderDelete, setFolderDelete] = useState<BoardFolder>()
+  /** 先に画面を変えてから DB に書き、書いたら DB から読み直す(ずれを残さない) */
+  const changeFolders = (local: (list: BoardFolder[]) => BoardFolder[], write: (s: LogStore) => Promise<void>) => {
+    if (!store) return
+    setFolders(local)
+    void run(null, async () => {
+      await write(store)
+      setFolders(await store.listFolders())
+    })
+  }
+  const createFolder = (name: string, addBoard?: Board) => {
+    const id = crypto.randomUUID()
+    changeFolders(
+      (list) => [...list, { id, name, boards: addBoard ? [addBoard] : [] }],
+      async (s) => {
+        await s.createFolder(id, name)
+        if (addBoard) await s.addToFolder(id, addBoard)
+      },
+    )
+  }
+  const toggleInFolder = (folderId: string, b: Board, on: boolean) =>
+    changeFolders(
+      (list) => list.map((f) => (f.id !== folderId ? f : { ...f, boards: on ? [...f.boards.filter((x) => x.url !== b.url), b] : f.boards.filter((x) => x.url !== b.url) })),
+      (s) => (on ? s.addToFolder(folderId, b) : s.removeFromFolder(folderId, b.url)),
+    )
+  const reorderFolder = (folderId: string, urls: string[]) =>
+    changeFolders(
+      (list) => list.map((f) => (f.id !== folderId ? f : { ...f, boards: urls.map((u) => f.boards.find((x) => x.url === u)!).filter(Boolean) })),
+      (s) => s.reorderFolder(folderId, urls),
+    )
+  const renameFolder = (folderId: string, name: string) =>
+    changeFolders((list) => list.map((f) => (f.id === folderId ? { ...f, name } : f)), (s) => s.renameFolder(folderId, name))
+  const deleteFolder = (folderId: string) => changeFolders((list) => list.filter((f) => f.id !== folderId), (s) => s.removeFolder(folderId))
 
   const addFavoriteUrl = async (url: string) => {
     if (!store) return
@@ -3285,6 +3330,16 @@ export default function App() {
         onResize={(w) => updateSetting('sidebarWidth', w)}
         favorites={favorites ?? []}
         onReorderFavorites={reorderFavorites}
+        folders={folders}
+        onReorderFolder={reorderFolder}
+        onRemoveFromFolder={(id, url) => {
+          const b = folders.find((f) => f.id === id)?.boards.find((x) => x.url === url)
+          if (b) toggleInFolder(id, b, false)
+        }}
+        onPickFolders={setFolderPick}
+        onCreateFolder={() => setFolderName({})}
+        onRenameFolder={(f) => setFolderName({ folder: f })}
+        onDeleteFolder={setFolderDelete}
         recentHistory={recentHistory}
         onOpenThread={(t, newTab) => void openThread(t, newTab ? { newTab: true } : {})}
         onDeleteHistory={(t) => confirmDeleteLogs([], [t])}
@@ -3406,6 +3461,7 @@ export default function App() {
           isNg={isNgThread}
           // 板の操作(お気に入り板の ☆・板の URL・新着の印・キーワード・スレ立て)は、板を出しているときだけ。「履歴」では一切出さない
           favorite={!history && board ? { active: isFavorite, onToggle: () => toggleFavorite(board) } : undefined}
+          onPickFolders={!history && board ? () => setFolderPick(board) : undefined}
           boardUrl={!history ? board?.url : undefined}
           onOpenExternal={(url) => void openUrl(url)}
           onClearCookies={clearBoardCookies}
@@ -3631,6 +3687,39 @@ export default function App() {
                 notify({ icon: 'delete', title: `${host} から消しました` })
               })
               .catch((e: unknown) => notify({ icon: 'error', title: '消せませんでした', body: e instanceof Error ? e.message : String(e) }))
+          }}
+        />
+      )}
+      {folderPick && (
+        <FolderPickDialog
+          board={folderPick}
+          boardName={settings.boardMeta[folderPick.url]?.alias || folderPick.name}
+          favorite={isFavoriteIn(favorites ?? [], folderPick.url)}
+          folders={folders}
+          onToggleFavorite={(on) => void toggleFavorite(folderPick, on)}
+          onToggleFolder={(id, on) => toggleInFolder(id, folderPick, on)}
+          onCreate={(name) => createFolder(name, folderPick)}
+          onClose={() => setFolderPick(undefined)}
+        />
+      )}
+      {folderName && (
+        <FolderNameDialog
+          title={folderName.folder ? 'フォルダの名前を変える' : 'フォルダを作る'}
+          initial={folderName.folder?.name}
+          submitLabel={folderName.folder ? '変える' : '作る'}
+          onSubmit={(name) => (folderName.folder ? renameFolder(folderName.folder.id, name) : createFolder(name, folderName.addBoard))}
+          onClose={() => setFolderName(undefined)}
+        />
+      )}
+      {folderDelete && (
+        <ConfirmDialog
+          title="フォルダを消す"
+          message={`フォルダ「${folderDelete.name}」を消します。中の板は、お気に入りやほかのフォルダからは消えません。`}
+          okLabel="消す"
+          onClose={(ok) => {
+            const f = folderDelete
+            setFolderDelete(undefined)
+            if (ok) deleteFolder(f.id)
           }}
         />
       )}

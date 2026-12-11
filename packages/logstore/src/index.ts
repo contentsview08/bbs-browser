@@ -7,6 +7,13 @@
 import type { Badge, Board, Cursor, FetchPostsResult, Post, SiteConfig, ThreadSummary } from '@bbs-browser/connectors'
 
 /** プレースホルダーは $1, $2 …(tauri-plugin-sql の SQLite に合わせる) */
+/** 自分で作った板のフォルダ。お気に入り(favorite_boards)は含まない */
+export interface BoardFolder {
+  id: string
+  name: string
+  boards: Board[]
+}
+
 export interface SqlDb {
   execute(sql: string, params?: unknown[]): Promise<void>
   select<T>(sql: string, params?: unknown[]): Promise<T[]>
@@ -439,6 +446,66 @@ export class LogStore {
   async removeFavorite(url: string): Promise<void> {
     const { sql, params } = removeFavoriteBoardStatement(url)
     await this.db.execute(sql, params)
+  }
+
+  // ── 板のフォルダ(お気に入りのほかに自分で作るもの)──
+
+  /** フォルダと中の板(フォルダの並び・中の板の並びのまま) */
+  async listFolders(): Promise<BoardFolder[]> {
+    const folders = await this.db.select<{ id: string; name: string }>('SELECT id, name FROM board_folders ORDER BY sort, name')
+    const rows = await this.db.select<{ folder_id: string; url: string; connector_id: string; name: string }>(
+      'SELECT folder_id, url, connector_id, name FROM folder_boards ORDER BY sort, name',
+    )
+    return folders.map((f) => ({
+      id: f.id,
+      name: f.name,
+      boards: rows.filter((r) => r.folder_id === f.id).map((r) => ({ url: r.url, connectorId: r.connector_id, name: r.name })),
+    }))
+  }
+
+  /** フォルダを作る(いちばん後ろに) */
+  async createFolder(id: string, name: string): Promise<void> {
+    await this.db.execute('INSERT OR IGNORE INTO board_folders (id, name, sort) VALUES ($1, $2, (SELECT COALESCE(MAX(sort), 0) + 1 FROM board_folders))', [id, name])
+  }
+
+  async renameFolder(id: string, name: string): Promise<void> {
+    await this.db.execute('UPDATE board_folders SET name = $1 WHERE id = $2', [name, id])
+  }
+
+  /** フォルダを消す(中の板は、ほかのフォルダ・お気に入りからは消えない) */
+  async removeFolder(id: string): Promise<void> {
+    await this.db.batch([
+      { sql: 'DELETE FROM folder_boards WHERE folder_id = $1', params: [id] },
+      { sql: 'DELETE FROM board_folders WHERE id = $1', params: [id] },
+    ])
+  }
+
+  /** フォルダを、渡した id の並びにする */
+  async reorderFolders(ids: string[]): Promise<void> {
+    await this.db.batch(ids.map((id, i) => ({ sql: 'UPDATE board_folders SET sort = $1 WHERE id = $2', params: [i, id] })))
+  }
+
+  /** フォルダに板を入れる(いちばん後ろに。入っていれば何もしない) */
+  async addToFolder(folderId: string, board: Board): Promise<void> {
+    await this.db.execute(
+      `INSERT OR IGNORE INTO folder_boards (folder_id, url, connector_id, name, sort)
+       VALUES ($1, $2, $3, $4, (SELECT COALESCE(MAX(sort), 0) + 1 FROM folder_boards WHERE folder_id = $1))`,
+      [folderId, board.url, board.connectorId, board.name],
+    )
+  }
+
+  async removeFromFolder(folderId: string, url: string): Promise<void> {
+    await this.db.execute('DELETE FROM folder_boards WHERE folder_id = $1 AND url = $2', [folderId, url])
+  }
+
+  /** フォルダの中の板を、渡した URL の並びにする */
+  async reorderFolder(folderId: string, urls: string[]): Promise<void> {
+    await this.db.batch(urls.map((url, i) => ({ sql: 'UPDATE folder_boards SET sort = $1 WHERE folder_id = $2 AND url = $3', params: [i, folderId, url] })))
+  }
+
+  /** 板名が変わったとき、フォルダの中の名前も直す(お気に入りの renameFavorite と同じ) */
+  async renameFolderBoard(url: string, name: string): Promise<void> {
+    await this.db.execute('UPDATE folder_boards SET name = $1 WHERE url = $2', [name, url])
   }
 
   // ── 画像のアップロード履歴 ──

@@ -45,6 +45,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.TravelExplore
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.VerticalAlignTop
@@ -160,6 +161,7 @@ fun ThreadListScreen(vm: AppViewModel, page: Page.Threads, modifier: Modifier = 
     val thumbAllowed = when (vm.prefs.thumbMode) { ThumbMode.ALWAYS -> true; ThumbMode.WIFI -> wifi; ThumbMode.TAP, ThumbMode.NEVER -> false }
     var searching by page::searching
     var query by page::query
+    val listContext = androidx.compose.ui.platform.LocalContext.current
     var menu by remember { mutableStateOf(false) }
     val now = remember(page.threads) { System.currentTimeMillis() }
     val listState = page.listState
@@ -451,6 +453,24 @@ fun ThreadListScreen(vm: AppViewModel, page: Page.Threads, modifier: Modifier = 
                             onLongClick = { from -> Haptics.longPress(hapticView); menuFor = PeekTarget(t, from) },
                         ) { vm.openThread(t) }
                         HorizontalDivider(color = Palette.border)
+                    }
+                    // スレッド検索で打った言葉のまま、ほかで探す(この板で使える連携だけ。5ch の板なら「5ch 全体で探す」)
+                    val elsewhere = io.github.contentsview08.obb.bbs.Services.searchFor(page.board.url)
+                    if (query.isNotBlank() && elsewhere.isNotEmpty()) items(elsewhere, key = { "svc:" + it.id }, contentType = { 3 }) { svc ->
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).clip(RoundedCornerShape(10.dp))
+                                .border(1.dp, Palette.border, RoundedCornerShape(10.dp))
+                                .clickable {
+                                    val u = svc.searchUrl(query)
+                                    if (svc.open == io.github.contentsview08.obb.bbs.Services.Open.CAPTURE) vm.capturePage = u else openExternal(listContext, u, false)
+                                }
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Filled.TravelExplore, null, tint = Palette.accent, modifier = Modifier.size(22.dp))
+                            Text("「${query.trim()}」を${svc.label}", Modifier.weight(1f).padding(start = 12.dp), color = Palette.textStrong, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(svc.source, color = Palette.textMuted, fontSize = 11.sp)
+                        }
                     }
                 }
                     // 今どの辺かを見せるだけの細いバー。上下の帯に隠れない所に出す

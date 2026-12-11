@@ -903,7 +903,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val hist = db.history()
         history = hist
         favThreads = db.favoriteThreads()
-        for (p in stack) if (p is Page.Threads) p.states = db.threadStates(p.board.url)
+        for (p in stack.filterIsInstance<Page.Threads>()) p.states = db.threadStates(p.board.url)
         // 板の URL の書き方の揺れ(http・https、5ch.net・5ch.io)をそろえて比べる
         fun idOf(boardUrl: String, key: String) = "${io.github.contentsview08.obb.sync.normalizeBoardUrl(boardUrl) ?: boardUrl}\t$key"
         val gone = dropped.map { idOf(it.boardUrl, it.key) }.toSet()
@@ -1035,7 +1035,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         settingsOpen = false
         unreadOpen = false
         skinOpen = false
-        for (p in stack) flushRead(p)
+        for (p in stack.toList()) flushRead(p)
         navDir = 0
         stack.clear()
         stack.add(page)
@@ -1933,7 +1933,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         page.readNo = no
         // 開いている一覧(板のスレ一覧・未読のスレ)の既読も合わせる。古いままだと「次の未読スレへ」が読み終えたスレへ戻ってループする
         val t = page.summary
-        for (p in stack) if (p is Page.Threads && p.board.url == t.boardUrl) {
+        for (p in stack.filterIsInstance<Page.Threads>()) if (p.board.url == t.boardUrl) {
             val st = p.states[t.key]
             p.states = p.states + (t.key to (st?.copy(readNo = maxOf(st.readNo, no)) ?: ThreadState(no, page.index.posts.size)))
         }
@@ -2068,7 +2068,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             forgetPositions(list.map { it.id })
             if (list.any { it.id == forwardPage?.summary?.id }) forwardPage = null
             // スタックの下のスレ一覧も、既読の印を読み直す
-            for (p in stack) if (p is Page.Threads) p.states = db.threadStates(p.board.url)
+            for (p in stack.filterIsInstance<Page.Threads>()) p.states = db.threadStates(p.board.url)
             reloadSide()
             toast = "${list.size} 件のログを削除しました"
         }
@@ -2163,7 +2163,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             // 消したスレを「進む」で開き直さない
             forwardPage = null
             // メニューの閲覧履歴とスレ一覧の未読の印から、消したスレをすぐ外す
-            for (p in stack) if (p is Page.Threads) p.states = db.threadStates(p.board.url)
+            for (p in stack.filterIsInstance<Page.Threads>()) p.states = db.threadStates(p.board.url)
             reloadSide()
             toast = "ログを削除しました"
         }

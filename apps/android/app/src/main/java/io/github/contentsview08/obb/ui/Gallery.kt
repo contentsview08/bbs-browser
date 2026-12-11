@@ -49,7 +49,9 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun GalleryPanel(images: List<String>, onOpen: (String) -> Unit, save: (List<String>) -> Unit, onDismiss: () -> Unit) {
     val view = androidx.compose.ui.platform.LocalView.current
-    var selected by remember(images) { mutableStateOf<Set<Int>>(emptySet()) }
+    // 選んだものは URL で持つ(更新・実況で一覧が伸び縮みしても、選んだ画像がずれたり消えたりしない)
+    var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val imagesNow by androidx.compose.runtime.rememberUpdatedState(images)
     val selecting = selected.isNotEmpty()
     val grid = rememberLazyGridState()
 
@@ -58,7 +60,7 @@ fun GalleryPanel(images: List<String>, onOpen: (String) -> Unit, save: (List<Str
         p.x >= item.offset.x && p.x < item.offset.x + item.size.width && p.y >= item.offset.y && p.y < item.offset.y + item.size.height
     }?.index
 
-    CenterPanel(if (selecting) "${selected.size} 枚を選択中" else "このスレの画像(${images.size})", { if (selecting) selected = emptySet() else onDismiss() }) {
+    CenterPanel(if (selecting) "${images.filter { it in selected }.distinct().size} 枚を選択中" else "このスレの画像(${images.size})", { if (selecting) selected = emptySet() else onDismiss() }) {
         if (images.isEmpty()) { Hint("画像はありません"); return@CenterPanel }
         @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
         androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -71,9 +73,9 @@ fun GalleryPanel(images: List<String>, onOpen: (String) -> Unit, save: (List<Str
             )
             if (selecting) {
                 // 一覧が短くなった(更新・NG)ときに、もうない番号を引かない
-                val picked = selected.filter { it < images.size }.sorted().map { images[it] }
+                val picked = images.filter { it in selected }.distinct()
                 btn("保存(${picked.size})", strong = true) { save(picked); selected = emptySet() }
-                btn("全部を選ぶ") { selected = images.indices.toSet() }
+                btn("全部を選ぶ") { selected = images.toSet() }
                 btn("やめる") { selected = emptySet() }
             } else {
                 btn("全部保存(${images.size} 枚)") { save(images) }
@@ -84,36 +86,40 @@ fun GalleryPanel(images: List<String>, onOpen: (String) -> Unit, save: (List<Str
         // なぞって選ぶ: 長押しした画像を起点に、指のある画像までの範囲を、長押しした画像を選んだか外したかに合わせて入れる・外す
         var anchor by remember { mutableStateOf(-1) }
         var adding by remember { mutableStateOf(true) }
-        var base by remember { mutableStateOf<Set<Int>>(emptySet()) }
+        var base by remember { mutableStateOf<Set<String>>(emptySet()) }
         LazyVerticalGrid(
             GridCells.Fixed(3), Modifier.fillMaxWidth().heightIn(max = 560.dp)
-                .pointerInput(images) {
+                // 一覧が伸びてもなぞっている途中の操作を切らないよう、鍵は付けず、いまの一覧は imagesNow から読む
+                .pointerInput(Unit) {
                     detectDragGesturesAfterLongPress(
                         onDragStart = { p ->
                             val i = indexAt(p) ?: return@detectDragGesturesAfterLongPress
                             Haptics.longPress(view)
+                            val u = imagesNow.getOrNull(i) ?: return@detectDragGesturesAfterLongPress
                             anchor = i
                             base = selected
-                            adding = i !in selected
-                            selected = if (adding) selected + i else selected - i
+                            adding = u !in selected
+                            selected = if (adding) selected + u else selected - u
                         },
                         onDragEnd = { anchor = -1 }, onDragCancel = { anchor = -1 },
                     ) { change, _ ->
                         if (anchor < 0) return@detectDragGesturesAfterLongPress
                         val i = indexAt(change.position) ?: return@detectDragGesturesAfterLongPress
-                        val range = (minOf(anchor, i)..maxOf(anchor, i)).toSet()
+                        val list = imagesNow
+                        val range = (minOf(anchor, i)..maxOf(anchor, i)).mapNotNull { list.getOrNull(it) }.toSet()
                         val next = if (adding) base + range else base - range
                         if (next != selected) { selected = next; Haptics.tick(view) }
                     }
                 },
             state = grid, contentPadding = PaddingValues(8.dp),
         ) {
-            itemsIndexed(images) { i, url ->
-                val on = i in selected
+            // 同じ画像を何度も貼ったスレでは同じ URL が並ぶので、鍵は番目と URL の組
+            itemsIndexed(images, key = { i, u -> "$i:$u" }) { _, url ->
+                val on = url in selected
                 Box(
                     Modifier.padding(3.dp).aspectRatio(1f).clip(RoundedCornerShape(4.dp)).background(Palette.surface2)
-                        .pointerInput(i, selecting) {
-                            detectTapGestures { if (selecting) selected = if (i in selected) selected - i else selected + i else onOpen(url) }
+                        .pointerInput(url, selecting) {
+                            detectTapGestures { if (selecting) selected = if (url in selected) selected - url else selected + url else onOpen(url) }
                         },
                 ) {
                     StoredImage(url, Modifier.matchParentSize().padding(if (on) 8.dp else 0.dp).clip(RoundedCornerShape(4.dp)))

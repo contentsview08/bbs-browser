@@ -82,13 +82,31 @@ fun DrawerContent(vm: AppViewModel) {
     // 項目の並びと、隠すもの・下に固定するもの(設定 → ボタンの配置 → 左のメニュー)
     val hidden = p.drawerHidden.split(',').toSet()
     val pinned = p.drawerPinned.split(',').toSet()
-    val keys = io.github.contentsview08.obb.data.drawerKeys(p.drawerOrder).filter { it !in hidden }
+    val keys = io.github.contentsview08.obb.data.drawerKeys(p.drawerOrder, vm.folders.map { it.id }).filter { it !in hidden }
     val scrolled = keys.filter { it !in pinned }
     val fixed = keys.filter { it in pinned }
 
     /** 1 つの項目。お気に入り板だけは開閉する段 */
     @Composable
     fun item(k: String) {
+        // 自分で作ったフォルダ(項目の 1 つ。並び・固定・隠すは設定 → ボタンの配置 → 左のメニュー)。押すと開け閉め、長押しで名前を変える・消す
+        if (k.startsWith(io.github.contentsview08.obb.data.FOLDER_KEY_PREFIX)) {
+            val f = vm.folders.firstOrNull { it.id == k.removePrefix(io.github.contentsview08.obb.data.FOLDER_KEY_PREFIX) } ?: return
+            val closed = p.closedFolders.split(',').toSet()
+            val open = f.id !in closed
+            DrawerRow(
+                Icons.Filled.Folder, f.name, Palette.textMuted, trailing = if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                onLongClick = { folderMenu = f.id },
+            ) { p.closedFolders = (if (open) closed + f.id else closed - f.id).filter { it.isNotEmpty() }.joinToString(",") }
+            if (open) {
+                ReorderableColumn(f.boards, { it.url }, { from, to -> vm.moveInFolder(f.id, from, to) }, longPress = true) { b, handle, _ ->
+                    val active = current is Page.Threads && current.board.url == b.url
+                    Box(handle) { DrawerRow(Icons.Filled.Forum, boardUrl = b.url, label = vm.prefs.boardMeta[b.url]?.alias ?: b.name, tint = Palette.textMuted, sub = true, active = active) { vm.openBoard(b) } }
+                }
+                if (f.boards.isEmpty()) Text("板のメニューの「フォルダに入れる」から足せます", Modifier.padding(start = 28.dp, top = 2.dp, bottom = 6.dp), color = Palette.textMuted, fontSize = 12.sp)
+            }
+            return
+        }
         when (k) {
             "favboards" -> {
                 // 長押しで「フォルダを作る」
@@ -100,22 +118,6 @@ fun DrawerContent(vm: AppViewModel) {
                         Box(handle) { DrawerRow(Icons.Filled.Forum, boardUrl = b.url, label = vm.prefs.boardMeta[b.url]?.alias ?: b.name, tint = Palette.textMuted, sub = true, active = active) { vm.openBoard(b) } }
                     }
                     DrawerRow(Icons.Filled.Add, "板を追加", Palette.textMuted, sub = true, muted = true) { vm.openRoot(Page.Boards()) }
-                }
-                // 自分で作ったフォルダ(お気に入りのすぐ下)。押すと開け閉め、長押しで名前を変える・消す
-                val closed = p.closedFolders.split(',').toSet()
-                for (f in vm.folders) {
-                    val open = f.id !in closed
-                    DrawerRow(
-                        Icons.Filled.Folder, f.name, Palette.textMuted, trailing = if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                        onLongClick = { folderMenu = f.id },
-                    ) { p.closedFolders = (if (open) closed + f.id else closed - f.id).filter { it.isNotEmpty() }.joinToString(",") }
-                    if (open) {
-                        ReorderableColumn(f.boards, { it.url }, { from, to -> vm.moveInFolder(f.id, from, to) }, longPress = true) { b, handle, _ ->
-                            val active = current is Page.Threads && current.board.url == b.url
-                            Box(handle) { DrawerRow(Icons.Filled.Forum, boardUrl = b.url, label = vm.prefs.boardMeta[b.url]?.alias ?: b.name, tint = Palette.textMuted, sub = true, active = active) { vm.openBoard(b) } }
-                        }
-                        if (f.boards.isEmpty()) Text("板のメニューの「フォルダに入れる」から足せます", Modifier.padding(start = 28.dp, top = 2.dp, bottom = 6.dp), color = Palette.textMuted, fontSize = 12.sp)
-                    }
                 }
             }
             "fav", "history", "posts", "unread", "uploads" -> {

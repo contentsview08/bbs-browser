@@ -35,6 +35,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.AccountCircle
@@ -113,7 +116,7 @@ import io.github.contentsview08.obb.data.spdxLinks
 private val TITLES = mapOf(
     "theme" to "スキンと配色", "text" to "文字", "list" to "スレ一覧", "thread" to "スレ表示", "media" to "画像と動画",
     "write" to "書き込み", "gestures" to "ジェスチャー", "bars" to "ボタンの配置", "bars_thread" to "スレッド表示画面", "bars_list" to "スレッド一覧画面", "drawer" to "左のメニュー", "bars_history" to "履歴画面", "behavior" to "スクロールと更新", "notify" to "通知", "ng" to "NG", "nglist" to "NG の一覧", "kwlist" to "キーワードの一覧",
-    "sites" to "お気に入り板", "menus" to "BBS メニュー", "accounts" to "掲示板ごとの設定", "history" to "履歴", "backup" to "バックアップ", "about" to "このアプリについて", "custom" to "配色を編集", "skin" to "スキンを編集", "licenses" to "使っているソフトウェア", "sync" to io.github.contentsview08.obb.sync.SyncText.LABELS.getValue("section"),
+    "sites" to "板の登録", "menus" to "BBS メニュー", "accounts" to "掲示板ごとの設定", "history" to "履歴", "backup" to "バックアップ", "about" to "このアプリについて", "custom" to "配色を編集", "skin" to "スキンを編集", "licenses" to "使っているソフトウェア", "sync" to io.github.contentsview08.obb.sync.SyncText.LABELS.getValue("section"),
 )
 
 /** 詳しい設定も出すか(設定の「詳しい設定を出す」か、検索から開いたとき) */
@@ -319,7 +322,7 @@ private fun SettingsTop(vm: AppViewModel, openFromSearch: (String) -> Unit, open
         NavRow(Icons.Filled.Block, Color(0xFFEF4444), "NG", value = "${p.ngRules.size} 件") { open("ng") }
     }
     Group("板") {
-        NavRow(Icons.Filled.Star, Color(0xFF14B8A6), "お気に入り板", value = "${vm.favorites.size} 板") { open("sites") }
+        NavRow(Icons.Filled.Folder, Color(0xFF14B8A6), "板の登録", value = "${vm.favorites.size} 板" + (if (vm.folders.isNotEmpty()) "・${vm.folders.size} フォルダ" else "")) { open("sites") }
         NavRow(Icons.Filled.Dns, Color(0xFF0E7490), "BBS メニュー", desc = "板一覧を取る掲示板") { vm.reloadSites(); open("menus") }
         NavRow(Icons.Filled.TravelExplore, Color(0xFF0891B2), "板を探す", desc = "BBS メニューから板を選ぶ") { vm.openRoot(Page.Boards()) }
         NavRow(Icons.Filled.Tune, Color(0xFF7C3AED), "掲示板ごとの設定", desc = "サイトごと・板ごとに変えたいもの") { open("accounts") }
@@ -1267,10 +1270,11 @@ fun NgEditSheet(
 @Composable
 private fun SitesPage(vm: AppViewModel, menus: Boolean) {
     var adding by remember { mutableStateOf(false) }
+    var creatingFolder by remember { mutableStateOf(false) }
     /** 設定を開いている板(URL と板名) */
     var editingBoard by remember { mutableStateOf<Pair<String, String>?>(null) }
     editingBoard?.let { (url, name) -> BoardMetaSheet(vm, url, name) { editingBoard = null } }
-    if (!menus) Group("お気に入り板", note = "左のメニューに出る順です。≡ を掴んで並べ替えます(左のメニューでも、長押しして動かせます)。⚙ でその板だけの設定(別名・名前欄・名無しの扱い)") {
+    if (!menus) Group("お気に入り", note = "左のメニューの「お気に入り板」に出る順です。≡ を掴んで並べ替えます(左のメニューでも、長押しして動かせます)。⚙ でその板だけの設定(別名・名前欄・名無しの扱い)") {
         if (vm.favorites.isEmpty()) Text("お気に入り板はありません(板を探す・スレ一覧の ︙ から足せます)", Modifier.padding(16.dp), color = Palette.textMuted, fontSize = 14.sp)
         ReorderableColumn(vm.favorites, { it.url }, { from, to -> vm.moveFavorite(from, to) }) { b, handle, _ ->
             Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1285,6 +1289,13 @@ private fun SitesPage(vm: AppViewModel, menus: Boolean) {
                 DragHandleIcon(handle)
             }
         }
+    }
+    if (!menus) {
+        for ((i, f) in vm.folders.withIndex()) FolderGroup(vm, f, i, onEditBoard = { editingBoard = it })
+        Group("フォルダを作る", note = "お気に入りのほかに、板をまとめるフォルダを作れます。1 つの板をいくつのフォルダにも入れられます。左のメニューでの並び・下に固定・出さないは「ボタンの配置 → 左のメニュー」で決めます") {
+            ActionRow("フォルダを作る", Icons.Filled.CreateNewFolder) { creatingFolder = true }
+        }
+        if (creatingFolder) FolderNameDialog("フォルダを作る", "", "作る", { vm.createFolder(it) }) { creatingFolder = false }
     }
     if (menus) Group("サイト(BBS メニュー)", note = "「板を探す」で板を選べる掲示板です。bbsmenu.json か bbsmenu.html の URL を足せます。hono-bbs はサイトの URL(https://red-edge.net など)") {
         for ((url, name) in vm.sites) {
@@ -1949,10 +1960,11 @@ internal fun NavRowPublic(icon: ImageVector, color: Color, label: String, desc: 
 @Composable
 private fun DrawerItemsPage(vm: AppViewModel) {
     val p = vm.prefs
-    val keys = io.github.contentsview08.obb.data.drawerKeys(p.drawerOrder)
+    val keys = io.github.contentsview08.obb.data.drawerKeys(p.drawerOrder, vm.folders.map { it.id })
     val hidden = p.drawerHidden.split(',').filter { it.isNotEmpty() }.toSet()
     val pinned = p.drawerPinned.split(',').filter { it.isNotEmpty() }.toSet()
-    val names = io.github.contentsview08.obb.data.DRAWER_ITEMS.toMap()
+    // 自分で作った板のフォルダも、ほかの項目と同じに並べ替え・固定・隠すができる
+    val names = io.github.contentsview08.obb.data.DRAWER_ITEMS.toMap() + vm.folders.associate { (io.github.contentsview08.obb.data.FOLDER_KEY_PREFIX + it.id) to "フォルダ: ${it.name}" }
     PageLead("左のメニューに出す項目と並びを決めます。掴んで動かすと並べ替え、ピンを押すと下(設定のすぐ上)に固定します(お気に入り板が増えても隠れません)。設定はいつも一番下です")
     Group("項目") {
         ReorderableColumn(keys, { it }, { from, to ->
@@ -1983,4 +1995,40 @@ private fun formatBytes(bytes: Long): String = when {
     bytes < 1024 * 1024 -> "%.1f KB".format(bytes / 1024.0)
     bytes < 1024L * 1024 * 1024 -> "%.1f MB".format(bytes / 1024.0 / 1024)
     else -> "%.2f GB".format(bytes / 1024.0 / 1024 / 1024)
+}
+
+/** 板の登録の、自分で作ったフォルダ 1 つ: 名前を変える・上下に動かす・消す、中の板の並べ替え・外す・板の設定、お気に入りの板から入れる */
+@Composable
+private fun FolderGroup(vm: AppViewModel, f: io.github.contentsview08.obb.data.BoardFolder, index: Int, onEditBoard: (Pair<String, String>) -> Unit) {
+    var renaming by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    var adding by remember { mutableStateOf(false) }
+    Group("フォルダ: ${f.name}") {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { renaming = true }) { Text("名前を変える", color = Palette.accent) }
+            IconButton(enabled = index > 0, onClick = { vm.moveFolder(index, index - 1) }) { Icon(Icons.Filled.ArrowUpward, "上へ", tint = Palette.textMuted) }
+            IconButton(enabled = index < vm.folders.size - 1, onClick = { vm.moveFolder(index, index + 1) }) { Icon(Icons.Filled.ArrowDownward, "下へ", tint = Palette.textMuted) }
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = { deleting = true }) { Text("消す", color = Palette.markDanger) }
+        }
+        if (f.boards.isEmpty()) Text("まだありません(スレ一覧の ︙ の「フォルダに入れる」か、下から入れられます)", Modifier.padding(16.dp), color = Palette.textMuted, fontSize = 14.sp)
+        ReorderableColumn(f.boards, { it.url }, { from, to -> vm.moveInFolder(f.id, from, to) }) { b, handle, _ ->
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(vm.prefs.boardMeta[b.url]?.alias ?: b.name, color = Palette.textStrong, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(b.url.removePrefix("https://"), color = Palette.textMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                IconButton(onClick = { onEditBoard(b.url to b.name) }) {
+                    Icon(Icons.Filled.Tune, "この板の設定", tint = if (vm.prefs.boardMeta[b.url] != null) Palette.accent else Palette.textMuted)
+                }
+                IconButton(onClick = { vm.setInFolder(f.id, b, false) }) { Icon(Icons.Filled.Close, "このフォルダから外す", tint = Palette.textMuted) }
+                DragHandleIcon(handle)
+            }
+        }
+        val addable = vm.favorites.filter { b -> f.boards.none { it.url == b.url } }
+        if (addable.isNotEmpty()) ActionRow("お気に入りの板から入れる", Icons.Filled.Add) { adding = true }
+        if (adding) MenuSheet(listOf(addable.map { b -> MenuItem(vm.prefs.boardMeta[b.url]?.alias ?: b.name, Icons.Filled.Star) { vm.setInFolder(f.id, b, true) } }), at = MenuAt.Center) { adding = false }
+    }
+    if (renaming) FolderNameDialog("フォルダの名前を変える", f.name, "変える", { vm.renameFolder(f.id, it) }) { renaming = false }
+    if (deleting) FolderDeleteDialog(f.name, { vm.deleteFolder(f.id) }) { deleting = false }
 }

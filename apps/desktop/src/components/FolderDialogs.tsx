@@ -1,11 +1,13 @@
 // 板のフォルダの窓(スマホのアプリの ui/Folders.kt と同じ考え方)。
 // FolderPickDialog: 1 つの板を、どのフォルダに入れるかを選ぶ(お気に入りもフォルダの 1 つとして並べる。押すとすぐ入れる・出す)。ここでフォルダも作れる
 // FolderNameDialog: フォルダを作る・名前を変える
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Board } from '@bbs-browser/connectors'
 import type { BoardFolder } from '@bbs-browser/logstore'
 import { ManagerDialog } from './SettingParts'
 import { INPUT, BTN_PRIMARY } from './DialogParts'
+import { defaultFolder, rememberFolder, type FolderOp } from '../utils/folders'
+import { favoriteKey } from '../utils/favoriteBoards'
 
 /** フォルダの名前の長さの上限 */
 export const FOLDER_NAME_MAX = 40
@@ -21,6 +23,8 @@ export function FolderPickDialog(props: {
   /** フォルダを作って、この板を入れる */
   onCreate: (name: string) => void
   onClose: () => void
+  /** 上に出す知らせ(☆ で入れたとき「お気に入りに入れました」) */
+  notice?: string
 }) {
   const [name, setName] = useState('')
   const trimmed = name.trim().slice(0, FOLDER_NAME_MAX)
@@ -40,11 +44,19 @@ export function FolderPickDialog(props: {
   )
   return (
     <ManagerDialog title={`「${props.boardName}」を入れるフォルダ`} onClose={props.onClose} closeOnBackdrop>
+      {props.notice && <p className="mb-2 text-sm text-c-accent">{props.notice}。ほかのフォルダにも入れるなら選んでください</p>}
       <div className="-mx-2">
-        {row('fav', 'star', 'お気に入り', props.favorite, () => props.onToggleFavorite(!props.favorite))}
+        {row('fav', 'star', 'お気に入り', props.favorite, () => {
+          if (!props.favorite) rememberFolder('fav')
+          props.onToggleFavorite(!props.favorite)
+        })}
         {props.folders.map((f) => {
           const on = f.boards.some((b) => b.url === props.board.url)
-          return row(f.id, 'folder', f.name, on, () => props.onToggleFolder(f.id, !on))
+          return row(f.id, 'folder', f.name, on, () => {
+            // 入れた先を、次の ☆ の入れ先として覚える(Chrome のブックマークと同じ)
+            if (!on) rememberFolder(f.id)
+            props.onToggleFolder(f.id, !on)
+          })
         })}
       </div>
       <form
@@ -98,4 +110,48 @@ export function FolderNameDialog(props: { title: string; initial?: string; submi
       </form>
     </ManagerDialog>
   )
+}
+
+/**
+ * 板の ☆(Chrome のブックマークと同じ動き): どこにも入っていない板なら、前に選んだフォルダ(初めはお気に入り)にすぐ入れ、
+ * 入れる先を選び直す小窓を出す。どこかに入っている板なら、小窓だけを出す(外すのもここで)。
+ * isOn は ☆ を塗るか(お気に入りか、どれかのフォルダに入っている)
+ */
+export function useBoardStar(p: {
+  favorites: Board[]
+  folders: BoardFolder[]
+  onToggleFavorite: (b: Board, on: boolean) => void | Promise<void>
+  onFolderOp: (o: FolderOp | FolderOp[]) => void
+  nameOf: (b: Board) => string
+}): { star: (b: Board) => void; isOn: (url: string) => boolean; pick: (b: Board) => void; dialog: ReactNode } {
+  const [open, setOpen] = useState<{ board: Board; notice?: string }>()
+  const key = favoriteKey
+  const inFav = (url: string) => p.favorites.some((b) => key(b.url) === key(url))
+  const isOn = (url: string) => inFav(url) || p.folders.some((f) => f.boards.some((b) => key(b.url) === key(url)))
+  const star = (b: Board) => {
+    if (isOn(b.url)) return setOpen({ board: b })
+    const to = defaultFolder(p.folders)
+    if (to === 'fav') void p.onToggleFavorite(b, true)
+    else p.onFolderOp({ op: 'add', id: to, board: b })
+    setOpen({ board: b, notice: `${to === 'fav' ? 'お気に入り' : `フォルダ「${p.folders.find((f) => f.id === to)?.name}」`}に入れました` })
+  }
+  const b = open?.board
+  const dialog = b ? (
+    <FolderPickDialog
+      board={b}
+      boardName={p.nameOf(b)}
+      favorite={inFav(b.url)}
+      folders={p.folders}
+      notice={open.notice}
+      onToggleFavorite={(on) => void p.onToggleFavorite(b, on)}
+      onToggleFolder={(id, on) => p.onFolderOp(on ? { op: 'add', id, board: b } : { op: 'remove', id, url: b.url })}
+      onCreate={(name) => {
+        const id = crypto.randomUUID()
+        rememberFolder(id)
+        p.onFolderOp({ op: 'create', id, name, board: b })
+      }}
+      onClose={() => setOpen(undefined)}
+    />
+  ) : null
+  return { star, isOn, pick: (board) => setOpen({ board }), dialog }
 }

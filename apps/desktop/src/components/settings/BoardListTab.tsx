@@ -3,12 +3,14 @@ import type { Board, SiteConfig } from '@bbs-browser/connectors'
 import { ICON_BTN, INPUT } from '../DialogParts'
 import { type SettingsProps, Choice } from './common'
 import { SearchInput } from '../ClearButton'
-import { favoriteKey, favoriteKeys } from '../../utils/favoriteBoards'
+import { useBoardStar } from '../FolderDialogs'
 
 export function BoardListTab(props: {
   sites: SiteConfig[]
   initialSite?: string
   favorites: Board[]
+  folders: SettingsProps['folders']
+  onFolderOp: SettingsProps['onFolderOp']
   loadBoards: SettingsProps['loadBoards']
   onToggleFavorite: SettingsProps['onToggleFavorite']
   onOpenBoard: SettingsProps['onOpenBoard']
@@ -21,7 +23,8 @@ export function BoardListTab(props: {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string>()
   // 板一覧と同期で来た行は URL の書き方が違うことがあるので、同じ板の鍵で比べる
-  const favorites = useMemo(() => favoriteKeys(props.favorites), [props.favorites])
+  // ☆ は「お気に入りか、どれかのフォルダに入っている」。押すと前に選んだフォルダに入れ、入れる先を選び直す小窓を出す
+  const boardStar = useBoardStar({ favorites: props.favorites, folders: props.folders, onToggleFavorite: (b, on) => props.onToggleFavorite(b, on), onFolderOp: props.onFolderOp, nameOf: (b) => b.name })
 
   // 切り替えたあとに遅れて返った、前の BBS メニューの応答を捨てるための番号
   const loadSeq = useRef(0)
@@ -72,6 +75,7 @@ export function BoardListTab(props: {
 
   return (
     <div className="flex flex-col h-full min-h-0">
+      {boardStar.dialog}
       <div className="flex flex-wrap items-center gap-2 mb-3">
         <Choice
           value={siteUrl ?? ''}
@@ -107,15 +111,15 @@ export function BoardListTab(props: {
               </button>
               {open &&
                 list.map((b) => {
-                  const fav = favorites.has(favoriteKey(b.url))
+                  const fav = boardStar.isOn(b.url)
                   // ☆ は押した後の状態を渡す(見えている印から決め、見た目と結果をずらさない)。☆ 以外を押すと板を開く
                   return (
                     <div key={b.url} className="flex items-center pl-6 text-sm select-none hover:bg-c-surface2">
                       <button
                         type="button"
-                        onClick={() => props.onToggleFavorite(b, !fav)}
+                        onClick={() => boardStar.star(b)}
                         className={`shrink-0 w-9 h-9 flex items-center justify-center rounded ${fav ? 'text-mark-fav' : 'text-c-text-muted hover:text-mark-fav'}`}
-                        title={fav ? 'お気に入りから外す' : 'お気に入りに追加'}
+                        title={fav ? '入れる先を選び直す' : 'お気に入りに追加'}
                       >
                         <span className={`material-symbols-outlined text-[22px] leading-none ${fav ? 'fill' : ''}`}>star</span>
                       </button>

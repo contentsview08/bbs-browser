@@ -21,7 +21,8 @@ export interface SettingsProps {
   favorites: Board[]
   /** 自分で作った板のフォルダと、その操作(作る・名前を変える・消す・並べ替える・板を入れる/出す) */
   folders: BoardFolder[]
-  onFolderOp: (o: FolderOp) => void
+  /** 並べて渡したものは順に書く(入れてから並べ替える、など) */
+  onFolderOp: (o: FolderOp | FolderOp[]) => void
   sites: SiteConfig[]
   onAddFavoriteUrl: (url: string) => Promise<void>
   onRemoveFavorite: (url: string) => void
@@ -33,7 +34,8 @@ export interface SettingsProps {
   /** サイトごとの設定の一覧を作る URL(取ってある板一覧・お気に入りのスレ・閲覧履歴の板) */
   loadSiteUrls?: () => Promise<string[]>
   /** on は押した後の状態。省くと今の状態を反転する */
-  onToggleFavorite: (board: Board, on?: boolean) => void
+  /** 書き終えたら終わる(続けて並べ替えるときに待つ) */
+  onToggleFavorite: (board: Board, on?: boolean) => void | Promise<void>
   /** 板一覧で押した板を開く(設定は閉じる) */
   onOpenBoard: (board: Board) => void
   /** サイトのアカウント(保存してあるもの)と、ログインの状態 */

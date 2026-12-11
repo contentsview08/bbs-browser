@@ -107,8 +107,8 @@ import { initFavicons } from './host/favicon'
 import { initOgp } from './host/ogp'
 import { KEY_ACTIONS, modalOpen, actionFor, keyEventsOf, keyString, resolveKeymap, type KeyAction } from './utils/keymap'
 import ConfirmDialog from './components/ConfirmDialog'
-import { FolderNameDialog, FolderPickDialog } from './components/FolderDialogs'
-import { applyFolderOp, FOLDERS_CHANGED, writeFolderOp, type FolderOp } from './utils/folders'
+import { FolderNameDialog, useBoardStar } from './components/FolderDialogs'
+import { applyFolderOp, FOLDERS_CHANGED, withFolderOrder, writeFolderOp, type FolderOp } from './utils/folders'
 import { findNextThreads, nextUnreadThread } from './utils/nextThread'
 import { favIncreases } from './utils/watch'
 import { LIST_REFRESH_COOLDOWN_MS, REFRESH_COOLDOWN_MS } from './utils/cooldown'
@@ -2489,15 +2489,18 @@ export default function App() {
 
   // ── 板のフォルダ ──
   /** 板を入れるフォルダを選ぶ窓・フォルダを作る/名前を変える窓・消す確かめ */
-  const [folderPick, setFolderPick] = useState<Board>()
   const [folderName, setFolderName] = useState<{ folder?: BoardFolder; addBoard?: Board }>()
   const [folderDelete, setFolderDelete] = useState<BoardFolder>()
   /** 先に画面を変えてから DB に書き、書いたら DB から読み直して(ずれを残さない)、設定の窓にも知らせる */
-  const folderOp = (o: FolderOp) => {
+  const folderOp = (o: FolderOp | FolderOp[]) => {
     if (!store) return
-    setFolders((list) => applyFolderOp(list, o))
+    const ops = Array.isArray(o) ? o : [o]
+    setFolders((list) => ops.reduce(applyFolderOp, list))
+    // フォルダの順を変えたら、左のメニューの並びのフォルダも同じ順に
+    for (const x of ops) if (x.op === 'reorderFolders') updateSetting('sidebarOrder', withFolderOrder(sidebarKeys(settingsRef.current.sidebarOrder, folders.map((f) => f.id)), x.ids))
     void run(null, async () => {
-      await writeFolderOp(store, o)
+      // 順に書く(入れてから並べ替える、など。並べて走らせると、並べ替えが先に終わって順がずれる)
+      for (const x of ops) await writeFolderOp(store, x)
       setFolders(await store.listFolders())
       void broadcast(FOLDERS_CHANGED, null)
     })
@@ -2507,6 +2510,14 @@ export default function App() {
   const reorderFolder = (id: string, urls: string[]) => folderOp({ op: 'reorder', id, urls })
   const renameFolder = (id: string, name: string) => folderOp({ op: 'rename', id, name })
   const deleteFolder = (id: string) => folderOp({ op: 'delete', id })
+  /** 板の ☆(押すと前に選んだフォルダにすぐ入れ、入れる先を選び直す小窓を出す) */
+  const boardStar = useBoardStar({
+    favorites: favorites ?? [],
+    folders,
+    onToggleFavorite: (b, on) => toggleFavorite(b, on),
+    onFolderOp: folderOp,
+    nameOf: (b) => settingsRef.current.boardMeta[b.url]?.alias || b.name,
+  })
 
   const addFavoriteUrl = async (url: string) => {
     if (!store) return
@@ -3188,7 +3199,7 @@ export default function App() {
   const settingsProps = () => ({
     loadBoards,
     loadSiteUrls,
-    onToggleFavorite: (b: Board, on?: boolean) => void toggleFavorite(b, on),
+    onToggleFavorite: (b: Board, on?: boolean) => toggleFavorite(b, on),
     onOpenBoard: (b: Board) => {
       setSettingsTab(undefined)
       void openBoard(b)
@@ -3323,7 +3334,7 @@ export default function App() {
           const b = folders.find((f) => f.id === id)?.boards.find((x) => x.url === url)
           if (b) toggleInFolder(id, b, false)
         }}
-        onPickFolders={setFolderPick}
+        onPickFolders={boardStar.pick}
         onCreateFolder={() => setFolderName({})}
         onRenameFolder={(f) => setFolderName({ folder: f })}
         onDeleteFolder={setFolderDelete}
@@ -3447,8 +3458,7 @@ export default function App() {
           busyText={history && historyProgress ? `${historyProgress.done}/${historyProgress.total} 板` : undefined}
           isNg={isNgThread}
           // 板の操作(お気に入り板の ☆・板の URL・新着の印・キーワード・スレ立て)は、板を出しているときだけ。「履歴」では一切出さない
-          favorite={!history && board ? { active: isFavorite, onToggle: () => toggleFavorite(board) } : undefined}
-          onPickFolders={!history && board ? () => setFolderPick(board) : undefined}
+          favorite={!history && board ? { active: boardStar.isOn(board.url), onToggle: () => boardStar.star(board) } : undefined}
           boardUrl={!history ? board?.url : undefined}
           onOpenExternal={(url) => void openUrl(url)}
           onClearCookies={clearBoardCookies}
@@ -3677,18 +3687,7 @@ export default function App() {
           }}
         />
       )}
-      {folderPick && (
-        <FolderPickDialog
-          board={folderPick}
-          boardName={settings.boardMeta[folderPick.url]?.alias || folderPick.name}
-          favorite={isFavoriteIn(favorites ?? [], folderPick.url)}
-          folders={folders}
-          onToggleFavorite={(on) => void toggleFavorite(folderPick, on)}
-          onToggleFolder={(id, on) => toggleInFolder(id, folderPick, on)}
-          onCreate={(name) => createFolder(name, folderPick)}
-          onClose={() => setFolderPick(undefined)}
-        />
-      )}
+      {boardStar.dialog}
       {folderName && (
         <FolderNameDialog
           title={folderName.folder ? 'フォルダの名前を変える' : 'フォルダを作る'}

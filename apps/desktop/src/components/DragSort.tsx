@@ -39,7 +39,7 @@ export function DragHandle(props: { handle: HandleProps }) {
   )
 }
 
-interface ZoneDef<Z extends string> {
+export interface ZoneDef<Z extends string> {
   key: Z
   title: string
   note?: string
@@ -248,6 +248,10 @@ export function DragZones<Z extends string>(props: {
    * 組に入っていない箱は、そのまま並ぶ
    */
   bars?: { title: string; zones: Z[]; between?: string }[]
+  /** 箱の見出しを自分で描く(名前を変える・消すボタンなど)。なければ title と note */
+  header?: (zone: ZoneDef<Z>) => ReactNode
+  /** 空の箱に出す文。なければ「ここに動かすと、〇〇に置きます」 */
+  emptyText?: (zone: ZoneDef<Z>) => string
 }) {
   const d = useDragSort(props.zones, (id, zone, index) => {
     // 元の箱の元の位置に戻しただけなら、何もしない
@@ -259,17 +263,21 @@ export function DragZones<Z extends string>(props: {
   const inBars = new Set(props.bars?.flatMap((b) => b.zones) ?? [])
   const box = (z: ZoneDef<Z>, titleClass: string) => (
     <div key={z.key}>
-      <p className={titleClass}>
-        {z.title}
-        {z.note && <span className="ml-2 font-normal">{z.note}</span>}
-      </p>
+      {props.header ? (
+        props.header(z)
+      ) : (
+        <p className={titleClass}>
+          {z.title}
+          {z.note && <span className="ml-2 font-normal">{z.note}</span>}
+        </p>
+      )}
       <div
         ref={d.boxRef(z.key)}
         className={`min-h-[44px] flex flex-col gap-1 p-1 rounded-lg border-2 border-dashed transition-colors ${
           d.drag?.zone === z.key ? 'border-c-accent bg-[var(--c-accent-wash)]' : 'border-c-border'
         }`}
       >
-        {z.items.length === 0 && <p className="py-2 text-center text-xs text-c-text-muted">ここに動かすと、{z.title}に置きます</p>}
+        {z.items.length === 0 && <p className="py-2 text-center text-xs text-c-text-muted">{props.emptyText?.(z) ?? `ここに動かすと、${z.title}に置きます`}</p>}
         {z.items.map((id) => (
           <div key={id} {...d.rowProps(id)}>
             {props.render(id, d.handleFor(id), d.drag?.id === id)}

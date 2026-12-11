@@ -703,3 +703,33 @@ describe('マイグレーション', () => {
     expect(registered).toEqual(files.map((f) => [Number(f.slice(0, 3)), f]))
   })
 })
+
+describe('板のフォルダ', () => {
+  const a = { connectorId: '2ch-compat', url: 'https://a.test/a/', name: 'あ' }
+  const b = { connectorId: '2ch-compat', url: 'https://a.test/b/', name: 'い' }
+  it('作る・入れる・並べ替える・外す・消す。1 つの板を複数のフォルダに入れられる', async () => {
+    await store.createFolder('f1', 'よく見る')
+    await store.createFolder('f2', '実況')
+    await store.addToFolder('f1', a)
+    await store.addToFolder('f1', b)
+    await store.addToFolder('f1', a)
+    await store.addToFolder('f2', a)
+    expect((await store.listFolders()).map((f) => [f.name, f.boards.map((x) => x.name)])).toEqual([
+      ['よく見る', ['あ', 'い']],
+      ['実況', ['あ']],
+    ])
+    await store.reorderFolder('f1', [b.url, a.url])
+    await store.reorderFolders(['f2', 'f1'])
+    await store.renameFolder('f2', 'じっきょう')
+    await store.renameFolderBoard(a.url, 'あああ')
+    expect((await store.listFolders()).map((f) => [f.name, f.boards.map((x) => x.name)])).toEqual([
+      ['じっきょう', ['あああ']],
+      ['よく見る', ['い', 'あああ']],
+    ])
+    await store.removeFromFolder('f1', b.url)
+    await store.removeFolder('f2')
+    expect((await store.listFolders()).map((f) => [f.id, f.boards.length])).toEqual([['f1', 1]])
+    // お気に入りには触れない
+    expect((await store.listFavorites()).map((x) => x.name)).toEqual(['エッヂ'])
+  })
+})

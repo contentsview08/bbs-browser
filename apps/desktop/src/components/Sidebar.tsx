@@ -8,6 +8,8 @@ import type { Board, ThreadSummary } from '@bbs-browser/connectors'
 import BoardIcon from './BoardIcon'
 import { useDragReorder } from '../hooks/useDragReorder'
 import type { BoardMeta, SidebarItemKey } from '../ui/settings'
+import type { BoardFolder } from '@bbs-browser/logstore'
+import { FloatingMenu, menuPosAt, wantsNativeMenu, type MenuItem, type MenuPos } from './PostMenu'
 
 interface Props {
   favorites: Board[]
@@ -16,6 +18,15 @@ interface Props {
   onToggleFavorite: (b: Board) => void
   /** お気に入り板を、渡した URL の並びにする */
   onReorderFavorites: (urls: string[]) => void
+  /** 自分で作った板のフォルダ(お気に入りの下に並べる) */
+  folders: BoardFolder[]
+  onReorderFolder: (folderId: string, urls: string[]) => void
+  onRemoveFromFolder: (folderId: string, url: string) => void
+  /** 板を入れるフォルダを選ぶ窓を開く */
+  onPickFolders: (b: Board) => void
+  onCreateFolder: () => void
+  onRenameFolder: (f: BoardFolder) => void
+  onDeleteFolder: (f: BoardFolder) => void
   historyActive: boolean
   /** 閲覧履歴の一覧(スレ一覧のところ)を開く */
   onOpenHistory: () => void
@@ -83,11 +94,13 @@ function Row(props: {
   trailing?: ReactNode
   /** アイコンの右上に出す数(新着など)。しまっていても見える */
   badge?: number
+  onContextMenu?: (e: React.MouseEvent) => void
 }) {
   return (
     <button
       type="button"
       onClick={props.onClick}
+      onContextMenu={props.onContextMenu}
       title={props.label}
       // 大項目(お気に入り板・お気に入りのスレ・閲覧履歴・設定)は、中の行(板・スレ)より大きく濃く
       className={`relative w-full h-11 flex items-center transition-colors text-c-text-strong ${props.active ? '' : 'hover:bg-c-surface2'}`}
@@ -152,6 +165,96 @@ function Chevron({ open }: { open: boolean }) {
   )
 }
 
+
+/** 板の行の並び(お気に入り板・フォルダの中)。つかんで上下に動かして並べ替える */
+function BoardRows(props: {
+  boards: Board[]
+  removeTitle: string
+  onRemove: (b: Board) => void
+  onReorder: (urls: string[]) => void
+  onContextMenu: (b: Board, e: React.MouseEvent) => void
+  rowH: number
+  icon: number
+  collapsed: boolean
+  nameOf: (b: Board) => string
+  activeBoardUrl?: string
+  boardMeta: Record<string, BoardMeta>
+  onOpenBoard: (b: Board) => void
+}) {
+  const { drag, justDragged, onDragMouseDown, shiftOf } = useDragReorder<string>('y', props.rowH, props.boards.length, (url, from, over) => {
+    const urls = props.boards.map((f) => f.url)
+    urls.splice(from, 1)
+    urls.splice(over, 0, url)
+    props.onReorder(urls)
+  })
+  return (
+    <>
+      {props.boards.map((b, i) => {
+                const active = b.url === props.activeBoardUrl
+                const dragging = drag?.key === b.url
+                return (
+                  <div
+                    key={b.url}
+                    onMouseDown={(e) => onDragMouseDown(e, b.url, i)}
+                    onContextMenu={(e) => props.onContextMenu(b, e)}
+                    onClick={() => {
+                      if (justDragged.current) {
+                        justDragged.current = false
+                        return
+                      }
+                      props.onOpenBoard(b)
+                    }}
+                    title={props.nameOf(b)}
+                    style={{
+                      height: props.rowH,
+                      transform: `translateY(${dragging ? drag.delta : shiftOf(i)}px)`,
+                      transition: dragging ? 'none' : 'transform 150ms ease-out',
+                    }}
+                    className={`group relative flex items-center cursor-pointer select-none transition-colors ${active ? '' : 'hover:bg-c-surface3'} ${
+                      dragging ? 'z-10 bg-c-surface2 shadow-lg' : ''
+                    }`}
+                  >
+                    {/* 選んでいる板の印。中身を押さないよう、重ねて描く(ファビコンが右へずれないように) */}
+                    {!dragging && <NavNotch on={active} />}
+                    {/* ファビコンは、しまったときのアイコンと同じ列に置く */}
+                    <span className="relative w-[64px] self-stretch flex-shrink-0 flex items-center justify-center overflow-hidden">
+                      {/* しまったときの小さな板名は、場所を取らずにファビコンの下に重ねる(縦に並べると、開いたときにファビコンが上にずれる) */}
+                      <span className={`flex items-center justify-center transition-transform duration-200 ${props.collapsed ? '-translate-y-2' : ''}`}>
+                        <BoardIcon boardUrl={b.url} override={props.boardMeta[b.url]?.icon} size={props.icon} />
+                      </span>
+                      {/* 文字の幅に縮む箱を列の幅までに抑えて真ん中に置く(幅いっぱいの箱で中央寄せにすると、長い名前は左右両側が切れる) */}
+                      <span className={`absolute inset-x-0 bottom-1 px-1 flex justify-center transition-opacity duration-200 ${props.collapsed ? 'opacity-100' : 'opacity-0'}`}>
+                        {/* 小さい字でも読めるよう、太字で、薄い色にしない(選んでいる板はいちばん濃く) */}
+                        <span className={`max-w-full truncate text-[10px] font-bold leading-tight ${active ? 'text-c-text-strong' : 'text-c-text-body'}`}>
+                          {props.nameOf(b)}
+                        </span>
+                      </span>
+                    </span>
+                    <span className={`relative flex-1 min-w-0 text-sm truncate ${active ? 'text-c-text-strong font-medium' : 'text-c-text-body'}`}>
+                      {props.nameOf(b)}
+                    </span>
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        props.onRemove(b)
+                      }}
+                      className="relative mr-2 p-0.5 flex-shrink-0 text-c-text-muted opacity-0 group-hover:opacity-100 hover:text-c-text-strong"
+                      title={props.removeTitle}
+                    >
+                      <span className="material-symbols-outlined text-base leading-none">close</span>
+                    </button>
+                  </div>
+                )
+      })}
+    </>
+  )
+}
+
+/** 閉じているフォルダの控え(localStorage) */
+const CLOSED_FOLDERS_KEY = 'obb.sidebar.closedFolders'
+
 /** しまっているときに、これだけマウスを乗せたら一時的に開く */
 const PEEK_DELAY_MS = 500
 
@@ -185,6 +288,25 @@ export default function Sidebar(props: Props) {
   }
   const [favoritesOpen, setFavoritesOpen] = useState(true)
   const [historyOpen, setHistoryOpen] = useState(false)
+  // 閉じているフォルダ(端末ごとに覚える。同期しない)
+  const [closedFolders, setClosedFolders] = useState<string[]>(() => {
+    try {
+      const v: unknown = JSON.parse(localStorage.getItem(CLOSED_FOLDERS_KEY) ?? '[]')
+      return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
+    } catch {
+      return []
+    }
+  })
+  const toggleFolder = (id: string) =>
+    setClosedFolders((list) => {
+      const next = list.includes(id) ? list.filter((x) => x !== id) : [...list, id]
+      try {
+        localStorage.setItem(CLOSED_FOLDERS_KEY, JSON.stringify(next))
+      } catch {
+        // 覚えられなくても開け閉めはできる
+      }
+      return next
+    })
   // 並びの上・下に、まだ続きがあるか(端をぼかして見せる)
   const navRef = useRef<HTMLElement>(null)
   const [more, setMore] = useState({ up: false, down: false })
@@ -204,7 +326,7 @@ export default function Sidebar(props: Props) {
     updateMore()
     return () => observer.disconnect()
     // 中の行が入れ替わるときだけ見直す。高さの変化は observer が知らせる
-  }, [favoritesOpen, historyOpen, !!props.onOpenUrl, !!props.onOpenUploads])
+  }, [favoritesOpen, historyOpen, !!props.onOpenUrl, !!props.onOpenUploads, props.folders.length, closedFolders.length])
   // しまっているときに、マウスを乗せて一時的に開いているか。開いている間は画面の上に重ねる(ほかを押しのけない)
   const [peek, setPeek] = useState(false)
   const peekTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -215,13 +337,22 @@ export default function Sidebar(props: Props) {
   /** ファビコンの大きさ。開閉で変えない */
   const ICON = 20
 
-  // ── お気に入り板の並べ替え(つかんで上下に動かす) ──
-  const { drag, justDragged, onDragMouseDown, shiftOf } = useDragReorder<string>('y', rowH, props.favorites.length, (url, from, over) => {
-    const urls = props.favorites.map((f) => f.url)
-    urls.splice(from, 1)
-    urls.splice(over, 0, url)
-    props.onReorderFavorites(urls)
-  })
+  // ── 板の行(お気に入り・フォルダで同じもの)──
+  const rowProps = { rowH, icon: ICON, collapsed, nameOf, activeBoardUrl: props.historyActive || props.favThreadsActive ? undefined : props.activeBoardUrl, boardMeta: props.boardMeta, onOpenBoard: props.onOpenBoard }
+  // 右クリックのメニュー
+  const [menu, setMenu] = useState<{ pos: MenuPos; items: MenuItem[] }>()
+  const openMenu = (e: React.MouseEvent, items: MenuItem[]) => {
+    if (wantsNativeMenu(e)) return
+    e.preventDefault()
+    setMenu({ pos: menuPosAt(e.clientX, e.clientY), items })
+  }
+  const boardMenu = (b: Board, e: React.MouseEvent, folder: BoardFolder | undefined) =>
+    openMenu(e, [
+      { label: 'フォルダに入れる…', icon: 'create_new_folder', onClick: () => props.onPickFolders(b) },
+      folder
+        ? { label: 'このフォルダから外す', icon: 'folder_off', onClick: () => props.onRemoveFromFolder(folder.id, b.url) }
+        : { label: 'お気に入りから外す', icon: 'star', onClick: () => props.onToggleFavorite(b) },
+    ])
   // 項目の並び・出さないもの・下に固定するもの(設定)。使えない項目(URL を開く・上げた画像・スレ検索の口がないとき)は出さない
   const available = (k: SidebarItemKey) => (k === 'url' ? !!props.onOpenUrl : k === 'uploads' ? !!props.onOpenUploads : k === 'search' ? !!props.onOpenFavSearch : true)
   const shownKeys = props.items.order.filter((k) => available(k) && !props.items.hidden.includes(k) && !props.items.pinned.includes(k))
@@ -236,68 +367,19 @@ export default function Sidebar(props: Props) {
             label="お気に入り板"
             filled={favoritesOpen}
             onClick={() => setFavoritesOpen((v) => !v)}
+            onContextMenu={(e) => openMenu(e, [{ label: 'フォルダを作る', icon: 'create_new_folder', onClick: props.onCreateFolder }])}
             trailing={<Chevron open={favoritesOpen} />}
           />
           {favoritesOpen && (
             <div className="menu-reveal pb-1">
-              {props.favorites.map((b, i) => {
-                const active = b.url === props.activeBoardUrl && !props.historyActive && !props.favThreadsActive
-                const dragging = drag?.key === b.url
-                return (
-                  <div
-                    key={b.url}
-                    onMouseDown={(e) => onDragMouseDown(e, b.url, i)}
-                    onClick={() => {
-                      if (justDragged.current) {
-                        justDragged.current = false
-                        return
-                      }
-                      props.onOpenBoard(b)
-                    }}
-                    title={nameOf(b)}
-                    style={{
-                      height: rowH,
-                      transform: `translateY(${dragging ? drag.delta : shiftOf(i)}px)`,
-                      transition: dragging ? 'none' : 'transform 150ms ease-out',
-                    }}
-                    className={`group relative flex items-center cursor-pointer select-none transition-colors ${active ? '' : 'hover:bg-c-surface3'} ${
-                      dragging ? 'z-10 bg-c-surface2 shadow-lg' : ''
-                    }`}
-                  >
-                    {/* 選んでいる板の印。中身を押さないよう、重ねて描く(ファビコンが右へずれないように) */}
-                    {!dragging && <NavNotch on={active} />}
-                    {/* ファビコンは、しまったときのアイコンと同じ列に置く */}
-                    <span className="relative w-[64px] self-stretch flex-shrink-0 flex items-center justify-center overflow-hidden">
-                      {/* しまったときの小さな板名は、場所を取らずにファビコンの下に重ねる(縦に並べると、開いたときにファビコンが上にずれる) */}
-                      <span className={`flex items-center justify-center transition-transform duration-200 ${collapsed ? '-translate-y-2' : ''}`}>
-                        <BoardIcon boardUrl={b.url} override={props.boardMeta[b.url]?.icon} size={ICON} />
-                      </span>
-                      {/* 文字の幅に縮む箱を列の幅までに抑えて真ん中に置く(幅いっぱいの箱で中央寄せにすると、長い名前は左右両側が切れる) */}
-                      <span className={`absolute inset-x-0 bottom-1 px-1 flex justify-center transition-opacity duration-200 ${collapsed ? 'opacity-100' : 'opacity-0'}`}>
-                        {/* 小さい字でも読めるよう、太字で、薄い色にしない(選んでいる板はいちばん濃く) */}
-                        <span className={`max-w-full truncate text-[10px] font-bold leading-tight ${active ? 'text-c-text-strong' : 'text-c-text-body'}`}>
-                          {nameOf(b)}
-                        </span>
-                      </span>
-                    </span>
-                    <span className={`relative flex-1 min-w-0 text-sm truncate ${active ? 'text-c-text-strong font-medium' : 'text-c-text-body'}`}>
-                      {nameOf(b)}
-                    </span>
-                    <button
-                      type="button"
-                      onMouseDown={(e) => e.stopPropagation()}
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        props.onToggleFavorite(b)
-                      }}
-                      className="relative mr-2 p-0.5 flex-shrink-0 text-c-text-muted opacity-0 group-hover:opacity-100 hover:text-c-text-strong"
-                      title="お気に入りから外す"
-                    >
-                      <span className="material-symbols-outlined text-base leading-none">close</span>
-                    </button>
-                  </div>
-                )
-              })}
+              <BoardRows
+                boards={props.favorites}
+                removeTitle="お気に入りから外す"
+                onRemove={(b) => props.onToggleFavorite(b)}
+                onReorder={props.onReorderFavorites}
+                onContextMenu={(b, e) => boardMenu(b, e, undefined)}
+                {...rowProps}
+              />
               <SmallRow
                 icon={<span className="material-symbols-outlined text-xl text-c-text-muted group-hover:text-c-accent">add</span>}
                 label="板を追加"
@@ -306,6 +388,40 @@ export default function Sidebar(props: Props) {
               />
             </div>
           )}
+          {/* 自分で作ったフォルダ(お気に入りのすぐ下に並べる) */}
+          {props.folders.map((f) => {
+            const open = !closedFolders.includes(f.id)
+            const items: MenuItem[] = [
+              { label: '名前を変える', icon: 'edit', onClick: () => props.onRenameFolder(f) },
+              { label: 'フォルダを作る', icon: 'create_new_folder', onClick: props.onCreateFolder },
+              { label: 'フォルダを消す', icon: 'delete', iconColor: 'var(--c-heat-very-hot)', onClick: () => props.onDeleteFolder(f) },
+            ]
+            return (
+              <Fragment key={f.id}>
+                <Row
+                  icon="folder"
+                  label={f.name}
+                  filled={open}
+                  onClick={() => toggleFolder(f.id)}
+                  onContextMenu={(e) => openMenu(e, items)}
+                  trailing={<Chevron open={open} />}
+                />
+                {open && (
+                  <div className="menu-reveal pb-1">
+                    <BoardRows
+                      boards={f.boards}
+                      removeTitle="このフォルダから外す"
+                      onRemove={(b) => props.onRemoveFromFolder(f.id, b.url)}
+                      onReorder={(urls) => props.onReorderFolder(f.id, urls)}
+                      onContextMenu={(b, e) => boardMenu(b, e, f)}
+                      {...rowProps}
+                    />
+                    {f.boards.length === 0 && <p className={`px-4 py-1 text-[12px] text-c-text-muted ${collapsed ? 'hidden' : ''}`}>板のメニューの「フォルダに入れる」から足せます</p>}
+                  </div>
+                )}
+              </Fragment>
+            )
+          })}
           </>
         )
       case 'fav':
@@ -438,6 +554,7 @@ export default function Sidebar(props: Props) {
         </div>
 
         <div className="py-1 border-t border-c-border">
+          {menu && <FloatingMenu pos={menu.pos} items={menu.items} onClose={() => setMenu(undefined)} />}
           {/* 下に固定した項目(お気に入り板が増えてスクロールしても隠れない) */}
           {pinnedKeys.map((k) => (
             <Fragment key={k}>{itemNode(k)}</Fragment>

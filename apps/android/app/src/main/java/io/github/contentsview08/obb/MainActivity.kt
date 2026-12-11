@@ -295,6 +295,8 @@ class MainActivity : ComponentActivity() {
                             // はじめの設定(初めて開いたとき・設定の「はじめの設定をもう一度」)。設定より上に重ねる
                             io.github.contentsview08.obb.ui.SetupPanel(vm)
                             io.github.contentsview08.obb.ui.QuickAccess(vm)
+                            // 検索の窓(外部の検索サイト。スレを押したらアプリで開く)
+                            vm.capturePage?.let { u -> io.github.contentsview08.obb.ui.CaptureBrowser(vm, u) { vm.capturePage = null } }
                             // 板を入れるフォルダを選ぶ窓(☆・左のメニュー・板の登録から。どの画面の上にも出す)
                             vm.folderPick?.let { b -> io.github.contentsview08.obb.ui.FolderPickPanel(vm, b) { vm.folderPick = null; vm.folderPickNotice = null } }
                             // 一瞬出す知らせ

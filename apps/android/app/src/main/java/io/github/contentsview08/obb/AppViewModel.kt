@@ -455,6 +455,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     /** 板を入れるフォルダを選ぶ窓を出している板 */
     var folderPick by mutableStateOf<Board?>(null)
+    /** 検索の窓で開いているページ(連携。外部の検索サイトの結果のスレ・板を押したらアプリで開く) */
+    var capturePage by mutableStateOf<String?>(null)
     /** その窓の上に出す知らせ(☆ で入れたとき「お気に入りに入れました」) */
     var folderPickNotice by mutableStateOf<String?>(null)
     var boards by mutableStateOf<List<Board>>(emptyList())

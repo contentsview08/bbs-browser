@@ -277,3 +277,14 @@ describe('書き込みの確認画面の送り先と項目', async () => {
     expect(confirmFields({ bbs: 'a' }, { subject: 'x' })).toEqual({ bbs: 'a' })
   })
 })
+
+describe('dat のリダイレクト', () => {
+  it('同じホスト・同じパスへの移動だけたどる', async () => {
+    const { datMovedTo } = await import('../src/twoch/connector')
+    const u = 'http://eagle.5ch.net/livejupiter/dat/1.dat'
+    expect(datMovedTo(u, 301, 'https://eagle.5ch.net/livejupiter/dat/1.dat')).toBe('https://eagle.5ch.net/livejupiter/dat/1.dat')
+    expect(datMovedTo(u, 302, 'https://eagle.5ch.net/livejupiter/dat/1.dat')).toBeUndefined()
+    expect(datMovedTo(u, 301, 'https://other.example/livejupiter/dat/1.dat')).toBeUndefined()
+    expect(datMovedTo(u, 308, '/livejupiter/kako/1.html')).toBeUndefined()
+  })
+})

@@ -1307,6 +1307,8 @@ export function useSettings(store: LogStore | undefined, opts: { font?: boolean 
     const remote = (e: Event) => {
       const patch = (e as CustomEvent<Partial<AppSettings>>).detail
       if (patch.ngRules) ngNow.current = withPendingNg(patch.ngRules)
+      // 同期が DB に書いた項目は、こちらの保存待ちの古い値で上書きしない(画面は同期の値なのに DB だけ古い値になった)。NG は差分で重ねるので別
+      for (const k of Object.keys(patch) as (keyof AppSettings)[]) if (k !== 'ngRules') pendingWrites.current.delete(k)
       setSettings((s) => ({ ...s, ...patch, ...(patch.ngRules && { ngRules: ngNow.current }) }))
     }
     window.addEventListener(REMOTE_SETTINGS_EVENT, remote)

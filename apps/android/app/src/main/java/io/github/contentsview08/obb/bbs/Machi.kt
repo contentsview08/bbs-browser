@@ -180,7 +180,7 @@ object Machi {
 
     /**
      * write.cgi の応答。題が ERROR で始まれば失敗。題に ERROR・エラー があっても、書き込みフォームがあればスレタイの一部とみなす(失敗にすると送り直して二重になる)。
-     * 「書きこみました」か、スレのページ(name="posting" の書き込みフォーム・read.cgi のリンク)なら成功。それ以外は失敗(本文の頭を理由に)
+     * 「書きこみました」か、スレのページ(name="posting" の書き込みフォーム)なら成功。read.cgi のリンクだけなら、失敗らしい言葉がないときに成功。それ以外は失敗(本文の頭を理由に)
      */
     private fun parseWrite(html: String): PostResult {
         val title = htmlToText(Regex("<title>([\\s\\S]*?)</title>", RegexOption.IGNORE_CASE).find(html)?.groupValues?.get(1) ?: "").trim()
@@ -192,7 +192,9 @@ object Machi {
         if (Regex("^\\s*(?:ERROR|ＥＲＲＯＲ)(?:[\\s:：!！]|$)", RegexOption.IGNORE_CASE).containsMatchIn(title) ||
             (Regex("ERROR|ＥＲＲＯＲ|エラー", RegexOption.IGNORE_CASE).containsMatchIn(title) && !posting)
         ) return PostResult.Error(text.take(300).ifEmpty { title })
-        if (written.containsMatchIn(text) || posting || html.contains("/bbs/read.cgi/")) return PostResult.Ok("書きこみました", null)
+        if (written.containsMatchIn(text) || posting) return PostResult.Ok("書きこみました", null)
+        // read.cgi へのリンクは、エラーのページにも付くことがある。失敗らしい言葉がないときだけ成功とみなす(PC 版と同じ)
+        if (html.contains("/bbs/read.cgi/") && !Regex("ERROR|ＥＲＲＯＲ|エラー|できません|禁止|規制|拒否", RegexOption.IGNORE_CASE).containsMatchIn(text)) return PostResult.Ok("書きこみました", null)
         val err = Regex("(?:ERROR|ＥＲＲＯＲ)[:：!！]?\\s*([^。]{0,200})", RegexOption.IGNORE_CASE).find(text)
         return PostResult.Error(err?.value?.trim() ?: title.ifEmpty { text.take(300).ifEmpty { "書き込めませんでした" } })
     }

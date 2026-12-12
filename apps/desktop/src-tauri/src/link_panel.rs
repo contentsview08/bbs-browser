@@ -46,6 +46,9 @@ fn parse(url: &str) -> Result<Url, String> {
 static CAPTURE: Mutex<Option<String>> = Mutex::new(None);
 /// 外へ移ろうとしたときに主の画面へ送る知らせの名前(中身は移ろうとした URL)
 pub const LEAVE_EVENT: &str = "link-panel-leave";
+/// 検索の窓で、サイトの外へのリンクを押したら、サイトの JavaScript より先に拾ってリンク先へ移す(スマホ版の CaptureBrowser の CAPTURE_SCRIPT と同じ)。
+/// 押すと URL をコピーするだけで移らないサイトがあるため(エッヂの過去ログ)。移る先は on_navigation で拾う
+const CAPTURE_SCRIPT: &str = r#"(function(){if(window.__obbCapture)return;window.__obbCapture=true;document.addEventListener('click',function(e){var t=e.target;var a=t&&t.closest?t.closest('a[href]'):null;if(!a)return;var u;try{u=new URL(a.getAttribute('href'),location.href)}catch(_){return}if(u.origin===location.origin||!/^https?:$/.test(u.protocol))return;e.preventDefault();e.stopImmediatePropagation();location.href=u.href},true)})();"#;
 
 fn origin_of(u: &Url) -> String {
     format!("{}://{}:{}", u.scheme(), u.host_str().unwrap_or(""), u.port_or_known_default().unwrap_or(0))
@@ -137,6 +140,12 @@ pub async fn open_link_panel(app: AppHandle, url: String, rect: Rect, id: u64, c
         }
         let _ = handle.emit_to("main", LEAVE_EVENT, to.to_string());
         false
+    });
+    // 検索の窓のときは、ページを読み終えるたびにリンクを拾う処理を入れる
+    b = b.on_page_load(|w, payload| {
+        if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) && CAPTURE.lock().map(|c| c.is_some()).unwrap_or(false) {
+            let _ = w.eval(CAPTURE_SCRIPT);
+        }
     });
     if let (Ok(origin), Ok(scale)) = (main.inner_position(), main.scale_factor()) {
         b = b.position(origin.x as f64 / scale + rect.x, origin.y as f64 / scale + rect.y);

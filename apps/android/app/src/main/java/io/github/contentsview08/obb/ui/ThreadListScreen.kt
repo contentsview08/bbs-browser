@@ -462,7 +462,7 @@ fun ThreadListScreen(vm: AppViewModel, page: Page.Threads, modifier: Modifier = 
                                 .border(1.dp, Palette.border, RoundedCornerShape(10.dp))
                                 .clickable {
                                     val u = svc.searchUrl(query)
-                                    if (svc.open == io.github.contentsview08.obb.bbs.Services.Open.CAPTURE) vm.capturePage = u else openExternal(listContext, u, false)
+                                    if (svc.open == io.github.contentsview08.obb.bbs.Services.Open.CAPTURE) vm.openCapture(u) else openExternal(listContext, u, false)
                                 }
                                 .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,

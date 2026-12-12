@@ -202,6 +202,8 @@ internal fun kakoDatUrls(boardUrl: String, key: String): List<String> {
     val out = ArrayList<String>()
     val host = runCatching { java.net.URI(base).host }.getOrNull()
     if (host != null && KAKO_HOST.containsMatchIn(host)) out += "${base}oyster/${key.take(4)}/$key.dat"
+    // 5ch の板のサーバーの kako(古い過去ログ倉庫)は、もう置かれていない(PC 版と同じ)。試さずに、過去ログの閲覧のページ(kako.5ch.io)へ進む
+    if (host != null && Regex("(^|\\.)5ch\\.(io|net)$").containsMatchIn(host)) return out
     val dir = when {
         Regex("\\d{10}").matches(key) -> "${key.take(4)}/${key.take(5)}/"
         Regex("\\d{9}").matches(key) -> "${key.take(3)}/"
@@ -257,7 +259,24 @@ internal fun looksLikeSubject(text: String): Boolean {
 
 object TwoCh {
     /** itest の板のページから、その板のあるサーバー(mercury.bbspink.com など)を探す。PC 版の serverOf と同じ */
-    suspend fun itestServer(domain: String, board: String): String {
+    /** 分かった板のサーバー(ドメイン/板 → サーバー)。itest に何度も聞かない */
+    private val serverCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /**
+     * 5ch・bbspink の板の本当のサーバー。覚えたもの → 手元の板の一覧(known。BBS メニューの板・お気に入りの URL) → itest の順に探す
+     * (itest に聞くと 1 秒ほどかかる。PC 版の serverOf と同じ)
+     */
+    suspend fun itestServer(domain: String, board: String, known: List<String> = emptyList()): String {
+        val key = "$domain/$board"
+        serverCache[key]?.let { return it }
+        for (u in known) {
+            val h = runCatching { java.net.URI(u).host }.getOrNull()?.lowercase() ?: continue
+            if (h.endsWith(".$domain") && !h.startsWith("itest.") && !h.startsWith("kako.")) { serverCache[key] = h; return h }
+        }
+        return itestServerOnline(domain, board).also { serverCache[key] = it }
+    }
+
+    private suspend fun itestServerOnline(domain: String, board: String): String {
         val page = "https://itest.$domain/subback/$board"
         val res = Http.get(page)
         ensureOk(res, page)

@@ -390,6 +390,18 @@ export class LogStore {
     for (const { sql, params } of removeSiteStatements(menuUrl)) await this.db.execute(sql, params)
   }
 
+  /** 板の名前(URL の最後の部分)が dir の板の URL(BBS メニューの板の一覧とお気に入りから)。5ch の板のサーバーを手元で探すため */
+  async boardUrlsByDir(dir: string): Promise<string[]> {
+    if (!/^[A-Za-z0-9_-]+$/.test(dir)) return []
+    const pattern = `%/${dir}/`
+    // BBS メニューの板の一覧を先に(お気に入りは足したときのままで、板が引っ越す前の古い URL のことがある)
+    const menu = await this.db.select<{ url: string }>('SELECT url FROM boards WHERE url LIKE $1', [pattern])
+    const fav = await this.db.select<{ url: string }>('SELECT url FROM favorite_boards WHERE url LIKE $1', [pattern])
+    // LIKE の _ は「どれか 1 文字」なので、URL の最後の部分が dir と同じものだけ残す
+    const exact = (u: string) => u.replace(/\/+$/, '').split('/').pop() === dir
+    return [...new Set([...menu, ...fav].map((r) => r.url).filter(exact))]
+  }
+
   async getBoards(menuUrl: string): Promise<Board[]> {
     const rows = await this.db.select<{ url: string; connector_id: string; name: string; category: string | null }>(
       'SELECT url, connector_id, name, category FROM boards WHERE site_menu_url = $1 ORDER BY sort',

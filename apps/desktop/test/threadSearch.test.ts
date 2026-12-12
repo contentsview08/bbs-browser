@@ -23,6 +23,12 @@ describe('スレ検索の結果をまとめる', () => {
     expect(siteLabel('https://bbs.eddibb.cc/liveedge/')).toBe('エッヂ')
     expect(siteLabel('https://mi.5ch.io/news4vip/')).toBe('5ch')
   })
+  it('勢い順(1 日あたりのレス数。分からないものは後ろ)', () => {
+    const day = 86_400_000
+    const h = (key: string, createdAt?: number, postCount?: number): SearchHit => ({ key, title: key, site: '5ch', createdAt, postCount })
+    // a: 2 日で 100(50/日)、b: 半日で 40(80/日)、c: 時刻なし
+    expect(sortHits([h('a', 0, 100), h('b', 1.5 * day, 40), h('c', undefined, 999)], 'speed', 2 * day).map((x) => x.key)).toEqual(['b', 'a', 'c'])
+  })
   it('古い順(時刻の分からないものは後ろ)', () => {
     const h = (key: string, createdAt?: number): SearchHit => ({ key, title: key, site: '5ch', createdAt })
     expect(sortHits([h('a', 2), h('b'), h('c', 1)], 'old').map((x) => x.key)).toEqual(['c', 'a', 'b'])

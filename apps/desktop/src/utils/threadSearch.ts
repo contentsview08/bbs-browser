@@ -96,10 +96,17 @@ export function mergeHits(list: readonly SearchHit[], add: readonly SearchHit[])
   return [...byKey.values()]
 }
 
-export type SearchSort = 'new' | 'old' | 'posts'
+export type SearchSort = 'new' | 'old' | 'posts' | 'speed'
 
-/** 並べる: 新しい順・古い順(立った時刻)か、レス数の多い順。時刻・レス数が分からないものは後ろ */
-export function sortHits(list: readonly SearchHit[], sort: SearchSort): SearchHit[] {
+/** 勢い(1 日あたりのレス数。スレ一覧の momentum と同じ。立って 1 分までは 1 分とみなす)。レス数か時刻が分からなければ -1(後ろ) */
+export function hitMomentum(h: SearchHit, now: number): number {
+  if (h.postCount === undefined || h.createdAt === undefined) return -1
+  return h.postCount / (Math.max(now - h.createdAt, 60_000) / 86_400_000)
+}
+
+/** 並べる: 新しい順・古い順(立った時刻)・レス数の多い順・勢い順。時刻・レス数が分からないものは後ろ */
+export function sortHits(list: readonly SearchHit[], sort: SearchSort, now = Date.now()): SearchHit[] {
+  if (sort === 'speed') return [...list].sort((a, b) => hitMomentum(b, now) - hitMomentum(a, now))
   if (sort === 'old') {
     const v = (h: SearchHit) => h.createdAt ?? Number.MAX_SAFE_INTEGER
     return [...list].sort((a, b) => v(a) - v(b))

@@ -13,7 +13,8 @@ export default function LinkPanelFrame(props: {
   onOpenExternal: (url: string) => void
   /** 検索の窓として開く: 元のサイトの外へのリンクを押したら、ページは移らずに onLeave へ渡す(スレ・板ならアプリで開く) */
   capture?: boolean
-  onLeave?: (url: string) => void
+  /** current は、そのとき窓で開いていたページ(戻るで、検索の窓をそのページで開き直すため) */
+  onLeave?: (url: string, current: string) => void
 }) {
   const inner = useRef<HTMLDivElement>(null)
   const [current, setCurrent] = useState(props.url)
@@ -62,10 +63,12 @@ export default function LinkPanelFrame(props: {
   }, [])
   // 検索の窓: 外へのリンクを押されたら知らせを受ける
   const leaveRef = useRef(props.onLeave)
+  const currentRef = useRef(current)
+  currentRef.current = current
   leaveRef.current = props.onLeave
   useEffect(() => {
     if (!props.capture) return
-    const off = onLinkPanelLeave((u) => leaveRef.current?.(u))
+    const off = onLinkPanelLeave((u) => leaveRef.current?.(u, currentRef.current))
     return () => void off.then((f) => f())
   }, [props.capture])
   // 閉じるときは窓も消す

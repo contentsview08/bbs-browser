@@ -492,10 +492,20 @@ export default function App() {
   const { activeId, listOpen } = view.current
 
   // 見たもの(スレ一覧・スレ)を見た順に覚え、上の帯の ← →・マウスの戻る/進むボタン・Alt+← → で行き来する
+  /** 検索の窓から開いたスレ(タブの id)か板と、そのとき窓で開いていたページ(戻るで開き直す) */
+  const captureReturn = useRef<{ url: string; thread?: string; board?: string }>(undefined)
   const goNav = (d: -1 | 1) => {
     // スレ表示から離れる前に、見えている所までの既読をすぐ知らせる
     // (既読はスクロールが止まって少し後に知らせるので、開いてすぐ戻ると一覧に新着の印が残る)
     readFlush.current?.()
+    // 検索の窓(外部の検索サイト)から開いたスレ・板を見ているときの「戻る」は、検索の窓をそのときのページで開き直す
+    const cr = captureReturn.current
+    if (d === -1 && cr) {
+      const target = currentListTarget()
+      const here = cr.thread ? keyRef.current.activeId === cr.thread : target?.kind === 'board' && target.board.url === cr.board
+      captureReturn.current = undefined
+      if (here) return setLinkPanel({ url: cr.url, capture: true })
+    }
     const r = step(view.current, d)
     if (!r) return
     updateView(() => r.state)
@@ -3664,11 +3674,27 @@ export default function App() {
           onClose={() => setLinkPanel(undefined)}
           onOpenExternal={(u) => void openUrl(u)}
           // 検索の窓で押したリンク: アプリで読めるスレ・板なら窓を閉じてアプリで開き、それ以外はブラウザで(検索の窓は残す)
-          onLeave={(u) => {
-            if (isAppThreadUrl(u) || isAppBoardUrl(u)) {
-              setLinkPanel(undefined)
-              void openLink(u)
-            } else void openUrl(u)
+          onLeave={(u, current) => {
+            if (!isAppThreadUrl(u) && !isAppBoardUrl(u)) return void openUrl(u)
+            setLinkPanel(undefined)
+            void run(null, async () => {
+              try {
+                const r = await resolve(u)
+                if (r.thread) {
+                  // このスレで戻るを押したら、検索の窓をこのページで開き直す
+                  captureReturn.current = { url: current, thread: threadId(r.thread) }
+                  await openThread(r.thread, { newTab: true })
+                  return jumpToUrlPost(u, r.thread)
+                }
+                if (!isAppThreadUrl(u)) {
+                  captureReturn.current = { url: current, board: r.board.url }
+                  return await openBoard(r.board)
+                }
+              } catch {
+                // 開けなければブラウザで
+              }
+              await openUrl(u)
+            })
           }}
         />
       )}

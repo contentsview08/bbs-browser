@@ -239,6 +239,16 @@ sealed interface Page {
     }
 
     /** お気に入り板からスレ検索(左のメニュー)。お気に入りの板のスレ一覧を全部取り、スレタイに言葉を含むものを板ごとに並べる */
+    /**
+     * 検索の窓(連携。外部の検索サイトを自前の WebView で開き、結果のスレ・板を押したらアプリで開いて、この上に重ねる)。
+     * 戻ると、この画面が元のページ・スクロールの位置のまま出る(WebView はここに持ち、積み重ねから外れたら壊す。ui/CaptureBrowser.kt)
+     */
+    class Capture(val url: String) : Page {
+        var current by mutableStateOf(url)
+        var title by mutableStateOf("")
+        var web: android.webkit.WebView? = null
+    }
+
     class FavSearch : Page {
         var query by mutableStateOf("")
         /** 当たったスレ(板の並びの順)。板 → スレ */
@@ -455,8 +465,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     /** 板を入れるフォルダを選ぶ窓を出している板 */
     var folderPick by mutableStateOf<Board?>(null)
-    /** 検索の窓で開いているページ(連携。外部の検索サイトの結果のスレ・板を押したらアプリで開く) */
-    var capturePage by mutableStateOf<String?>(null)
     /** その窓の上に出す知らせ(☆ で入れたとき「お気に入りに入れました」) */
     var folderPickNotice by mutableStateOf<String?>(null)
     var boards by mutableStateOf<List<Board>>(emptyList())
@@ -1045,6 +1053,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         is Page.Thread -> p.title.ifEmpty { p.summary.title }
         is Page.Boards -> "板を探す"
         is Page.FavSearch -> "お気に入り板からスレ検索"
+        is Page.Capture -> p.title.ifEmpty { "検索" }
     }
 
     /** 戻る先の一覧から選んだ画面まで、まとめて戻る */
@@ -1781,6 +1790,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ── スレ ──
 
     /** no: 開いたらそのレスへ飛ぶ(書き込み履歴・画像の「貼ったレス」・URL のレス番号から) */
+    /** 検索の窓を開く(積み重ねの上に。結果のスレを開くとその上に重なり、戻るとこの窓に戻る) */
+    fun openCapture(url: String) {
+        drawerOpen = false
+        settingsOpen = false
+        unreadOpen = false
+        forwardPage = null
+        navDir = 1
+        stack.add(Page.Capture(url))
+    }
+
     fun openThread(t: ThreadSummary, no: Int? = null) {
         drawerOpen = false
         settingsOpen = false

@@ -1259,7 +1259,7 @@ private fun ArchiveSearchRows(vm: AppViewModel, page: Page.Thread) {
         Row(
             Modifier.padding(top = 14.dp).clip(RoundedCornerShape(10.dp)).border(1.dp, Palette.border, RoundedCornerShape(10.dp))
                 .clickable {
-                    val u = svc.searchUrl(page.title.ifEmpty { page.summary.title })
+                    val u = svc.searchUrl(page.title.ifEmpty { page.summary.title }, page.summary.boardUrl)
                     if (svc.open == io.github.contentsview08.obb.bbs.Services.Open.CAPTURE) vm.openCapture(u) else openExternal(context, u, false)
                 }
                 .padding(horizontal = 14.dp, vertical = 10.dp),

@@ -461,7 +461,7 @@ fun ThreadListScreen(vm: AppViewModel, page: Page.Threads, modifier: Modifier = 
                             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).clip(RoundedCornerShape(10.dp))
                                 .border(1.dp, Palette.border, RoundedCornerShape(10.dp))
                                 .clickable {
-                                    val u = svc.searchUrl(query)
+                                    val u = svc.searchUrl(query, page.board.url)
                                     if (svc.open == io.github.contentsview08.obb.bbs.Services.Open.CAPTURE) vm.openCapture(u) else openExternal(listContext, u, false)
                                 }
                                 .padding(horizontal = 14.dp, vertical = 12.dp),

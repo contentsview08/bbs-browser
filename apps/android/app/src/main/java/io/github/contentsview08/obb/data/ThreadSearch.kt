@@ -1,0 +1,75 @@
+package io.github.contentsview08.obb.data
+
+import io.github.contentsview08.obb.bbs.ThreadSummary
+import io.github.contentsview08.obb.bbs.siteDomain
+
+/**
+ * スレ検索(PC 版の utils/threadSearch.ts と同じ決まり)。いくつかの検索先(お気に入り板・5ch 全板・この先足す API)を束ねた 1 つの検索。
+ * 検索先ごとに分けては見せない(人が気にするのは「何が出たか」)。同じスレは 1 つにまとめ、行には「どのサイトのどの板のスレか」を出す
+ */
+object ThreadSearch {
+    /** 検索先(id・名前・範囲を選ぶところに添える説明) */
+    data class Source(val id: String, val name: String, val note: String)
+
+    /** 選べる検索先。足すときはここと、AppViewModel.searchFavorites の走らせ方に足す */
+    val SOURCES = listOf(
+        Source("favorites", "お気に入り板", "お気に入りの板のスレ一覧から探します"),
+        Source("ff5ch", "5ch 全板", "5ch 全体のスレタイ検索(ff5ch)。探すときだけ取りに行きます"),
+    )
+
+    /** 既定の範囲(お気に入り板だけ) */
+    val DEFAULT = listOf("favorites")
+
+    /** 保存した範囲を、いまある検索先だけにする(空なら既定) */
+    fun sourcesOf(saved: String): List<String> {
+        val known = SOURCES.map { it.id }.toSet()
+        return saved.split(',').filter { it in known }.distinct().ifEmpty { DEFAULT }
+    }
+
+    /** 見つかったスレ 1 つ。thread はアプリで持っているスレ一覧から来たもの、url は外部の検索から来たもの(開くときに使う) */
+    data class Hit(
+        val key: String, val title: String, val thread: ThreadSummary? = null, val url: String? = null,
+        val boardName: String? = null, val site: String, val postCount: Int? = null, val createdAt: Long? = null,
+    )
+
+    /** スレを見分ける鍵: サイトのドメイン + 板 + スレの番号(5ch は板のサーバーの違い・http と https・5ch.net と 5ch.io を見ない) */
+    fun hitKey(boardUrl: String, key: String): String {
+        val board = boardUrl.trimEnd('/').substringAfterLast('/')
+        return "${siteDomain(boardUrl.replace(Regex("^(https?://[^/]*\\.)5ch\\.net"), "$15ch.io"))}/$board/$key"
+    }
+
+    /** スレの URL(…/test/read.cgi/板/番号/)から、板の URL とスレの番号 */
+    fun splitThreadUrl(url: String): Pair<String, String>? {
+        val m = Regex("^(https?://[^/]+(?:/[^?#]*?)?)/test/read\\.cgi/([^/?#]+)/(\\d+)").find(url) ?: return null
+        return "${m.groupValues[1]}/${m.groupValues[2]}/" to m.groupValues[3]
+    }
+
+    /** サイトの名前(行に出す) */
+    fun siteLabel(url: String): String {
+        val d = siteDomain(url)
+        return mapOf(
+            "5ch.io" to "5ch", "5ch.net" to "5ch", "bbspink.com" to "BBSPINK", "eddibb.cc" to "エッヂ",
+            "shitaraba.net" to "したらば", "machi.to" to "まちBBS", "2chan.net" to "ふたば",
+        )[d] ?: d
+    }
+
+    /** 見つかったものを足す。同じスレは 1 つにまとめ、分かっていることを寄せる(レス数は大きい方) */
+    fun merge(list: List<Hit>, add: List<Hit>): List<Hit> {
+        val byKey = LinkedHashMap<String, Hit>()
+        for (h in list) byKey[h.key] = h
+        for (h in add) {
+            val old = byKey[h.key]
+            byKey[h.key] = if (old == null) h else old.copy(
+                thread = old.thread ?: h.thread, url = old.url ?: h.url, title = old.title.ifEmpty { h.title },
+                boardName = old.boardName ?: h.boardName,
+                postCount = maxOf(old.postCount ?: 0, h.postCount ?: 0).takeIf { it > 0 },
+                createdAt = old.createdAt ?: h.createdAt,
+            )
+        }
+        return byKey.values.toList()
+    }
+
+    /** 並べる: new は立った時刻の新しい順、posts はレス数の多い順 */
+    fun sort(list: List<Hit>, by: String): List<Hit> =
+        if (by == "posts") list.sortedByDescending { it.postCount ?: 0 } else list.sortedByDescending { it.createdAt ?: 0 }
+}

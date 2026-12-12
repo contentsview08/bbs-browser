@@ -46,4 +46,4 @@ export function findConnector(id: string): Connector | undefined {
   return allConnectors().find((c) => c.id === id)
 }
 export { clearConditionalCache } from './conditional'
-export { SEARCH_SERVICES, searchServicesFor, ff5chSearch, type SearchService, type ServiceOpen } from './services'
+export { SEARCH_SERVICES, searchServicesFor, archiveServicesFor, ff5chSearch, edgeArchiveSearch, type SearchService, type ServiceOpen } from './services'

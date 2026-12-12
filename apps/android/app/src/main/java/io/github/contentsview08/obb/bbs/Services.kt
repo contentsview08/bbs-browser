@@ -6,8 +6,11 @@ package io.github.contentsview08.obb.bbs
  * 外部のサイトへは、本人が押したときだけ通信する
  */
 object Services {
-    /** つなぎ方。BROWSER: ブラウザで開く / CAPTURE: アプリの中で開き、サイトの外へのリンク(スレ・板)を押したらアプリで開く */
-    enum class Open { BROWSER, CAPTURE }
+    /**
+     * つなぎ方。BROWSER: ブラウザで開く / CAPTURE: アプリの中で開き、サイトの外へのリンク(スレ・板)を押したらアプリで開く /
+     * SEARCH: アプリのスレ検索の画面で、結果をアプリの一覧で出す(RSS など、サイトが用意した読み取りの口があるもの)
+     */
+    enum class Open { BROWSER, CAPTURE, SEARCH }
 
     /** スレタイの検索(板の中のスレッド検索の最後に「〇〇で探す」として並べる) */
     /** archive: 過去ログを探せる(読めないスレの画面に「過去ログで探す」として、スレタイで出す) */
@@ -23,7 +26,8 @@ object Services {
     val FF5CH = SearchService(
         "ff5ch", "5ch 全体で探す", "ff5ch", ::is5ch,
         { q, _ -> "https://ff5ch.syoboi.jp/?q=" + enc(q) },
-        Open.CAPTURE,
+        // サイトが RSS(?alt=rss)を用意しているので、アプリのスレ検索の画面で結果を出す
+        Open.SEARCH,
     )
 
     /** エッヂ(bbs.eddibb.cc)の liveedge の板か */
@@ -62,4 +66,33 @@ object Services {
 
     /** この板のスレの過去ログを探せるもの(読めないスレの画面に出す) */
     fun archiveFor(boardUrl: String?): List<SearchService> = searchFor(boardUrl).filter { it.archive }
+
+    /** 5ch 全体のスレタイ検索の 1 件(ff5ch の RSS から。PC 版の Ff5chHit と同じ) */
+    data class Ff5chHit(val url: String, val title: String, val postCount: Int? = null, val createdAt: Long? = null, val boardName: String? = null)
+
+    /** ff5ch の RSS の URL(サイトが用意している読み取りの口) */
+    fun ff5chRssUrl(q: String) = "https://ff5ch.syoboi.jp/?q=" + enc(q) + "&alt=rss"
+
+    private fun unescapeXml(s: String) = s
+        .replace(Regex("<!\\[CDATA\\[([\\s\\S]*?)]]>"), "$1")
+        .replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&apos;", "'")
+        .replace(Regex("&#(\\d+);")) { String(Character.toChars(it.groupValues[1].toInt())) }
+        .replace("&amp;", "&")
+
+    /** ff5ch の RSS を読む(PC 版の parseFf5chRss と同じ)。スレの URL は https に */
+    fun parseFf5chRss(xml: String): List<Ff5chHit> = Regex("<item>([\\s\\S]*?)</item>").findAll(xml).mapNotNull { m ->
+        val item = m.groupValues[1]
+        fun tag(name: String) = Regex("<$name[^>]*>([\\s\\S]*?)</$name>").find(item)?.groupValues?.get(1)?.let { unescapeXml(it).trim() }
+        val link = tag("guid") ?: tag("link") ?: return@mapNotNull null
+        if (!Regex("^https?://[^/]+/test/read\\.cgi/").containsMatchIn(link)) return@mapNotNull null
+        val rawTitle = tag("title") ?: ""
+        val count = Regex("\\((\\d+)\\)\\s*$").find(rawTitle)
+        val at = tag("pubDate")?.let { runCatching { java.time.ZonedDateTime.parse(it, java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli() }.getOrNull() }
+        Ff5chHit(
+            link.replaceFirst(Regex("^http://"), "https://"),
+            if (count != null) rawTitle.substring(0, count.range.first).trim() else rawTitle,
+            count?.groupValues?.get(1)?.toIntOrNull(), at, tag("category")?.ifEmpty { null },
+        )
+    }.toList()
 }
+

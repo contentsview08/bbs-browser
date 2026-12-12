@@ -262,6 +262,10 @@ sealed interface Page {
         /** 一度でも探したか(探す前は案内を出す) */
         var searched by mutableStateOf(false)
         var job: kotlinx.coroutines.Job? = null
+        /** 5ch 全体(ff5ch の RSS)の結果。広げていなければ null。取れなかったときは wideFailed */
+        var wideHits by mutableStateOf<List<io.github.contentsview08.obb.bbs.Services.Ff5chHit>?>(null)
+        var wideFailed by mutableStateOf<String?>(null)
+        var wideLoading by mutableStateOf(false)
     }
 }
 
@@ -682,11 +686,35 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * お気に入り板からスレ検索。板ごとにスレ一覧を取り(同時に 4 板まで)、スレタイに言葉(スレ一覧の検索と同じ分け方)を含むものを集める。
      * 探している間に言葉を変えたら、前の探しは止める
      */
+    /** 言葉を入れてスレ検索を開き、5ch 全板を広げて探す(板の中のスレッド検索の「5ch 全体で探す」から) */
+    fun openThreadSearch(query: String) {
+        prefs.threadSearchAll5ch = true
+        val page = Page.FavSearch()
+        page.query = query
+        openPage(page)
+        searchFavorites(page)
+    }
+
     fun searchFavorites(page: Page.FavSearch) {
         val terms = io.github.contentsview08.obb.data.searchTerms(page.query)
         page.job?.cancel()
         page.results = emptyList(); page.failed = emptyList(); page.done = 0; page.searched = true
+        page.wideHits = null; page.wideFailed = null; page.wideLoading = false
         if (terms.isEmpty()) { page.loading = false; return }
+        // 5ch 全体(ff5ch の RSS)。押したときだけ取りに行き、お気に入り板の検索と並べて走らせる
+        if (prefs.threadSearchAll5ch) {
+            page.wideLoading = true
+            page.wideHits = emptyList()
+            val q = page.query
+            viewModelScope.launch {
+                runCatching {
+                    val res = Http.get(io.github.contentsview08.obb.bbs.Services.ff5chRssUrl(q))
+                    if (res.status != 200) error("5ch 全体の検索(ff5ch)に失敗しました(${res.status})")
+                    io.github.contentsview08.obb.bbs.Services.parseFf5chRss(String(res.body, Charsets.UTF_8))
+                }.onSuccess { if (page.query == q) page.wideHits = it }.onFailure { if (page.query == q) page.wideFailed = it.message ?: it.toString() }
+                page.wideLoading = false
+            }
+        }
         val boards = favorites
         page.total = boards.size
         page.loading = true
@@ -1052,7 +1080,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         is Page.Threads -> p.board.name
         is Page.Thread -> p.title.ifEmpty { p.summary.title }
         is Page.Boards -> "板を探す"
-        is Page.FavSearch -> "お気に入り板からスレ検索"
+        is Page.FavSearch -> "スレ検索"
         is Page.Capture -> p.title.ifEmpty { "検索" }
     }
 

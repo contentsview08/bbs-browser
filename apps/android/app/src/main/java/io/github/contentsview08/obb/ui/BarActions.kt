@@ -73,7 +73,7 @@ val NAV_PARTS = listOf(
     ToolbarPartDef("favThreads", "お気に入りのスレ", Icons.Filled.CollectionsBookmark),
     ToolbarPartDef("postHistory", "書き込み履歴", Icons.Filled.RateReview),
     ToolbarPartDef("uploads", "上げた画像", Icons.Filled.CloudUpload),
-    ToolbarPartDef("favSearch", "お気に入り板からスレ検索", Icons.Filled.ManageSearch),
+    ToolbarPartDef("favSearch", "スレ検索", Icons.Filled.ManageSearch),
     ToolbarPartDef("settings", "設定", Icons.Filled.Settings),
 )
 

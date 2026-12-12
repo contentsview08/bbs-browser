@@ -52,7 +52,7 @@ fun FavSearchScreen(vm: AppViewModel, page: Page.FavSearch) {
         onDispose { if (vm.stack.none { it === page }) { page.job?.cancel(); page.loading = false } }
     }
     Column(Modifier.fillMaxSize().background(Palette.base)) {
-        HeaderBar("お気に入り板からスレ検索", onNav = { vm.drawerOpen = true })
+        HeaderBar("スレ検索", onNav = { vm.drawerOpen = true })
         HorizontalDivider(color = Palette.border)
         OutlinedTextField(
             page.query, { page.query = it },
@@ -64,15 +64,27 @@ fun FavSearchScreen(vm: AppViewModel, page: Page.FavSearch) {
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { vm.searchFavorites(page) }),
         )
+        // 5ch 全板にも広げる(ff5ch のスレタイ検索。探すときだけ取りに行く)
+        Row(
+            Modifier.fillMaxWidth().clickable { vm.prefs.threadSearchAll5ch = !vm.prefs.threadSearchAll5ch }.padding(horizontal = 16.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("5ch 全板にも広げる", color = Palette.textStrong, fontSize = 14.sp)
+                Text("ff5ch のスレタイ検索。探すときだけ取りに行きます", color = Palette.textMuted, fontSize = 11.sp)
+            }
+            androidx.compose.material3.Switch(vm.prefs.threadSearchAll5ch, { vm.prefs.threadSearchAll5ch = it }, colors = accentSwitchColors())
+        }
         if (page.loading) {
             LinearProgressIndicator(progress = { if (page.total == 0) 0f else page.done.toFloat() / page.total }, Modifier.fillMaxWidth())
             Text("${page.done} / ${page.total} 板", Modifier.padding(horizontal = 16.dp, vertical = 4.dp), color = Palette.textMuted, fontSize = 12.sp)
         }
         val hits = page.results.sumOf { it.second.size }
+        val wide = page.wideHits
         when {
-            vm.favorites.isEmpty() -> Hint("お気に入り板がありません。先に板をお気に入りに入れてください")
-            !page.searched -> Hint("お気に入りの板(${vm.favorites.size} 板)のスレ一覧を取って、スレタイで探します")
-            !page.loading && hits == 0 -> Hint(if (page.failed.isEmpty()) "見つかりませんでした" else "見つかりませんでした(取れなかった板: ${page.failed.joinToString("・")})")
+            vm.favorites.isEmpty() && !vm.prefs.threadSearchAll5ch -> Hint("お気に入り板がありません。お気に入りに板を入れるか、「5ch 全板にも広げる」をオンにしてください")
+            !page.searched -> Hint(if (vm.prefs.threadSearchAll5ch) "お気に入りの板(${vm.favorites.size} 板)と 5ch 全体から、スレタイで探します" else "お気に入りの板(${vm.favorites.size} 板)のスレ一覧を取って、スレタイで探します")
+            !page.loading && hits == 0 && wide == null -> Hint(if (page.failed.isEmpty()) "見つかりませんでした" else "見つかりませんでした(取れなかった板: ${page.failed.joinToString("・")})")
             else -> LazyColumn(Modifier.fillMaxSize()) {
                 for ((board, threads) in page.results) {
                     item(key = "b:" + board.url) {
@@ -85,6 +97,29 @@ fun FavSearchScreen(vm: AppViewModel, page: Page.FavSearch) {
                     items(threads.size, key = { i -> board.url + threads[i].key }) { i -> FoundRow(threads[i]) { vm.openThread(threads[i]) } }
                 }
                 if (page.failed.isNotEmpty()) item { Text("取れなかった板: ${page.failed.joinToString("・")}", Modifier.padding(16.dp), color = Palette.textMuted, fontSize = 12.sp) }
+                // 5ch 全体(ff5ch)。板の名前を添えて並べる
+                if (wide != null) {
+                    item(key = "wide") {
+                        Text(
+                            "5ch 全体(" + when { page.wideLoading -> "探しています…"; page.wideFailed != null -> "取れませんでした"; else -> "${wide.size}" } + ")",
+                            Modifier.fillMaxWidth().background(Palette.surface).padding(horizontal = 16.dp, vertical = 6.dp),
+                            color = Palette.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    page.wideFailed?.let { f -> item(key = "wideFailed") { Text(f, Modifier.padding(16.dp), color = Palette.markDanger, fontSize = 12.sp) } }
+                    if (!page.wideLoading && page.wideFailed == null && wide.isEmpty()) item(key = "wideNone") { Text("見つかりませんでした", Modifier.padding(16.dp), color = Palette.textMuted, fontSize = 12.sp) }
+                    items(wide.size, key = { i -> "w:" + wide[i].url }) { i ->
+                        val h = wide[i]
+                        Column(Modifier.fillMaxWidth().clickable { vm.openUrl(h.url) }.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                            Text(h.title, color = Palette.textStrong, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                listOfNotNull(h.boardName, h.postCount?.let { "${it}レス" }, h.createdAt?.let { relativeTime(it) }).joinToString(" ・ "),
+                                color = Palette.textMuted, fontSize = 12.sp,
+                            )
+                        }
+                        HorizontalDivider(color = Palette.border)
+                    }
+                }
                 item { Spacer(Modifier.navigationBarsPadding()) }
             }
         }

@@ -36,4 +36,12 @@ class ThreadSearchTest {
         assertEquals(listOf("b", "c"), ThreadSearch.filter(list, "", 100).map { it.key })
         assertEquals(5, ThreadSearch.filter(list, "", 0).size)
     }
+
+    @Test
+    fun 勢い順() {
+        val day = 86_400_000L
+        val h = { k: String, at: Long?, n: Int? -> ThreadSearch.Hit(k, k, site = "5ch", createdAt = at, postCount = n) }
+        // a: 2 日で 100(50/日)、b: 半日で 40(80/日)、c: 時刻なし
+        assertEquals(listOf("b", "a", "c"), ThreadSearch.sort(listOf(h("a", 0, 100), h("b", day * 3 / 2, 40), h("c", null, 999)), "speed", 2 * day).map { it.key })
+    }
 }

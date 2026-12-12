@@ -70,8 +70,16 @@ object ThreadSearch {
     }
 
     /** 並べる: new は立った時刻の新しい順、posts はレス数の多い順 */
-    fun sort(list: List<Hit>, by: String): List<Hit> = when (by) {
+    /** 勢い(1 日あたりのレス数。スレ一覧の momentum と同じ)。レス数か時刻が分からなければ -1(後ろ) */
+    fun momentum(h: Hit, now: Long): Double {
+        val n = h.postCount ?: return -1.0
+        val c = h.createdAt ?: return -1.0
+        return n / (maxOf(now - c, 60_000L) / 86_400_000.0)
+    }
+
+    fun sort(list: List<Hit>, by: String, now: Long = System.currentTimeMillis()): List<Hit> = when (by) {
         "posts" -> list.sortedByDescending { it.postCount ?: 0 }
+        "speed" -> list.sortedByDescending { momentum(it, now) }
         // 古い順。時刻の分からないものは後ろ
         "old" -> list.sortedBy { it.createdAt ?: Long.MAX_VALUE }
         else -> list.sortedByDescending { it.createdAt ?: 0 }

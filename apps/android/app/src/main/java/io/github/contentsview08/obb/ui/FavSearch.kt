@@ -172,7 +172,7 @@ fun FavSearchScreen(vm: AppViewModel, page: Page.FavSearch) {
     }
 }
 
-private val SORTS = listOf("new" to "新しい順", "old" to "古い順", "posts" to "レス数の多い順")
+private val SORTS = listOf("new" to "新しい順", "old" to "古い順", "posts" to "レス数の多い順", "speed" to "勢い順")
 
 /** 範囲のボタン(検索欄の右端)。押すとチェックボックスで検索先を選ぶ(1 つは残す) */
 @Composable

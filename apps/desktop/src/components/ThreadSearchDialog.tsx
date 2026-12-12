@@ -152,7 +152,8 @@ export default function ThreadSearchDialog(props: {
     if (next.length > 0) props.onSourcesChange(next)
   }
 
-  // ↑↓ で選ぶ行(-1 は選んでいない)。結果・絞り込み・並べ方が変わったら外す
+  // ↑↓ で選ぶ行(-1 は選んでいない)。マウスを乗せただけでは選ばない(Enter が探し直しでなく、その行を開くことになるので)。
+  // 結果・絞り込み・並べ方が変わったら外す
   const [cursor, setCursor] = useState(-1)
   useEffect(() => setCursor(-1), [hits, sort, filter])
   const listRef = useRef<HTMLDivElement>(null)
@@ -196,7 +197,8 @@ export default function ThreadSearchDialog(props: {
             ref={inputRef}
             type="text"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            // 打ったら行の選びを外す(言葉を足して Enter で探し直せるように)
+            onChange={(e) => (setQuery(e.target.value), setCursor(-1))}
             onKeyDown={(e) => {
               if (!shown || shown.length === 0 || e.nativeEvent.isComposing) return
               if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -313,8 +315,7 @@ export default function ThreadSearchDialog(props: {
               data-row={i}
               type="button"
               onClick={(e) => open(h, e.ctrlKey || e.metaKey)}
-              onMouseMove={() => cursor !== i && setCursor(i)}
-              className={`group relative w-full text-left px-5 py-2.5 transition-colors ${cursor === i ? 'bg-c-surface2' : ''}`}
+              className={`group relative w-full text-left px-5 py-2.5 transition-colors hover:bg-c-surface2 ${cursor === i ? 'bg-c-surface2' : ''}`}
               title="開く(Ctrl で新しいタブ)"
             >
               <span className={`absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-c-accent transition-opacity ${cursor === i ? 'opacity-100' : 'opacity-0'}`} />

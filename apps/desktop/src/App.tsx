@@ -88,7 +88,8 @@ import type { PaletteItem } from './components/CommandPalette'
 import { useNarrow } from './hooks/useNarrow'
 import { useEvent } from './hooks/useEvent'
 import { ownUploadDeleteUrl, setOwnUploads, setUploadLookup } from './utils/uploadIndex'
-import FavSearchDialog from './components/FavSearchDialog'
+import ThreadSearchDialog from './components/ThreadSearchDialog'
+import { searchSourcesOf } from './utils/threadSearch'
 import { installCopyFullUrls } from './utils/copyFullUrls'
 import { useViewState } from './hooks/useViewState'
 import { canBack, canForward, forget, nextAfterClose, selectQuietly, showList, showThread, step, updateNearest } from './utils/viewState'
@@ -3488,7 +3489,8 @@ export default function App() {
             onSearch: (q: string) => {
               // 5ch 全体(ff5ch)はアプリのスレ検索の画面で、5ch 全板を広げて探す
               if (x.open === 'search') {
-                if (!settingsRef.current.threadSearchAll5ch) updateSetting('threadSearchAll5ch', true)
+                const cur = searchSourcesOf(settingsRef.current.threadSearchSources)
+                if (!cur.includes('ff5ch')) updateSetting('threadSearchSources', [...cur, 'ff5ch'])
                 return setFavSearchOpen({ query: q })
               }
               const u = x.searchUrl(q, board!.url)
@@ -3721,21 +3723,21 @@ export default function App() {
         />
       )}
       {favSearchOpen && (
-        <FavSearchDialog
+        <ThreadSearchDialog
           favorites={favorites ?? []}
-          fetch={(b) => connectorOf(b.connectorId).listThreads(b, ctx)}
+          fetchBoard={(b) => connectorOf(b.connectorId).listThreads(b, ctx)}
+          search5ch={(q) => searchFf5ch(q, ctx)}
           nameOf={(b) => settings.boardMeta[b.url]?.alias || b.name}
-          onOpen={(t, newTab) => {
+          sources={searchSourcesOf(settings.threadSearchSources)}
+          onSourcesChange={(v) => updateSetting('threadSearchSources', v)}
+          onOpenThread={(t, newTab) => {
             if (!newTab) setFavSearchOpen(false)
             void openThread(t, newTab ? { newTab: true } : {})
           }}
-          search5ch={(q) => searchFf5ch(q, ctx)}
           onOpenUrl={(url, newTab) => {
             if (!newTab) setFavSearchOpen(false)
             void openLink(url)
           }}
-          wide={settings.threadSearchAll5ch}
-          onWideChange={(on) => updateSetting('threadSearchAll5ch', on)}
           initialQuery={favSearchOpen.query}
           onClose={() => setFavSearchOpen(false)}
         />

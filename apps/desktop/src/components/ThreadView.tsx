@@ -103,6 +103,8 @@ interface Props {
   loading: boolean
   /** 読み込めなかった理由。レスがまだないときは、取り直しのボタンと一緒に出す */
   errorText?: string
+  /** 読めないスレ(dat 落ちで過去ログもない・読み込めない)の画面に出す「過去ログで探す」(この板で使える連携だけ) */
+  archiveSearch?: { id: string; label: string; source: string; onSearch: () => void }[]
   settings: AppSettings
   isNg: (p: Post) => boolean
   /** 自動 NG にユーザーが付けた印 */
@@ -2681,10 +2683,31 @@ export default function ThreadView(props: Props) {
           {log.posts.length === 0 ? (
             props.loading ? (
               <LoadingCenter />
-            ) : props.errorText ? (
-              <LoadFailed message={props.errorText} onRetry={() => void props.onRefresh()} />
             ) : (
-              <div className="text-c-text-muted text-sm">レスがありません</div>
+              <>
+                {props.errorText ? (
+                  <LoadFailed message={props.errorText} onRetry={() => void props.onRefresh()} />
+                ) : (
+                  <div className="text-c-text-muted text-sm">レスがありません</div>
+                )}
+                {/* 読めないスレは、スレタイで過去ログを探せる(エッヂの過去ログなど。この板で使えるものだけ) */}
+                {props.archiveSearch && props.archiveSearch.length > 0 && (
+                  <div className="mt-4 mx-auto w-full max-w-md flex flex-col gap-1.5">
+                    {props.archiveSearch.map((x) => (
+                      <button
+                        key={x.id}
+                        type="button"
+                        onClick={x.onSearch}
+                        className="flex items-center gap-3 px-3 py-2.5 rounded-lg border border-dashed border-c-border text-left hover:border-c-accent hover:bg-c-surface2"
+                      >
+                        <span className="material-symbols-outlined text-xl text-c-accent">history</span>
+                        <span className="flex-1 min-w-0 text-sm text-c-text-strong">このスレを{x.label}</span>
+                        <span className="text-[11px] text-c-text-muted">{x.source}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
             )
           ) : (
             <>

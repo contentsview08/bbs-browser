@@ -18,6 +18,8 @@ export interface SearchService {
   /** 言葉から、検索の結果のページの URL */
   searchUrl: (query: string) => string
   open: ServiceOpen
+  /** 過去ログを探せる(読めないスレ(dat 落ちで過去ログもない・404)の画面に「過去ログで探す」として、スレタイで出す) */
+  archive?: boolean
 }
 
 /** 5ch の板か(5ch.net・5ch.io。bbspink は ff5ch の対象ではない) */
@@ -39,9 +41,38 @@ export const ff5chSearch: SearchService = {
   open: 'capture',
 }
 
-export const SEARCH_SERVICES: SearchService[] = [ff5chSearch]
+/** エッヂ(bbs.eddibb.cc)の liveedge の板か */
+const isEdgeLive = (url: string) => {
+  try {
+    const u = new URL(url)
+    return u.hostname === 'bbs.eddibb.cc' && /^\/(test\/read\.cgi\/)?liveedge(\/|$)/.test(u.pathname)
+  } catch {
+    return false
+  }
+}
+
+/**
+ * エッヂの過去ログ(eddiarchive3rd.boy.jp): liveedge のスレタイの検索。結果のリンクは bbs.eddibb.cc のスレへ直につながる。
+ * robots.txt が検索の結果の自動の読み取りを断っているので、アプリの一覧には取り込まず、検索の窓で本人が開いて見るだけにする
+ */
+export const edgeArchiveSearch: SearchService = {
+  id: 'eddiarchive',
+  label: 'エッヂの過去ログで探す',
+  source: 'エッヂの過去ログ',
+  appliesTo: isEdgeLive,
+  searchUrl: (q) => `https://eddiarchive3rd.boy.jp/?keyword=${encodeURIComponent(q.trim())}`,
+  open: 'capture',
+  archive: true,
+}
+
+export const SEARCH_SERVICES: SearchService[] = [ff5chSearch, edgeArchiveSearch]
 
 /** この板で使えるスレタイの検索 */
 export function searchServicesFor(boardUrl: string | undefined): SearchService[] {
   return boardUrl ? SEARCH_SERVICES.filter((s) => s.appliesTo(boardUrl)) : []
+}
+
+/** この板のスレの過去ログを探せるもの(読めないスレの画面に出す) */
+export function archiveServicesFor(boardUrl: string | undefined): SearchService[] {
+  return searchServicesFor(boardUrl).filter((s) => s.archive)
 }

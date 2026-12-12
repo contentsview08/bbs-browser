@@ -27,6 +27,7 @@ import {
   type ListSort,
   type PostActionDef,
   searchServicesFor,
+  SEARCH_SERVICES,
 } from '@bbs-browser/connectors'
 import {
   type AccountRecord,
@@ -2993,6 +2994,13 @@ export default function App() {
     openNextUnread: useEvent(() => {
       const next = nextUnreadRef.current
       if (next) void openThread(next.thread)
+    }),
+    searchArchive: useEvent((serviceId: string, title: string) => {
+      const x = SEARCH_SERVICES.find((s) => s.id === serviceId)
+      if (!x) return
+      const url = x.searchUrl(title)
+      if (x.open === 'capture') setLinkPanel({ url, capture: true })
+      else void openUrl(url)
     }),
     findNext: useEvent(async (t: ThreadSummary, title: string) => {
       const order = listOrderOf(t.boardUrl)

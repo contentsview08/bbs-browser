@@ -70,6 +70,27 @@ object ThreadSearch {
     }
 
     /** 並べる: new は立った時刻の新しい順、posts はレス数の多い順 */
-    fun sort(list: List<Hit>, by: String): List<Hit> =
-        if (by == "posts") list.sortedByDescending { it.postCount ?: 0 } else list.sortedByDescending { it.createdAt ?: 0 }
+    fun sort(list: List<Hit>, by: String): List<Hit> = when (by) {
+        "posts" -> list.sortedByDescending { it.postCount ?: 0 }
+        // 古い順。時刻の分からないものは後ろ
+        "old" -> list.sortedBy { it.createdAt ?: Long.MAX_VALUE }
+        else -> list.sortedByDescending { it.createdAt ?: 0 }
+    }
+
+    /** 板を見分ける鍵(絞り込みに使う。サイト + 板の名前。PC の hitBoardKey と同じ) */
+    fun boardKey(h: Hit): String = "${h.site}\t${h.boardName ?: ""}"
+
+    data class BoardCount(val key: String, val site: String, val name: String, val count: Int)
+
+    /** 結果に出てくる板と、その件数(件数の多い順) */
+    fun boardsOf(list: List<Hit>): List<BoardCount> =
+        list.groupBy { boardKey(it) }.map { (k, v) -> BoardCount(k, v[0].site, v[0].boardName ?: "(板の名前なし)", v.size) }
+            .sortedWith(compareByDescending<BoardCount> { it.count }.thenBy { it.name })
+
+    /** レス数の下限の選び先(PC の MIN_POSTS_CHOICES と同じ) */
+    val MIN_POSTS_CHOICES = listOf(0, 10, 50, 100, 300, 500, 1000)
+
+    /** 絞り込み: 板(鍵。空ならすべて)と、レス数の下限(0 なら絞らない。レス数が分からないものは外す) */
+    fun filter(list: List<Hit>, board: String, minPosts: Int): List<Hit> =
+        list.filter { (board.isEmpty() || boardKey(it) == board) && (minPosts <= 0 || (it.postCount ?: -1) >= minPosts) }
 }

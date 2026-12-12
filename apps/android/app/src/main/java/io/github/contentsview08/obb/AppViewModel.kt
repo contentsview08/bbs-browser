@@ -263,6 +263,9 @@ sealed interface Page {
         var searched by mutableStateOf(false)
         /** 並び: new(新しい順)・posts(レス数順) */
         var sort by mutableStateOf("new")
+        /** 絞り込み: 板(ThreadSearch.boardKey。空ならすべて)と、レス数の下限(0 なら絞らない) */
+        var boardFilter by mutableStateOf("")
+        var minPosts by mutableStateOf(0)
         /** 色を付ける言葉(探したときのもの) */
         var terms by mutableStateOf<List<String>>(emptyList())
         var job: kotlinx.coroutines.Job? = null
@@ -701,6 +704,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val terms = io.github.contentsview08.obb.data.searchTerms(page.query)
         page.job?.cancel()
         page.hits = emptyList(); page.failed = emptyList(); page.done = 0; page.total = 0; page.searched = true; page.terms = terms
+        // 探し直したら板の絞り込みは外す(言葉が変われば出てくる板も変わる)。レス数の下限は残す
+        page.boardFilter = ""
         val sources = TS.sourcesOf(prefs.threadSearchSources)
         if (terms.isEmpty()) { page.loading = false; return }
         val boards = if ("favorites" in sources) favorites else emptyList()

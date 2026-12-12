@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hitKey, mergeHits, searchSourcesOf, siteLabel, sortHits, splitThreadUrl, type SearchHit } from '../src/utils/threadSearch'
+import { boardsOfHits, filterHits, hitBoardKey, hitKey, mergeHits, searchSourcesOf, siteLabel, sortHits, splitThreadUrl, type SearchHit } from '../src/utils/threadSearch'
 
 describe('スレ検索の結果をまとめる', () => {
   it('同じスレは 1 つに(板のサーバー・http と https・5ch.net と 5ch.io の違いは見ない)', () => {
@@ -22,5 +22,22 @@ describe('スレ検索の結果をまとめる', () => {
     expect(splitThreadUrl('https://fate.5ch.io/test/read.cgi/kaidan/1694308589/')).toEqual({ boardUrl: 'https://fate.5ch.io/kaidan/', key: '1694308589' })
     expect(siteLabel('https://bbs.eddibb.cc/liveedge/')).toBe('エッヂ')
     expect(siteLabel('https://mi.5ch.io/news4vip/')).toBe('5ch')
+  })
+  it('古い順(時刻の分からないものは後ろ)', () => {
+    const h = (key: string, createdAt?: number): SearchHit => ({ key, title: key, site: '5ch', createdAt })
+    expect(sortHits([h('a', 2), h('b'), h('c', 1)], 'old').map((x) => x.key)).toEqual(['c', 'a', 'b'])
+  })
+  it('板とレス数の下限で絞る', () => {
+    const h = (key: string, boardName: string, postCount?: number, site = '5ch'): SearchHit => ({ key, title: key, site, boardName, postCount })
+    const list = [h('a', 'VIP', 5), h('b', 'VIP', 500), h('c', 'なんJ', 100), h('d', 'VIP', undefined, 'エッヂ'), h('e', 'なんJ')]
+    expect(boardsOfHits(list).map((b) => [b.site, b.name, b.count])).toEqual([
+      ['5ch', 'VIP', 2],
+      ['5ch', 'なんJ', 2],
+      ['エッヂ', 'VIP', 1],
+    ])
+    expect(filterHits(list, { board: hitBoardKey(list[0]), minPosts: 0 }).map((x) => x.key)).toEqual(['a', 'b'])
+    // レス数の分からないものは、下限を決めたら外す
+    expect(filterHits(list, { board: '', minPosts: 100 }).map((x) => x.key)).toEqual(['b', 'c'])
+    expect(filterHits(list, { board: '', minPosts: 0 })).toHaveLength(5)
   })
 })

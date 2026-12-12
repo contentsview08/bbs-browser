@@ -1,5 +1,7 @@
 package io.github.contentsview08.obb.ui
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.filled.History
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -760,7 +762,10 @@ fun ThreadScreen(vm: AppViewModel, page: Page.Thread, modifier: Modifier = Modif
                 when {
                     // ツリー表示で開いたときは、組み上がるまで待つ(番号の順で開く位置を決めてから並びが変わらないように)
                     !page.loaded || (treeWanted && treeLines == null && !ctl.positioned && index.posts.isNotEmpty()) -> Skeleton(with(density) { bars.topHeight.toDp() }, post = true)
-                    page.error != null && index.posts.isEmpty() -> LoadError(page.error, page.loading, with(density) { bars.topHeight.toDp() }, onBack = { if (!localBack()) vm.back() }, externalUrl = TwoCh.webUrl(page.summary)) { refresh() }
+                    page.error != null && index.posts.isEmpty() -> LoadError(page.error, page.loading, with(density) { bars.topHeight.toDp() }, onBack = { if (!localBack()) vm.back() }, externalUrl = TwoCh.webUrl(page.summary), extra = { ArchiveSearchRows(vm, page) }) { refresh() }
+                    // dat 落ちで過去ログも見つからず、レスが 1 つもない: 過去ログを探せる板なら、その道を出す
+                    index.posts.isEmpty() && !page.loading && io.github.contentsview08.obb.bbs.Services.archiveFor(page.summary.boardUrl).isNotEmpty() ->
+                        LoadError("レスがありません(dat 落ちで、過去ログも見つかりませんでした)", page.loading, with(density) { bars.topHeight.toDp() }, onBack = { if (!localBack()) vm.back() }, externalUrl = TwoCh.webUrl(page.summary), extra = { ArchiveSearchRows(vm, page) }) { refresh() }
                     // 位置が決まるまでは描かない(最初の並べ方は先頭なので、覚えた位置へ動かす前の 1 コマが先頭に見える)。その間は骨組みを重ねる
                     else -> LazyColumn(
                         Modifier.fillMaxSize().graphicsLayer { alpha = if (ctl.positioned || index.posts.isEmpty()) 1f else 0f }, state = listState,
@@ -1242,6 +1247,26 @@ private fun NextCandidates(page: Page.Thread, onOpen: (io.github.contentsview08.
                 Text(c.thread.title, color = Palette.textStrong, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text((if (c.isNextNumber) "番号が次 ・ " else "") + "${c.thread.postCount}レス ・ ${relativeTime(c.thread.createdAt)}", color = Palette.textMuted, fontSize = 12.sp)
             }
+        }
+    }
+}
+
+/** 読めないスレの「このスレを〇〇で探す」(この板で過去ログを探せる連携だけ。スレタイで検索の窓を開く) */
+@Composable
+private fun ArchiveSearchRows(vm: AppViewModel, page: Page.Thread) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    for (svc in io.github.contentsview08.obb.bbs.Services.archiveFor(page.summary.boardUrl)) {
+        Row(
+            Modifier.padding(top = 14.dp).clip(RoundedCornerShape(10.dp)).border(1.dp, Palette.border, RoundedCornerShape(10.dp))
+                .clickable {
+                    val u = svc.searchUrl(page.title.ifEmpty { page.summary.title })
+                    if (svc.open == io.github.contentsview08.obb.bbs.Services.Open.CAPTURE) vm.capturePage = u else openExternal(context, u, false)
+                }
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Filled.History, null, tint = Palette.accent, modifier = Modifier.size(20.dp))
+            Text("このスレを${svc.label}", Modifier.padding(start = 10.dp), color = Palette.textStrong, fontSize = 14.sp)
         }
     }
 }

@@ -96,10 +96,46 @@ export function mergeHits(list: readonly SearchHit[], add: readonly SearchHit[])
   return [...byKey.values()]
 }
 
-export type SearchSort = 'new' | 'posts'
+export type SearchSort = 'new' | 'old' | 'posts'
 
-/** 並べる: 新しい順(立った時刻)か、レス数の多い順 */
+/** 並べる: 新しい順・古い順(立った時刻)か、レス数の多い順。時刻・レス数が分からないものは後ろ */
 export function sortHits(list: readonly SearchHit[], sort: SearchSort): SearchHit[] {
+  if (sort === 'old') {
+    const v = (h: SearchHit) => h.createdAt ?? Number.MAX_SAFE_INTEGER
+    return [...list].sort((a, b) => v(a) - v(b))
+  }
   const v = (h: SearchHit) => (sort === 'new' ? (h.createdAt ?? 0) : (h.postCount ?? 0))
   return [...list].sort((a, b) => v(b) - v(a))
+}
+
+/** 板を見分ける鍵(絞り込みに使う。サイト + 板の名前) */
+export function hitBoardKey(h: SearchHit): string {
+  return `${h.site}\t${h.boardName ?? ''}`
+}
+
+/** 結果に出てくる板と、その件数(件数の多い順) */
+export function boardsOfHits(list: readonly SearchHit[]): { key: string; site: string; name: string; count: number }[] {
+  const m = new Map<string, { key: string; site: string; name: string; count: number }>()
+  for (const h of list) {
+    const key = hitBoardKey(h)
+    const b = m.get(key)
+    if (b) b.count++
+    else m.set(key, { key, site: h.site, name: h.boardName ?? '(板の名前なし)', count: 1 })
+  }
+  return [...m.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ja'))
+}
+
+/** 絞り込み: 板(鍵。空ならすべて)と、レス数の下限(0 なら絞らない。レス数が分からないものは外す) */
+export interface HitFilter {
+  board: string
+  minPosts: number
+}
+
+export const NO_FILTER: HitFilter = { board: '', minPosts: 0 }
+
+/** レス数の下限の選び先 */
+export const MIN_POSTS_CHOICES = [0, 10, 50, 100, 300, 500, 1000]
+
+export function filterHits(list: readonly SearchHit[], f: HitFilter): SearchHit[] {
+  return list.filter((h) => (!f.board || hitBoardKey(h) === f.board) && (f.minPosts <= 0 || (h.postCount ?? -1) >= f.minPosts))
 }

@@ -1,6 +1,14 @@
 package io.github.contentsview08.obb.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.filled.FilterAltOff
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.filled.Forum
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -132,16 +140,41 @@ fun FavSearchScreen(vm: AppViewModel, page: Page.FavSearch) {
         Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(2.dp)) {
             if (page.loading) LinearProgressIndicator(progress = { if (page.total == 0) 0f else page.done.toFloat() / page.total }, Modifier.fillMaxWidth(), color = Palette.accent, trackColor = Palette.surface2)
         }
-        val shown = ThreadSearch.sort(page.hits, page.sort)
+        // 絞り込みの板の選び先は、絞る前の結果から作る(選んでいる板が結果から消えたら、すべてに戻す)
+        val boards = ThreadSearch.boardsOf(page.hits)
+        val board = page.boardFilter.takeIf { b -> b.isNotEmpty() && boards.any { it.key == b } } ?: ""
+        val filtered = board.isNotEmpty() || page.minPosts > 0
+        val shown = ThreadSearch.sort(ThreadSearch.filter(page.hits, board, page.minPosts), page.sort)
+        // 絞り込みの帯(検索欄と一覧の間): 板・レス数の下限。横にはみ出したらなぞって動かす
+        if (page.searched) Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FilterChip(
+                Icons.Filled.Forum, board.isNotEmpty(),
+                boards.firstOrNull { it.key == board }?.let { "${it.name}・${it.site}" } ?: "すべての板",
+                listOf("" to "すべての板(${page.hits.size})") + boards.map { it.key to "${it.name}・${it.site}(${it.count})" },
+            ) { page.boardFilter = it }
+            FilterChip(
+                Icons.Outlined.ChatBubbleOutline, page.minPosts > 0,
+                if (page.minPosts > 0) "${page.minPosts} レス以上" else "レス数: 下限なし",
+                ThreadSearch.MIN_POSTS_CHOICES.map { it.toString() to (if (it == 0) "下限なし" else "$it レス以上") },
+            ) { page.minPosts = it.toInt() }
+            if (filtered) Text("外す", Modifier.clip(RoundedCornerShape(50)).clickable { page.boardFilter = ""; page.minPosts = 0 }.padding(horizontal = 8.dp, vertical = 6.dp), color = Palette.accent, fontSize = 13.sp)
+        }
+        // 件数と並べ方
         if (page.searched) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (page.loading) "探しています… ${shown.size} 件" else "${shown.size} 件", Modifier.weight(1f), color = Palette.textMuted, fontSize = 12.sp)
+            Text(
+                (if (page.loading) "探しています… " else "") + (if (filtered) "${shown.size} / ${page.hits.size} 件" else "${shown.size} 件"),
+                Modifier.weight(1f), color = Palette.textMuted, fontSize = 12.sp,
+            )
             Row(Modifier.clip(RoundedCornerShape(50)).background(Palette.surface2).padding(2.dp)) {
-                for ((k, label) in listOf("new" to "新しい順", "posts" to "レス数順")) {
+                for ((k, label) in listOf("new" to "新しい順", "old" to "古い順", "posts" to "レス数順")) {
                     val on = page.sort == k
                     Text(
                         label,
                         Modifier.clip(RoundedCornerShape(50)).background(if (on) Palette.surface else androidx.compose.ui.graphics.Color.Transparent)
-                            .clickable { page.sort = k }.padding(horizontal = 12.dp, vertical = 5.dp),
+                            .clickable { page.sort = k }.padding(horizontal = 10.dp, vertical = 5.dp),
                         color = if (on) Palette.textStrong else Palette.textMuted, fontSize = 12.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
                     )
                 }
@@ -149,6 +182,7 @@ fun FavSearchScreen(vm: AppViewModel, page: Page.FavSearch) {
         }
         when {
             !page.searched -> Empty(Icons.Filled.ManageSearch, "${sourceNames}から、スレタイで探します")
+            !page.loading && shown.isEmpty() && filtered -> Empty(Icons.Filled.FilterAltOff, "絞り込みに合うものがありません(全部で ${page.hits.size} 件)")
             !page.loading && shown.isEmpty() -> Empty(Icons.Filled.SearchOff, if (page.failed.isEmpty()) "見つかりませんでした" else "見つかりませんでした(取れなかったもの: ${page.failed.joinToString("・")})")
             else -> LazyColumn(Modifier.fillMaxSize()) {
                 items(shown, key = { it.key }) { h ->
@@ -169,6 +203,30 @@ fun FavSearchScreen(vm: AppViewModel, page: Page.FavSearch) {
                 }
                 if (page.failed.isNotEmpty() && !page.loading) item { Text("取れなかったもの: ${page.failed.joinToString("・")}", Modifier.padding(16.dp), color = Palette.textMuted, fontSize = 12.sp) }
                 item { Spacer(Modifier.navigationBarsPadding()) }
+            }
+        }
+    }
+}
+
+/** 絞り込みの丸いボタン。押すと選び先の一覧が出る。絞っているときは差し色の枠 */
+@Composable
+private fun FilterChip(icon: androidx.compose.ui.graphics.vector.ImageVector, active: Boolean, label: String, options: List<Pair<String, String>>, onPick: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier.height(34.dp).clip(RoundedCornerShape(17.dp))
+                .border(1.dp, if (active) Palette.accent else Palette.border, RoundedCornerShape(17.dp))
+                .background(if (active) Palette.surface2 else androidx.compose.ui.graphics.Color.Transparent)
+                .clickable { open = true }.padding(start = 10.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icon, null, tint = if (active) Palette.accent else Palette.textMuted, modifier = Modifier.size(16.dp))
+            Text(label, Modifier.padding(start = 6.dp).widthIn(max = 200.dp), color = if (active) Palette.accent else Palette.textBody, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Icon(Icons.Filled.ExpandMore, null, tint = Palette.textMuted, modifier = Modifier.size(18.dp))
+        }
+        DropdownMenu(open, { open = false }, Modifier.background(Palette.surface).heightIn(max = 420.dp)) {
+            for ((value, text) in options) {
+                DropdownMenuItem(text = { Text(text, color = Palette.textStrong, fontSize = 14.sp) }, onClick = { onPick(value); open = false })
             }
         }
     }

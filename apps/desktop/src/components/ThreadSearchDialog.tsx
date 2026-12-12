@@ -7,7 +7,7 @@ import { ManagerDialog } from './SettingParts'
 import { matchesTerms, searchTerms } from '../utils/searchTerms'
 import { normalizeForSearch } from '../utils/postBody'
 import { relativeTime } from '../utils/thread'
-import { hitKey, mergeHits, SEARCH_SOURCES, siteLabel, sortHits, splitThreadUrl, type SearchHit, type SearchSort } from '../utils/threadSearch'
+import { boardsOfHits, filterHits, hitKey, mergeHits, MIN_POSTS_CHOICES, NO_FILTER, SEARCH_SOURCES, siteLabel, sortHits, splitThreadUrl, type HitFilter, type SearchHit, type SearchSort } from '../utils/threadSearch'
 
 /** お気に入り板のスレ一覧を同時に取る数 */
 const PARALLEL = 4
@@ -32,6 +32,7 @@ export default function ThreadSearchDialog(props: {
   const [query, setQuery] = useState(props.initialQuery ?? '')
   const [hits, setHits] = useState<SearchHit[]>()
   const [sort, setSort] = useState<SearchSort>('new')
+  const [filter, setFilter] = useState<HitFilter>(NO_FILTER)
   /** 走っている検索先の進み具合(お気に入り板は板の数) */
   const [progress, setProgress] = useState<{ done: number; total: number }>()
   const [errors, setErrors] = useState<string[]>([])
@@ -58,6 +59,8 @@ export default function ThreadSearchDialog(props: {
     const my = ++gen.current
     setTerms(t)
     setHits([])
+    // 探し直したら板の絞り込みは外す(言葉が変われば出てくる板も変わる)。レス数の下限は残す
+    setFilter((f) => ({ ...f, board: '' }))
     setErrors([])
     const add = (list: SearchHit[]) => my === gen.current && setHits((h) => mergeHits(h ?? [], list))
     const fail = (what: string) => my === gen.current && setErrors((e) => [...e, what])
@@ -127,7 +130,11 @@ export default function ThreadSearchDialog(props: {
     if (my === gen.current) setProgress(undefined)
   }
 
-  const shown = useMemo(() => (hits ? sortHits(hits, sort) : undefined), [hits, sort])
+  // 絞り込みの板の選び先は、絞る前の結果から作る(選んでいる板が結果から消えたら、すべてに戻す)
+  const boards = useMemo(() => (hits ? boardsOfHits(hits) : []), [hits])
+  const board = filter.board && boards.some((b) => b.key === filter.board) ? filter.board : ''
+  const shown = useMemo(() => (hits ? sortHits(filterHits(hits, { ...filter, board }), sort) : undefined), [hits, sort, filter, board])
+  const filtered = !!hits && (board !== '' || filter.minPosts > 0)
   const running = progress !== undefined
   const sourceNames = SEARCH_SOURCES.filter((s) => props.sources.includes(s.id)).map((s) => s.name)
   const toggleSource = (id: string) => {
@@ -210,14 +217,40 @@ export default function ThreadSearchDialog(props: {
       <div className="mt-3 h-0.5 rounded bg-c-surface2 overflow-hidden">
         {running && <div className="h-full bg-c-accent transition-[width] duration-300" style={{ width: `${(progress.done / Math.max(1, progress.total)) * 100}%` }} />}
       </div>
-      {shown && (
-        <div className="mt-2 flex items-center gap-2">
-          <span className="text-xs text-c-text-muted tabular-nums">{running ? `探しています… ${shown.length} 件` : `${shown.length} 件`}</span>
+      {/* 絞り込みと並べ方の帯(検索欄と一覧の間)。板・レス数の下限で絞り、新しい順・古い順・レス数順に並べる */}
+      {shown && hits && (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <FilterSelect
+            icon="forum"
+            active={board !== ''}
+            value={board}
+            onChange={(v) => setFilter((f) => ({ ...f, board: v }))}
+            options={[{ value: '', label: `すべての板(${hits.length})` }, ...boards.map((b) => ({ value: b.key, label: `${b.name}・${b.site}(${b.count})` }))]}
+            title="板で絞る"
+          />
+          <FilterSelect
+            icon="chat_bubble"
+            active={filter.minPosts > 0}
+            value={String(filter.minPosts)}
+            onChange={(v) => setFilter((f) => ({ ...f, minPosts: Number(v) }))}
+            options={MIN_POSTS_CHOICES.map((n) => ({ value: String(n), label: n === 0 ? 'レス数: 下限なし' : `${n} レス以上` }))}
+            title="レス数の下限"
+          />
+          {filtered && (
+            <button type="button" onClick={() => setFilter(NO_FILTER)} className="text-xs text-c-link hover:underline">
+              絞り込みを外す
+            </button>
+          )}
           <span className="flex-1" />
+          <span className="text-xs text-c-text-muted tabular-nums">
+            {running ? '探しています… ' : ''}
+            {filtered ? `${shown.length} / ${hits.length} 件` : `${shown.length} 件`}
+          </span>
           <div className="flex p-0.5 rounded-full bg-c-surface2">
             {(
               [
                 ['new', '新しい順'],
+                ['old', '古い順'],
                 ['posts', 'レス数順'],
               ] as const
             ).map(([k, label]) => (
@@ -243,8 +276,8 @@ export default function ThreadSearchDialog(props: {
         )}
         {shown && shown.length === 0 && !running && (
           <div className="py-14 flex flex-col items-center gap-2 text-c-text-muted">
-            <span className="material-symbols-outlined text-5xl opacity-40">search_off</span>
-            <p className="text-sm">見つかりませんでした</p>
+            <span className="material-symbols-outlined text-5xl opacity-40">{filtered ? 'filter_alt_off' : 'search_off'}</span>
+            <p className="text-sm">{filtered ? `絞り込みに合うものがありません(全部で ${hits?.length ?? 0} 件)` : '見つかりませんでした'}</p>
           </div>
         )}
         {shown?.map((h) => (
@@ -267,6 +300,27 @@ export default function ThreadSearchDialog(props: {
         {errors.length > 0 && !running && <p className="mt-3 px-3 text-[11px] text-c-text-muted">取れなかったもの: {errors.join('・')}</p>}
       </div>
     </ManagerDialog>
+  )
+}
+
+/** 絞り込みの選び先(丸い枠の select。OS の選び方のまま使う)。絞っているときは差し色の枠 */
+function FilterSelect(props: { icon: string; active: boolean; value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; title: string }) {
+  return (
+    <label
+      title={props.title}
+      className={`relative flex items-center gap-1 h-8 pl-2.5 pr-1 rounded-full border text-xs transition-colors ${
+        props.active ? 'border-c-accent text-c-accent bg-c-surface2' : 'border-c-border text-c-text-body hover:bg-c-surface2'
+      }`}
+    >
+      <span className="material-symbols-outlined text-base leading-none">{props.icon}</span>
+      <select value={props.value} onChange={(e) => props.onChange(e.target.value)} className="max-w-[14rem] bg-transparent outline-none cursor-pointer pr-1 text-inherit">
+        {props.options.map((o) => (
+          <option key={o.value} value={o.value} className="text-c-text-body bg-c-surface">
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </label>
   )
 }
 

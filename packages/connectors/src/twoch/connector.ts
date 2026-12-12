@@ -297,6 +297,11 @@ const THREAD_URL = /^(https?:\/\/[^/?#]+(?:\/[^?#]*?)?)\/test\/read\.cgi\/([^/?#
  */
 const ITEST_THREAD = /^https?:\/\/itest\.(5ch\.net|5ch\.io|bbspink\.com)\/(?:([a-z0-9]+)\/)?test\/read\.cgi\/([^/?#]+)\/(\d+)/
 const ITEST_BOARD = /^https?:\/\/itest\.(5ch\.net|5ch\.io|bbspink\.com)\/subback\/([^/?#]+)/
+/**
+ * 5ch・bbspink の過去ログの閲覧の場所(kako.5ch.io/test/read.cgi/板/キー/)。本当のサーバー名がないので、itest と同じく板のページから探す
+ * (過去ログの検索サイトの結果がこの形。そのまま板として確かめると「板がない」となり、開けなかった)
+ */
+const KAKO_THREAD = /^https?:\/\/kako\.(5ch\.net|5ch\.io|bbspink\.com)\/test\/read\.cgi\/([^/?#]+)\/(\d+)/
 const BOARD_URL = /^(https?:\/\/[^/]+)\/([^/?#]+)\/?(?:subject\.txt)?(?:[?#].*)?$/
 
 /** 通信なしで分かる URL の解釈。スマホ版の bbs/UrlRoute.kt と同じ決まりで、正は packages/conformance/url.json */
@@ -316,6 +321,8 @@ export function routeTwoChUrl(rawUrl: string): TwoChRoute | null {
   }
   const ib = ITEST_BOARD.exec(url)
   if (ib) return { kind: 'itest', domain: ib[1], board: ib[2] }
+  const kk = KAKO_THREAD.exec(url)
+  if (kk) return { kind: 'itest', domain: kk[1], board: kk[2], key: kk[3] }
   const t = THREAD_URL.exec(url)
   if (t) return t[2] === 'test' ? null : { kind: 'thread', boardUrl: `${t[1]}/${t[2]}/`, key: t[3] }
   const b = BOARD_URL.exec(url)

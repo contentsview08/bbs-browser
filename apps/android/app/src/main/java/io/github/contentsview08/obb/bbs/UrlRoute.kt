@@ -19,6 +19,8 @@ sealed class UrlRoute {
         private val PLAIN_5CH = Regex("^http://((?:[a-z0-9]+\\.)?(?:5ch\\.io|bbspink\\.com))(?=[/?#]|$)")
         private val ITEST_THREAD = Regex("^https?://itest\\.(5ch\\.net|5ch\\.io|bbspink\\.com)/(?:([a-z0-9]+)/)?test/read\\.cgi/([^/?#]+)/([0-9]+)")
         private val ITEST_BOARD = Regex("^https?://itest\\.(5ch\\.net|5ch\\.io|bbspink\\.com)/subback/([^/?#]+)")
+        /** 過去ログの閲覧の場所(kako.5ch.io/test/read.cgi/板/キー/)。サーバー名がないので itest と同じく板のページから探す(PC 版の KAKO_THREAD と同じ) */
+        private val KAKO_THREAD = Regex("^https?://kako\\.(5ch\\.net|5ch\\.io|bbspink\\.com)/test/read\\.cgi/([^/?#]+)/([0-9]+)")
         // /test/read.cgi/ の前に道(ディレクトリ)があってもよい(https://host/bbs/test/read.cgi/板/キー なら、板は https://host/bbs/板/)
         private val THREAD_URL = Regex("^https?://([^/?#]+(?:/[^?#]*?)?)/test/read\\.cgi/([^/?#]+)/([0-9]+)")
         private val BOARD_URL = Regex("^https?://([^/]+)/([^/?#]+)/?(?:subject\\.txt)?(?:[?#].*)?$")
@@ -55,6 +57,7 @@ sealed class UrlRoute {
                 return if (server.isEmpty()) Itest(domain, board, key, resNoOf(u)) else thread("$server.$domain/$board/", key, now, resNoOf(u))
             }
             ITEST_BOARD.find(u)?.let { return Itest(it.groupValues[1], it.groupValues[2], null) }
+            KAKO_THREAD.find(u)?.let { return Itest(it.groupValues[1], it.groupValues[2], it.groupValues[3], resNoOf(u)) }
             THREAD_URL.find(u)?.let { m ->
                 val (origin, dir, key) = m.destructured
                 return if (dir == "test") null else thread("$origin/$dir/", key, now, resNoOf(u))

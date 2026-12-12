@@ -53,5 +53,8 @@ class ServicesTest {
         assertEquals(false, Services.isSearchPageOf(Services.KAKOLOG, "https://example.com/search?board=news4vip", vip))
         assertEquals(true, Services.isSearchPageOf(Services.EDGE_ARCHIVE, "https://eddiarchive3rd.boy.jp/?keyword=a&paged=2", "https://bbs.eddibb.cc/liveedge/"))
         assertEquals(false, Services.isSearchPageOf(Services.EDGE_ARCHIVE, "not a url", "https://bbs.eddibb.cc/liveedge/"))
+        assertEquals(true, Services.isSameSearch(Services.KAKOLOG, "https://kakolog.info/search?q=%E7%8C%AB&board=news4vip&page=3&min=100", "猫", vip))
+        assertEquals(false, Services.isSameSearch(Services.KAKOLOG, "https://kakolog.info/search?q=%E7%8A%AC&board=news4vip&page=3", "猫", vip))
+        assertEquals(true, Services.isSameSearch(Services.EDGE_ARCHIVE, "https://eddiarchive3rd.boy.jp/?keyword=a+b&paged=2", " a b ", "https://bbs.eddibb.cc/liveedge/"))
     }
 }

@@ -465,7 +465,7 @@ fun ThreadListScreen(vm: AppViewModel, page: Page.Threads, modifier: Modifier = 
                                     when (svc.open) {
                                         // 5ch 全体(ff5ch)はアプリのスレ検索の画面で、5ch 全板を広げて探す
                                         io.github.contentsview08.obb.bbs.Services.Open.SEARCH -> vm.openThreadSearch(query.trim())
-                                        io.github.contentsview08.obb.bbs.Services.Open.CAPTURE -> vm.openCapture(u, svc to page.board.url)
+                                        io.github.contentsview08.obb.bbs.Services.Open.CAPTURE -> vm.openSearchService(svc, query, page.board.url)
                                         else -> openExternal(listContext, u, false)
                                     }
                                 }

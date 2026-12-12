@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { archiveServicesFor, edgeArchiveSearch, isSearchPageOf, kakologSearch, searchServicesFor } from '../src/services'
+import { archiveServicesFor, edgeArchiveSearch, isSameSearch, isSearchPageOf, kakologSearch, searchServicesFor } from '../src/services'
 
 describe('連携: スレタイの検索', () => {
   it('ff5ch は 5ch の板だけ', () => {
@@ -60,6 +60,12 @@ describe('最後に見ていた検索のページ', () => {
     expect(isSearchPageOf(kakologSearch, 'https://example.com/search?board=news4vip', vip)).toBe(false)
     expect(isSearchPageOf(edgeArchiveSearch, 'https://eddiarchive3rd.boy.jp/?keyword=a&paged=2', 'https://bbs.eddibb.cc/liveedge/')).toBe(true)
     expect(isSearchPageOf(edgeArchiveSearch, 'not a url', 'https://bbs.eddibb.cc/liveedge/')).toBe(false)
+  })
+  it('同じ言葉で探したときのページ(ページ送り・絞り込みは足されていてよい)', () => {
+    const vip = 'https://mi.5ch.io/news4vip/'
+    expect(isSameSearch(kakologSearch, 'https://kakolog.info/search?q=%E7%8C%AB&board=news4vip&page=3&min=100', '猫', vip)).toBe(true)
+    expect(isSameSearch(kakologSearch, 'https://kakolog.info/search?q=%E7%8A%AC&board=news4vip&page=3', '猫', vip)).toBe(false)
+    expect(isSameSearch(edgeArchiveSearch, 'https://eddiarchive3rd.boy.jp/?keyword=a+b&paged=2', ' a b ', 'https://bbs.eddibb.cc/liveedge/')).toBe(true)
   })
 })
 

@@ -105,6 +105,21 @@ export const SEARCH_SERVICES: SearchService[] = [ff5chSearch, kakologSearch, edg
  * 覚えておいた URL が、この検索先の、この板の検索のページか(最後に見ていた検索のページを開き直してよいか)。
  * 同じサイト(origin)で、検索の URL の形が板を持つなら(kakolog.info の board)、同じ板のもの。サイトのドメインが変わっていたら使わない
  */
+/**
+ * 覚えておいた URL が、同じ言葉で探したときのページか(検索の URL の形に入る言葉・板の値が全部同じ。ページ送りやサイトの絞り込みは足されていてよい)。
+ * 同じ言葉で探し直したときは、前に見ていたページ(ページ送り・絞り込みの続き)をそのまま開く
+ */
+export function isSameSearch(service: SearchService, url: string, query: string, boardUrl: string): boolean {
+  if (!isSearchPageOf(service, url, boardUrl)) return false
+  try {
+    const u = new URL(url)
+    const t = new URL(service.searchUrl(query, boardUrl))
+    return [...t.searchParams].every(([k, v]) => u.searchParams.get(k)?.trim() === v.trim())
+  } catch {
+    return false
+  }
+}
+
 export function isSearchPageOf(service: SearchService, url: string, boardUrl: string): boolean {
   try {
     const u = new URL(url)

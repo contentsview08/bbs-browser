@@ -92,7 +92,7 @@ import { useNarrow } from './hooks/useNarrow'
 import { useEvent } from './hooks/useEvent'
 import { ownUploadDeleteUrl, setOwnUploads, setUploadLookup } from './utils/uploadIndex'
 import ThreadSearchDialog from './components/ThreadSearchDialog'
-import { rememberedSearchPage, rememberSearchPage } from './utils/searchPageMemory'
+import { rememberSearchPage, searchPageUrl } from './utils/searchPageMemory'
 import { searchSourcesOf } from './utils/threadSearch'
 import { installCopyFullUrls } from './utils/copyFullUrls'
 import { useViewState } from './hooks/useViewState'
@@ -3023,7 +3023,7 @@ export default function App() {
     searchArchive: useEvent((serviceId: string, title: string, boardUrl: string) => {
       const x = SEARCH_SERVICES.find((s) => s.id === serviceId)
       if (!x) return
-      const url = x.searchUrl(title, boardUrl)
+      const url = x.open === 'capture' ? searchPageUrl(x, title, boardUrl) : x.searchUrl(title, boardUrl)
       if (x.open === 'capture') setLinkPanel({ url, capture: true, memory: { service: x, boardUrl } })
       else void openUrl(url)
     }),
@@ -3496,9 +3496,9 @@ export default function App() {
           archiveSearch={(() => {
             const x = archiveServicesFor(history ? undefined : board?.url)[0]
             const url = board?.url
-            // 言葉なし(︙ から)は最後に見ていた検索のページの続き。言葉ありは、その言葉で新しく探す
+            // 言葉なし(︙ から)・前と同じ言葉は、最後に見ていた検索のページの続き。違う言葉は新しく探す
             return x && url
-              ? { label: x.label, onOpen: (q: string) => setLinkPanel({ url: (!q && rememberedSearchPage(x, url)) || x.searchUrl(q, url), capture: true, memory: { service: x, boardUrl: url } }) }
+              ? { label: x.label, onOpen: (q: string) => setLinkPanel({ url: searchPageUrl(x, q, url), capture: true, memory: { service: x, boardUrl: url } }) }
               : undefined
           })()}
           searchElsewhere={searchServicesFor(history ? undefined : board?.url).map((x) => ({
@@ -3512,7 +3512,7 @@ export default function App() {
                 if (!cur.includes('ff5ch')) updateSetting('threadSearchSources', [...cur, 'ff5ch'])
                 return setFavSearchOpen({ query: q })
               }
-              const u = x.searchUrl(q, board!.url)
+              const u = x.open === 'capture' ? searchPageUrl(x, q, board!.url) : x.searchUrl(q, board!.url)
               if (x.open === 'capture') setLinkPanel({ url: u, capture: true, ...(board ? { memory: { service: x, boardUrl: board.url } } : {}) })
               else void openUrl(u)
             },

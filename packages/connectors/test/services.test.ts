@@ -36,3 +36,18 @@ describe('連携: kakolog.info', () => {
     expect(k.searchUrl('a', 'https://viper.5ch.io/test/read.cgi/news4vip/1234567890/')).toBe('https://kakolog.info/search?q=a&board=news4vip')
   })
 })
+
+describe('ff5ch の RSS', () => {
+  it('スレタイ・レス数・URL・日時・板の名前を読む', async () => {
+    const { parseFf5chRss } = await import('../src/services')
+    const xml = `<?xml version="1.0"?><rss><channel><title>x</title>
+      <item><title>るるさんいる？  (4)</title><guid isPermaLink="true">http://fate.5ch.io/test/read.cgi/kaidan/1694308589/</guid><pubDate>Sun, 10 Sep 2023 10:16:29 +0900</pubDate><category>創作怪談</category></item>
+      <item><title>A &amp; B</title><guid>https://kizuna.5ch.io/test/read.cgi/juice/1/</guid></item>
+      <item><title>変なの</title><guid>https://example.com/x</guid></item>
+    </channel></rss>`
+    expect(parseFf5chRss(xml)).toEqual([
+      { url: 'https://fate.5ch.io/test/read.cgi/kaidan/1694308589/', title: 'るるさんいる？', postCount: 4, createdAt: Date.parse('Sun, 10 Sep 2023 10:16:29 +0900'), boardName: '創作怪談' },
+      { url: 'https://kizuna.5ch.io/test/read.cgi/juice/1/', title: 'A & B' },
+    ])
+  })
+})

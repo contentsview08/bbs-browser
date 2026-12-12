@@ -28,7 +28,7 @@ export const MOUSE_OPEN_ACTIONS: { key: string; name: string }[] = [
   { key: 'uploads', name: '上げた画像を開く' },
   // 鍵はスマホと同じ unread(キー操作の「前回読んだところへ」は lastRead)
   { key: 'unread', name: '未読を開く' },
-  { key: 'favSearch', name: 'お気に入り板からスレ検索' },
+  { key: 'favSearch', name: 'スレ検索' },
   { key: 'notifications', name: '通知を開く' },
   { key: 'openUrl', name: 'URL を開く(入力欄)' },
   { key: 'newThread', name: 'スレを立てる(いまの板)' },

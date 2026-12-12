@@ -28,6 +28,7 @@ import {
   type PostActionDef,
   searchServicesFor,
   SEARCH_SERVICES,
+  searchFf5ch,
 } from '@bbs-browser/connectors'
 import {
   type AccountRecord,
@@ -2217,7 +2218,7 @@ export default function App() {
     if (action === 'postHistory') return openHistory(true, 'posted')
     if (action === 'uploads') return void openUploads()
     if (action === 'unread') return openHistory(true, 'unread')
-    if (action === 'favSearch') return setFavSearchOpen(true)
+    if (action === 'favSearch') return setFavSearchOpen({})
     if (action === 'notifications') return openNotifications()
     if (action === 'openUrl') return setUrlPrompt('')
     if (action === 'newThread') {
@@ -3100,7 +3101,7 @@ export default function App() {
     return () => setUploadLookup(undefined)
   }, [store, refreshOwnUploads])
   /** お気に入り板からスレ検索の窓 */
-  const [favSearchOpen, setFavSearchOpen] = useState(false)
+  const [favSearchOpen, setFavSearchOpen] = useState<false | { query?: string }>(false)
   /** サムネイルの右クリックから、置き場(Pixhost・imgur)の画像を消す前の確かめ */
   const [uploadDeleteConfirm, setUploadDeleteConfirm] = useState<{ url: string; host: string }>()
 
@@ -3380,7 +3381,7 @@ export default function App() {
         onOpenNotifications={() => openNotifications()}
         onManageBoards={() => openSettings('boardlist')}
         onOpenUrl={isMobile ? () => setUrlPrompt('') : undefined}
-        onOpenFavSearch={() => setFavSearchOpen(true)}
+        onOpenFavSearch={() => setFavSearchOpen({})}
         items={{ order: sidebarKeys(settings.sidebarOrder, folders.map((f) => f.id)), hidden: settings.sidebarHidden, pinned: settings.sidebarPinned }}
       />
       </div>
@@ -3485,6 +3486,11 @@ export default function App() {
             label: x.label,
             source: x.source,
             onSearch: (q: string) => {
+              // 5ch 全体(ff5ch)はアプリのスレ検索の画面で、5ch 全板を広げて探す
+              if (x.open === 'search') {
+                if (!settingsRef.current.threadSearchAll5ch) updateSetting('threadSearchAll5ch', true)
+                return setFavSearchOpen({ query: q })
+              }
               const u = x.searchUrl(q, board!.url)
               if (x.open === 'capture') setLinkPanel({ url: u, capture: true })
               else void openUrl(u)
@@ -3723,6 +3729,14 @@ export default function App() {
             if (!newTab) setFavSearchOpen(false)
             void openThread(t, newTab ? { newTab: true } : {})
           }}
+          search5ch={(q) => searchFf5ch(q, ctx)}
+          onOpenUrl={(url, newTab) => {
+            if (!newTab) setFavSearchOpen(false)
+            void openLink(url)
+          }}
+          wide={settings.threadSearchAll5ch}
+          onWideChange={(on) => updateSetting('threadSearchAll5ch', on)}
+          initialQuery={favSearchOpen.query}
           onClose={() => setFavSearchOpen(false)}
         />
       )}

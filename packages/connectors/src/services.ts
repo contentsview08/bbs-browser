@@ -3,8 +3,11 @@
 // (5ch でしか意味のない UI を、画面に直に書かないため)。スマホ版の bbs/Services.kt と同じ決まり。
 // 外部のサイトへは、本人が押したときだけ通信する(裏で取りに行かない)。
 
-/** つなぎ方。browser: URL をブラウザで開く / capture: アプリの中で開き、サイトの外へのリンク(スレ・板)を押したらアプリで開く */
-export type ServiceOpen = 'browser' | 'capture'
+/**
+ * つなぎ方。browser: URL をブラウザで開く / capture: アプリの中で開き、サイトの外へのリンク(スレ・板)を押したらアプリで開く /
+ * search: アプリのスレ検索の画面で、結果をアプリの一覧で出す(RSS など、サイトが用意した読み取りの口があるもの)
+ */
+export type ServiceOpen = 'browser' | 'capture' | 'search'
 
 /** スレタイの検索(板の中のスレッド検索の最後に「〇〇で探す」として並べる) */
 export interface SearchService {
@@ -38,7 +41,8 @@ export const ff5chSearch: SearchService = {
   source: 'ff5ch',
   appliesTo: is5ch,
   searchUrl: (q) => `https://ff5ch.syoboi.jp/?q=${encodeURIComponent(q.trim())}`,
-  open: 'capture',
+  // サイトが RSS(?alt=rss)を用意しているので、アプリのスレ検索の画面で結果を出す
+  open: 'search',
 }
 
 /** エッヂ(bbs.eddibb.cc)の liveedge の板か */
@@ -105,4 +109,63 @@ export function searchServicesFor(boardUrl: string | undefined): SearchService[]
 /** この板のスレの過去ログを探せるもの(読めないスレの画面に出す) */
 export function archiveServicesFor(boardUrl: string | undefined): SearchService[] {
   return searchServicesFor(boardUrl).filter((s) => s.archive)
+}
+
+/** 5ch 全体のスレタイ検索の 1 件(ff5ch の RSS から) */
+export interface Ff5chHit {
+  /** スレの URL(read.cgi) */
+  url: string
+  title: string
+  /** レス数(スレタイの後ろの「(数)」) */
+  postCount?: number
+  /** 立った時刻(ミリ秒) */
+  createdAt?: number
+  /** 板の名前 */
+  boardName?: string
+}
+
+/** ff5ch の RSS の URL(サイトが用意している読み取りの口) */
+export const ff5chRssUrl = (q: string) => `https://ff5ch.syoboi.jp/?q=${encodeURIComponent(q.trim())}&alt=rss`
+
+const unescapeXml = (s: string) =>
+  s
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)))
+    .replace(/&amp;/g, '&')
+
+/** ff5ch の RSS を読む(スマホ版の Services.parseFf5chRss と同じ)。スレの URL は https に */
+export function parseFf5chRss(xml: string): Ff5chHit[] {
+  const out: Ff5chHit[] = []
+  for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+    const item = m[1]
+    const tag = (name: string) => {
+      const t = new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`).exec(item)?.[1]
+      return t === undefined ? undefined : unescapeXml(t).trim()
+    }
+    const link = tag('guid') ?? tag('link')
+    if (!link || !/^https?:\/\/[^/]+\/test\/read\.cgi\//.test(link)) continue
+    const rawTitle = tag('title') ?? ''
+    const count = /\((\d+)\)\s*$/.exec(rawTitle)
+    const date = tag('pubDate')
+    const at = date ? Date.parse(date) : NaN
+    out.push({
+      url: link.replace(/^http:\/\//, 'https://'),
+      title: count ? rawTitle.slice(0, count.index).trim() : rawTitle,
+      ...(count && { postCount: Number(count[1]) }),
+      ...(!Number.isNaN(at) && { createdAt: at }),
+      ...(tag('category') && { boardName: tag('category') }),
+    })
+  }
+  return out
+}
+
+/** 5ch 全体のスレタイ検索(ff5ch の RSS)。押したときだけ呼ぶ。取れなければ Error */
+export async function searchFf5ch(query: string, ctx: { http: { get(url: string): Promise<{ status: number; body: Uint8Array }> }; decode(b: Uint8Array, e: 'utf-8'): string }): Promise<Ff5chHit[]> {
+  const res = await ctx.http.get(ff5chRssUrl(query))
+  if (res.status !== 200) throw new Error(`5ch 全体の検索(ff5ch)に失敗しました(${res.status})`)
+  return parseFf5chRss(ctx.decode(res.body, 'utf-8'))
 }

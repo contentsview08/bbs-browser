@@ -134,7 +134,7 @@ fun DrawerContent(vm: AppViewModel) {
                 val badge = when (k) { "unread" -> vm.unreadTotal.takeIf { it > 0 }; "fav" -> vm.favThreads.size.takeIf { it > 0 }; else -> null }
                 DrawerRow(icon, label, if (k == "fav") Palette.markFav else Palette.textMuted, active = active, badge = badge, badgeUnread = k == "unread") { vm.openPast(k) }
             }
-            "search" -> DrawerRow(Icons.Filled.ManageSearch, "お気に入り板からスレ検索", Palette.textMuted, active = current is Page.FavSearch) { vm.openRoot(Page.FavSearch()) }
+            "search" -> DrawerRow(Icons.Filled.ManageSearch, "スレ検索", Palette.textMuted, active = current is Page.FavSearch) { vm.openRoot(Page.FavSearch()) }
             "url" -> DrawerRow(Icons.Filled.Link, "URL を開く", Palette.textMuted) { urlDialog = true }
         }
     }

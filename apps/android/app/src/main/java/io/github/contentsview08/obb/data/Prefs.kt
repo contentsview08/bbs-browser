@@ -31,7 +31,7 @@ val PAST_TABS = listOf("unread" to "未読", "history" to "閲覧", "fav" to "�
  */
 val DRAWER_ITEMS = listOf(
     "favboards" to "お気に入り板", "fav" to "お気に入りのスレ", "history" to "閲覧履歴", "posts" to "書き込み履歴", "unread" to "未読",
-    "uploads" to "上げた画像", "search" to "お気に入り板からスレ検索", "url" to "URL を開く",
+    "uploads" to "上げた画像", "search" to "スレ検索", "url" to "URL を開く",
 )
 
 /** 保存した並びに、知っている項目を全部そろえたもの(保存にない項目は後ろに足す。知らない項目は落とす) */
@@ -345,6 +345,8 @@ class Prefs(context: Context) {
     var closedFolders by wordsPref("closedFolders", emptyList(), ",")
     /** ☆ で入れる先(前に選んだフォルダの id。お気に入りは "fav"。端末ごと) */
     var defaultBoardFolder by pref("defaultBoardFolder", "fav")
+    /** スレ検索で、5ch 全板にも広げる(ff5ch のスレタイ検索。既定はオフ。PC 版の threadSearchAll5ch と同じ) */
+    var threadSearchAll5ch by pref("threadSearchAll5ch", false)
     /** 新しい版の確かめ: 最後に確かめた時刻・そのときの最新のリリース(AppUpdate.encode)・設定の一番上の知らせを × で消した版 */
     var updateCheckedAt by pref("updateCheckedAt", 0L)
     var updateLatest by pref("updateLatest", "")

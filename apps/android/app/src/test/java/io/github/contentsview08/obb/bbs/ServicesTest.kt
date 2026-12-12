@@ -30,4 +30,19 @@ class ServicesTest {
         assertEquals("https://kakolog.info/search?q=%E3%81%A6%EF%BD%93%EF%BD%94&board=news4vip", Services.KAKOLOG.searchUrl("てｓｔ", "https://viper.5ch.io/news4vip/"))
         assertEquals("https://kakolog.info/search?q=a&board=news4vip", Services.KAKOLOG.searchUrl("a", "https://viper.5ch.io/test/read.cgi/news4vip/1234567890/"))
     }
+
+    @Test
+    fun ff5chのRSSを読む() {
+        val xml = """<?xml version="1.0"?><rss><channel><title>x</title>
+          <item><title>るるさんいる？  (4)</title><guid isPermaLink="true">http://fate.5ch.io/test/read.cgi/kaidan/1694308589/</guid><pubDate>Sun, 10 Sep 2023 10:16:29 +0900</pubDate><category>創作怪談</category></item>
+          <item><title>A &amp; B</title><guid>https://kizuna.5ch.io/test/read.cgi/juice/1/</guid></item>
+          <item><title>変なの</title><guid>https://example.com/x</guid></item>
+        </channel></rss>"""
+        val hits = Services.parseFf5chRss(xml)
+        assertEquals(2, hits.size)
+        assertEquals(Services.Ff5chHit("https://fate.5ch.io/test/read.cgi/kaidan/1694308589/", "るるさんいる？", 4, 1694308589000L, "創作怪談"), hits[0])
+        assertEquals(Services.Ff5chHit("https://kizuna.5ch.io/test/read.cgi/juice/1/", "A & B"), hits[1])
+        assertEquals("https://ff5ch.syoboi.jp/?q=a%20b&alt=rss", Services.ff5chRssUrl(" a b "))
+    }
 }
+

@@ -416,6 +416,18 @@ object TwoCh {
                     )
                 }
             }
+            // 5ch: dat がどこにもない古いスレは、過去ログの閲覧のページ(kako.5ch.io)の HTML から読む(PC 版と同じ。5ch は古いスレの dat を置かなくなった)
+            kakoReadCgiUrl(thread.boardUrl, thread.key)?.let { page ->
+                val res = runCatching { Http.get(page) }.getOrNull()
+                if (res != null && res.status == 200 && res.body.isNotEmpty()) {
+                    val dat = kakoHtmlToDat(textOf(res, res.body))
+                    val (posts, title) = if (dat.isNotEmpty()) parseDat(dat, 1) else emptyList<Post>() to null
+                    if (posts.isNotEmpty()) return FetchResult(
+                        if (cursor != null) FetchStatus.RESET else FetchStatus.UPDATED,
+                        posts, DatCursor(0, posts.size, null, kako = true), title, archived = true,
+                    )
+                }
+            }
             return FetchResult(FetchStatus.ARCHIVED, emptyList(), cursor)
         }
 
@@ -543,4 +555,43 @@ internal fun datMovedTo(url: String, status: Int, location: String?): String? {
         val to = from.resolve(location)
         to.takeIf { it.host.equals(from.host, ignoreCase = true) && it.path == from.path && it.toString() != url && (it.scheme == "http" || it.scheme == "https") }?.toString()
     }.getOrNull()
+}
+
+/** 5ch のスレの、過去ログの閲覧のページの URL(5ch でなければ null。PC 版の kakoReadCgiUrl と同じ) */
+internal fun kakoReadCgiUrl(boardUrl: String, key: String): String? {
+    val u = runCatching { java.net.URI(boardUrl) }.getOrNull() ?: return null
+    if (!Regex("(^|\\.)5ch\\.(net|io)$").containsMatchIn(u.host?.lowercase() ?: "")) return null
+    val board = u.path?.split('/')?.lastOrNull { it.isNotEmpty() } ?: return null
+    return "https://kako.5ch.io/test/read.cgi/$board/$key/"
+}
+
+/**
+ * 5ch の過去ログの閲覧のページ(kako.5ch.io/test/read.cgi/板/キー/ の HTML)を、dat と同じ形の行にする(PC 版の kakoHtmlToDat と同じ)。
+ * レスは <div id="番号" ... class="clear post">。名前は .postusername の <b>、日付は <time class="date">、ID は .uid、本文は .post-content。
+ * 本文のリンクは文字だけにする。抜けた番号はあぼーんの行で埋める。読めなければ空
+ */
+internal fun kakoHtmlToDat(html: String): String {
+    val title = Regex("<title>([\\s\\S]*?)</title>", RegexOption.IGNORE_CASE).find(html)?.groupValues?.get(1)?.trim() ?: ""
+    val starts = Regex("<div id=\"(\\d+)\"[^>]*class=\"clear post\"").findAll(html).toList()
+    val lines = ArrayList<String>()
+    starts.forEachIndexed { i, m ->
+        val no = m.groupValues[1].toInt()
+        val block = html.substring(m.range.first, starts.getOrNull(i + 1)?.range?.first ?: html.length)
+        val user = Regex("<span class=\"postusername\"[^>]*>([\\s\\S]*?)</span>").find(block)?.groupValues?.get(1) ?: ""
+        val mail = Regex("href=\"mailto:([^\"]*)\"").find(user)?.groupValues?.get(1) ?: ""
+        val name = Regex("<b>([\\s\\S]*)</b>").find(user)?.groupValues?.get(1) ?: ""
+        val date = Regex("<time class=\"date\"[^>]*>([\\s\\S]*?)</time>").find(block)?.groupValues?.get(1)?.trim() ?: ""
+        val id = Regex("<button type=\"button\" class=\"uid\"[^>]*>(ID:[^<\\s]*)").find(block)?.groupValues?.get(1)
+        val content = Regex("<div class=\"post-content\"[^>]*>([\\s\\S]*?)</div>").find(block)?.groupValues?.get(1) ?: ""
+        val body = content
+            .replace(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE), "<br>")
+            .replace(Regex("<a\\b[^>]*>([\\s\\S]*?)</a>", RegexOption.IGNORE_CASE), "$1")
+            .replace(Regex("<(?!br>)[^>]+>", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("\\s*<br>\\s*"), " <br> ")
+            .trim()
+        while (lines.size < no - 1) lines += "あぼーん<>あぼーん<>あぼーん<>あぼーん<>"
+        if (lines.size >= no) return@forEachIndexed
+        lines += "$name<>$mail<>${listOfNotNull(date.ifEmpty { null }, id).joinToString(" ")}<>$body<>${if (lines.isEmpty()) title else ""}"
+    }
+    return if (lines.isEmpty()) "" else lines.joinToString("\n") + "\n"
 }

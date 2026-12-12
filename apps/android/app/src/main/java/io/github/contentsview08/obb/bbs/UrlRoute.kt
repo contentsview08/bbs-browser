@@ -10,7 +10,8 @@ sealed class UrlRoute {
     class BoardPage(val site: Site, val boardUrl: String) : UrlRoute()
 
     /** itest でサーバー名が URL にないもの。板のページから探す(TwoCh.itestServer) */
-    class Itest(val domain: String, val board: String, val key: String?, val no: Int? = null) : UrlRoute() {
+    /** kako: 過去ログの閲覧の URL から来た(dat 落ちしたスレ。手元の板の一覧からサーバーを探してよい) */
+    class Itest(val domain: String, val board: String, val key: String?, val no: Int? = null, val kako: Boolean = false) : UrlRoute() {
         fun realUrl(host: String) = if (key != null) "https://$host/test/read.cgi/$board/$key/${no ?: ""}" else "https://$host/$board/"
     }
 
@@ -57,7 +58,7 @@ sealed class UrlRoute {
                 return if (server.isEmpty()) Itest(domain, board, key, resNoOf(u)) else thread("$server.$domain/$board/", key, now, resNoOf(u))
             }
             ITEST_BOARD.find(u)?.let { return Itest(it.groupValues[1], it.groupValues[2], null) }
-            KAKO_THREAD.find(u)?.let { return Itest(it.groupValues[1], it.groupValues[2], it.groupValues[3], resNoOf(u)) }
+            KAKO_THREAD.find(u)?.let { return Itest(it.groupValues[1], it.groupValues[2], it.groupValues[3], resNoOf(u), kako = true) }
             THREAD_URL.find(u)?.let { m ->
                 val (origin, dir, key) = m.destructured
                 return if (dir == "test") null else thread("$origin/$dir/", key, now, resNoOf(u))

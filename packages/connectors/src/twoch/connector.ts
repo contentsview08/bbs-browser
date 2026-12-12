@@ -111,15 +111,6 @@ function datUrl(thread: ThreadSummary): string {
   return `${to5chIo(thread.boardUrl)}dat/${thread.key}.dat`
 }
 
-/**
- * bbs.cgi へ送って応答を読み分ける(書き込み・スレ立て・書き込み確認の承諾で共通)。
- * 5ch の初めての書き込みでは「書き込み確認」が返る。利用規約への承諾なので勝手には送り直さず、
- * 確認画面のフォームの項目と送り先を添えて返す。承諾されたら submitConfirm で送る
- */
-/**
- * 確認画面のフォームの送り先。元の書き込み先と同じオリジン(スキーム・ホスト・ポート)のときだけ使う。
- * 違えば元の書き込み先へ送る(悪い板が別の掲示板への書き込みを確認させ、その掲示板の Cookie 付きで任意の本文を書かせるのを防ぐ)
- */
 /** dat の応答が、同じホスト・同じパスへの移動(301・303・307・308。http → https など)なら、その行き先。ほかは undefined */
 export function datMovedTo(url: string, status: number, location: string | undefined): string | undefined {
   if (![301, 303, 307, 308].includes(status) || !location) return undefined
@@ -144,6 +135,10 @@ export function kakoReadCgiUrl(boardUrl: string, key: string): string | undefine
   }
 }
 
+/**
+ * 確認画面のフォームの送り先。元の書き込み先と同じオリジン(スキーム・ホスト・ポート)のときだけ使う。
+ * 違えば元の書き込み先へ送る(悪い板が別の掲示板への書き込みを確認させ、その掲示板の Cookie 付きで任意の本文を書かせるのを防ぐ)
+ */
 export function confirmTarget(url: string, action: string | undefined): string {
   if (!action) return url
   try {
@@ -165,6 +160,11 @@ export function confirmFields(fields: Record<string, string>, hidden: Record<str
   return out
 }
 
+/**
+ * bbs.cgi へ送って応答を読み分ける(書き込み・スレ立て・書き込み確認の承諾で共通)。
+ * 5ch の初めての書き込みでは「書き込み確認」が返る。利用規約への承諾なので勝手には送り直さず、
+ * 確認画面のフォームの項目と送り先を添えて返す。承諾されたら submitConfirm で送る
+ */
 async function sendBbsCgi(
   url: string,
   fields: Record<string, string>,
@@ -324,8 +324,8 @@ const BOARD_URL = /^(https?:\/\/[^/]+)\/([^/?#]+)\/?(?:subject\.txt)?(?:[?#].*)?
 export type TwoChRoute =
   | { kind: 'thread'; boardUrl: string; key: string }
   | { kind: 'board'; boardUrl: string }
-  /** itest でサーバー名が URL にないもの。板のページから探す(serverOf) */
-  | { kind: 'itest'; domain: string; board: string; key?: string }
+  /** itest でサーバー名が URL にないもの。板のページから探す(serverOf)。kako: 過去ログの閲覧の URL から来た(dat 落ちしたスレ) */
+  | { kind: 'itest'; domain: string; board: string; key?: string; kako?: true }
 
 /** 板・スレの URL の形を読む。板が本当にあるかは、このあとスレ一覧を取って確かめる。形が合わなければ null */
 export function routeTwoChUrl(rawUrl: string): TwoChRoute | null {
@@ -338,7 +338,7 @@ export function routeTwoChUrl(rawUrl: string): TwoChRoute | null {
   const ib = ITEST_BOARD.exec(url)
   if (ib) return { kind: 'itest', domain: ib[1], board: ib[2] }
   const kk = KAKO_THREAD.exec(url)
-  if (kk) return { kind: 'itest', domain: kk[1], board: kk[2], key: kk[3] }
+  if (kk) return { kind: 'itest', domain: kk[1], board: kk[2], key: kk[3], kako: true }
   const t = THREAD_URL.exec(url)
   if (t) return t[2] === 'test' ? null : { kind: 'thread', boardUrl: `${t[1]}/${t[2]}/`, key: t[3] }
   const b = BOARD_URL.exec(url)
@@ -351,28 +351,31 @@ export function routeTwoChUrl(rawUrl: string): TwoChRoute | null {
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /** itest の板のページから、その板のあるサーバー(mercury.bbspink.com など)を探す */
-/** 分かった板のサーバー(ドメイン/板 → サーバー)。itest に何度も聞かない */
-const serverCache = new Map<string, string>()
+/** 分かった板のサーバー(ドメイン/板 → サーバーと時刻)。itest に何度も聞かない。板が引っ越すことがあるので 30 分まで */
+const serverCache = new Map<string, { host: string; at: number }>()
+const SERVER_CACHE_MS = 30 * 60 * 1000
 
-async function serverOf(domain: string, board: string, ctx: ConnectorContext): Promise<string> {
+/**
+ * 板の本当のサーバー。覚えたもの → (dat 落ちしたスレのときだけ)手元の板の一覧 → itest の順に探す。
+ * 手元の一覧は、板が引っ越す前の古い URL のことがあるので、dat 落ちしたスレ(過去ログの閲覧の URL から来たもの)のときだけ使う。
+ * 古いサーバーでも、oyster が外れるだけで、最後の過去ログの閲覧のページは板の名前だけで読める。生きているスレは毎回 itest に聞く
+ */
+async function serverOf(domain: string, board: string, ctx: ConnectorContext, opts: { archived?: boolean } = {}): Promise<string> {
   const key = `${domain}/${board}`
   const cached = serverCache.get(key)
-  if (cached) return cached
-  // 手元の板の一覧にあれば、そのサーバー(itest に聞くと 1 秒ほどかかる)
-  const known = (await ctx.boardUrlsByDir?.(board).catch(() => [] as string[])) ?? []
+  if (cached && Date.now() - cached.at < SERVER_CACHE_MS) return cached.host
+  const known = opts.archived ? ((await ctx.boardUrlsByDir?.(board).catch(() => [] as string[])) ?? []) : []
   for (const u of known) {
     try {
       const h = new URL(u).hostname
-      if (h.endsWith(`.${domain}`) && !h.startsWith('itest.') && !h.startsWith('kako.')) {
-        serverCache.set(key, h)
-        return h
-      }
+      // 手元の一覧から分かったものは覚えない(古いかもしれないので、生きているスレのときに使わないように)
+      if (h.endsWith(`.${domain}`) && !h.startsWith('itest.') && !h.startsWith('kako.')) return h
     } catch {
       // 読めない URL は飛ばす
     }
   }
   const host = await serverOfItest(domain, board, ctx)
-  serverCache.set(key, host)
+  serverCache.set(key, { host, at: Date.now() })
   return host
 }
 
@@ -459,7 +462,7 @@ export const twoChConnector: Connector = {
   async resolveUrl(rawUrl, ctx) {
     let route = routeTwoChUrl(rawUrl)
     if (route?.kind === 'itest') {
-      const host = await serverOf(route.domain, route.board, ctx)
+      const host = await serverOf(route.domain, route.board, ctx, { archived: route.kako })
       const boardUrl = `https://${host}/${route.board}/`
       route = route.key ? { kind: 'thread', boardUrl, key: route.key } : { kind: 'board', boardUrl }
     }

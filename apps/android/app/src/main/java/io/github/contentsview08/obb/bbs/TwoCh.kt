@@ -259,21 +259,23 @@ internal fun looksLikeSubject(text: String): Boolean {
 
 object TwoCh {
     /** itest の板のページから、その板のあるサーバー(mercury.bbspink.com など)を探す。PC 版の serverOf と同じ */
-    /** 分かった板のサーバー(ドメイン/板 → サーバー)。itest に何度も聞かない */
-    private val serverCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+    /** itest で分かった板のサーバー(ドメイン/板 → サーバーと時刻)。板が引っ越すことがあるので 30 分まで */
+    private val serverCache = java.util.concurrent.ConcurrentHashMap<String, Pair<String, Long>>()
+    private const val SERVER_CACHE_MS = 30L * 60 * 1000
 
     /**
-     * 5ch・bbspink の板の本当のサーバー。覚えたもの → 手元の板の一覧(known。BBS メニューの板・お気に入りの URL) → itest の順に探す
+     * 5ch・bbspink の板の本当のサーバー。覚えたもの → 手元の板の一覧(known。BBS メニューの板。dat 落ちしたスレのときだけ渡す) → itest の順に探す
      * (itest に聞くと 1 秒ほどかかる。PC 版の serverOf と同じ)
      */
     suspend fun itestServer(domain: String, board: String, known: List<String> = emptyList()): String {
         val key = "$domain/$board"
-        serverCache[key]?.let { return it }
+        serverCache[key]?.takeIf { System.currentTimeMillis() - it.second < SERVER_CACHE_MS }?.let { return it.first }
+        // 手元の一覧から分かったものは覚えない(古いかもしれないので、生きているスレのときに使わないように)
         for (u in known) {
             val h = runCatching { java.net.URI(u).host }.getOrNull()?.lowercase() ?: continue
-            if (h.endsWith(".$domain") && !h.startsWith("itest.") && !h.startsWith("kako.")) { serverCache[key] = h; return h }
+            if (h.endsWith(".$domain") && !h.startsWith("itest.") && !h.startsWith("kako.")) return h
         }
-        return itestServerOnline(domain, board).also { serverCache[key] = it }
+        return itestServerOnline(domain, board).also { serverCache[key] = it to System.currentTimeMillis() }
     }
 
     private suspend fun itestServerOnline(domain: String, board: String): String {

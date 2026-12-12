@@ -39,15 +39,16 @@ object ConditionalGet {
                 get(url)
             }
         }
+        // 待っている人に知らせる前に、待ち合わせの表から外す(取り消しを受けた人が取り直したとき、同じ終わった待ち合わせをまた拾って回り続けないように)
         try {
             val res = fetch(url)
+            inflight.remove(url, mine)
             mine.complete(res)
             return res
         } catch (e: Throwable) {
+            inflight.remove(url, mine)
             mine.completeExceptionally(e)
             throw e
-        } finally {
-            inflight.remove(url, mine)
         }
     }
 

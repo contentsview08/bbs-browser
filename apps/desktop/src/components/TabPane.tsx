@@ -206,7 +206,8 @@ function TabPane({
   const onFindNext = useCallback(() => ev.findNext(thread, title), [ev, thread, title])
   // 読めないスレの画面に出す「過去ログで探す」(この板で過去ログを探せる連携だけ)
   const archiveSearch = useMemo(
-    () => archiveServicesFor(thread.boardUrl).map((x) => ({ id: x.id, label: x.label, source: x.source, onSearch: () => ev.searchArchive(x.id, title, thread.boardUrl) })),
+    // スレタイで探すので、スレタイが分からない(リンクから開いて一度も読めていない)ときは出さない
+    () => (title.trim() ? archiveServicesFor(thread.boardUrl).map((x) => ({ id: x.id, label: x.label, source: x.source, onSearch: () => ev.searchArchive(x.id, title, thread.boardUrl) })) : []),
     [ev, thread.boardUrl, title],
   )
   const onOpenBoard = useCallback(() => ev.openBoardOf(thread), [ev, thread])

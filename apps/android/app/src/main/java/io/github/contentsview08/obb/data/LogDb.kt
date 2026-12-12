@@ -340,15 +340,13 @@ class LogDb(private val context: Context) : SQLiteOpenHelper(context, FullBackup
         }
     }
 
-    /** 板の名前(URL の最後の部分)が dir の板の URL(BBS メニューの板の一覧とお気に入りから)。5ch の板のサーバーを手元で探すため */
+    /** 板の名前(URL の最後の部分)が dir の板の URL(BBS メニューの板の一覧から)。5ch の板のサーバーを手元で探すため */
     suspend fun boardUrlsByDir(dir: String): List<String> = io {
         if (!Regex("[A-Za-z0-9_-]+").matches(dir)) return@io emptyList()
         val pattern = "%/$dir/"
-        // BBS メニューの板の一覧を先に(お気に入りは足したときのままで、板が引っ越す前の古い URL のことがある)
+        // BBS メニューの板の一覧だけ(お気に入りは足したときのままで、板が引っ越す前の古い URL のことがあるので見ない)
         val out = LinkedHashSet<String>()
-        for (sql in listOf("SELECT url FROM boards WHERE url LIKE ?", "SELECT url FROM favorite_boards WHERE url LIKE ?")) {
-            readableDatabase.rawQuery(sql, arrayOf(pattern)).use { c -> while (c.moveToNext()) out += c.getString(0) }
-        }
+        readableDatabase.rawQuery("SELECT url FROM boards WHERE url LIKE ?", arrayOf(pattern)).use { c -> while (c.moveToNext()) out += c.getString(0) }
         // LIKE の _ は「どれか 1 文字」なので、URL の最後の部分が dir と同じものだけ残す
         out.filter { it.trimEnd('/').substringAfterLast('/') == dir }
     }

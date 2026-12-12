@@ -28,7 +28,7 @@ export const PIXHOST_MAX_BYTES = 10 * 1024 * 1024
 /** 描き直して EXIF(撮影場所など)を取り除ける形式。GIF は描き直すとアニメが崩れるので外す */
 const REENCODE = new Set(['image/jpeg', 'image/png', 'image/webp'])
 /** 描き直さずにそのまま上げる画像(撮影場所などの情報を持たない。GIF は描き直すとアニメが崩れる) */
-const PASS_THROUGH = new Set(['image/gif', 'image/bmp'])
+const PASS_THROUGH = new Set(['image/gif', 'image/bmp', 'image/svg+xml'])
 
 /** 上げる前に確かめる。だめなら理由を返す */
 function checkUpload(file: File): string | undefined {
@@ -268,7 +268,11 @@ export async function uploadMedia(file: File, options: UploadOptions): Promise<U
   if (problem) throw new Error(problem)
   const body = await prepare(file, options)
   // 形式を変えたら(HEIC → JPEG)、名前と形式も合わせる(置き場が拡張子で見分けることがある)
-  if (body.type && body.type !== file.type) file = new File([body], `${(file.name || 'image').replace(/\.[^.]*$/, '')}.jpg`, { type: body.type })
+  if (body.type && body.type !== file.type) {
+    // 拡張子は、描き直した形から(WebKit は WebP を描けず PNG になることがある)
+    const ext = body.type === 'image/png' ? 'png' : body.type === 'image/webp' ? 'webp' : 'jpg'
+    file = new File([body], `${(file.name || 'image').replace(/\.[^.]*$/, '')}.${ext}`, { type: body.type })
+  }
   const imgbbKey = options.imgbbApiKey?.trim()
   const adult = !!options.adult
   type J = {

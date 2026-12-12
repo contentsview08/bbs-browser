@@ -1073,8 +1073,6 @@ export function migrateOld(saved: Record<string, unknown>): Partial<AppSettings>
  */
 function migrateMouseGestures(g: Record<string, string> | undefined): Record<string, string> {
   if (!g) return DEFAULT_SETTINGS.mouseGestures
-  // 0.1.20 で「未読を開く」の鍵を unread → openUnread に改めた(キー操作の「前回読んだところへ」とぶつかっていた。前の動きは未読を開く)
-  g = Object.fromEntries(Object.entries(g).map(([k, v]) => [k, v === 'unread' ? 'openUnread' : v]))
   const dirs = new Set(['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'])
   if (Object.keys(g).every((k) => dirs.has(k))) return g
   const old: Record<string, string> = { up: 'n', down: 's', left: 'w', right: 'e' }
@@ -1112,6 +1110,11 @@ export function migrateValues(s: Partial<AppSettings>): Partial<AppSettings> {
   }
   if (s.swipeGestures !== undefined) out.swipeGestures = withoutOldGestures(s.swipeGestures)
   if (s.mouseGestures !== undefined) out.mouseGestures = migrateMouseGestures(s.mouseGestures)
+  // 0.2.0 でキー操作の「前回読んだところへ」の鍵を unread → lastRead に改めた(ジェスチャーの「未読を開く」unread とぶつかっていた)
+  if (s.keymap !== undefined && Object.hasOwn(s.keymap, 'unread')) {
+    const { unread, ...rest } = s.keymap as Record<string, string[]>
+    out.keymap = { ...(rest as Partial<Keymap>), ...(!Object.hasOwn(rest, 'lastRead') && { lastRead: unread }) }
+  }
   if (s.liveRefreshSec !== undefined) out.liveRefreshSec = clampLiveRefresh(s.liveRefreshSec)
   if (s.autoRefreshSec !== undefined) out.autoRefreshSec = snapAutoRefresh(s.autoRefreshSec)
   if (s.liveScrollSpeed !== undefined) out.liveScrollSpeed = clampLiveSpeed(s.liveScrollSpeed)

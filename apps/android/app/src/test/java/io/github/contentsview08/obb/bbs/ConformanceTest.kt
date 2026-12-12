@@ -102,7 +102,7 @@ class ConformanceTest {
         when (val r = UrlRoute.parse(c.getString("input"))) {
             null -> mapOf("kind" to "none")
             // no の JSON の null は plain で "null" になる
-            is UrlRoute.Itest -> buildMap { put("kind", "itest"); put("domain", r.domain); put("board", r.board); r.key?.let { put("key", it) }; put("no", r.no ?: "null") }
+            is UrlRoute.Itest -> buildMap { put("kind", "itest"); put("domain", r.domain); put("board", r.board); r.key?.let { put("key", it) }; if (r.kako) put("kako", true); put("no", r.no ?: "null") }
             is UrlRoute.BoardPage -> mapOf("kind" to "board", "site" to siteName(r.site), "boardUrl" to r.boardUrl)
             is UrlRoute.Thread -> mapOf(
                 "kind" to "thread", "site" to siteName(r.site), "boardUrl" to r.thread.boardUrl, "key" to r.thread.key, "createdAtKnown" to (r.thread.createdAt != null), "no" to (r.no ?: "null"),

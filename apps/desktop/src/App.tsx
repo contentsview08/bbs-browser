@@ -960,7 +960,8 @@ export default function App() {
   const reorderFavorites = (urls: string[]) =>
     void run(null, async () => {
       if (!store || !favorites) return
-      setFavorites(urls.map((u) => favorites.find((f) => f.url === u)!).filter(Boolean))
+      // いまの一覧から並べる(直前に足した板が、作ったときの古い一覧になくても消えないように)
+      setFavorites((list) => (list ? urls.flatMap((u) => list.filter((f) => f.url === u)) : list))
       await new UserOps(store).favoriteBoardReorder(urls)
     })
   /** スレ一覧(subject.txt)から分かったレス数(スレの id → レス数)。ログには入れず、未読の数にだけ使う */
@@ -2215,7 +2216,7 @@ export default function App() {
     if (action === 'favThreads') return openFavThreads()
     if (action === 'postHistory') return openHistory(true, 'posted')
     if (action === 'uploads') return void openUploads()
-    if (action === 'openUnread') return openHistory(true, 'unread')
+    if (action === 'unread') return openHistory(true, 'unread')
     if (action === 'favSearch') return setFavSearchOpen(true)
     if (action === 'notifications') return openNotifications()
     if (action === 'openUrl') return setUrlPrompt('')

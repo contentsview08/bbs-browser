@@ -86,7 +86,8 @@ fun runNavAction(vm: io.github.contentsview08.obb.AppViewModel, id: String): Boo
         "postHistory" -> vm.openPast("posts")
         "uploads" -> vm.openPast("uploads")
         // ボタン・ジェスチャーからは積む(戻るで読んでいたスレへ戻れるように。左のメニューからは今までどおり最初の画面として開く)
-        "favSearch" -> vm.openPage(io.github.contentsview08.obb.Page.FavSearch())
+        // いま開いているのがスレ検索なら、もう 1 枚積まない
+        "favSearch" -> if (vm.stack.lastOrNull() !is io.github.contentsview08.obb.Page.FavSearch) vm.openPage(io.github.contentsview08.obb.Page.FavSearch())
         "settings" -> vm.openSettings()
         else -> return false
     }
@@ -218,7 +219,8 @@ private fun toolbarLayoutRaw(prefs: Prefs, area: String): ToolbarLayout {
     fun placeOf(id: String): String = places.optString(id, "").ifEmpty { if (id == "search") "header" else if (id == "refresh") (if (area == "thread" && !prefs.showRefreshFab) "menu" else "footer") else "menu" }
     val header = ordered.filter { it != "replyField" && it != "spacer" && placeOf(it) == "header" }
     val footer = ordered.filter { it != "replyField" && it != "spacer" && placeOf(it) == "footer" }
-    return ToolbarLayout(header, if (area == "thread" && prefs.replyChat) listOf("replyField") + footer else footer, fabEnd = defaultFabEnd(area))
+    // 右下の丸いボタンは、ヘッダー・フッターに置いていないものだけ(新しい形の読み方と同じ。2 か所に出ないように)
+    return ToolbarLayout(header, if (area == "thread" && prefs.replyChat) listOf("replyField") + footer else footer, fabEnd = defaultFabEnd(area).filter { it !in header && it !in footer })
 }
 
 fun saveToolbarLayout(prefs: Prefs, area: String, layout: ToolbarLayout) {

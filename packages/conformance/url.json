@@ -9,7 +9,7 @@
   { "name": "itest.bbspink のスレ(サーバー名あり)", "input": "https://itest.bbspink.com/mercury/test/read.cgi/avideo/1788606033", "expected": { "kind": "thread", "boardUrl": "https://mercury.bbspink.com/avideo/", "key": "1788606033" } },
   { "name": "itest のスレ(サーバー名なし)", "input": "https://itest.5ch.net/test/read.cgi/x/1700000000/", "expected": { "kind": "itest", "domain": "5ch.io", "board": "x", "key": "1700000000" } },
   { "name": "itest の板", "input": "https://itest.5ch.io/subback/x", "expected": { "kind": "itest", "domain": "5ch.io", "board": "x" } },
-  { "name": "過去ログの閲覧(kako)のスレ。サーバー名がないので板のページから探す", "input": "https://kako.5ch.io/test/read.cgi/news4vip/1571065260/", "expected": { "kind": "itest", "domain": "5ch.io", "board": "news4vip", "key": "1571065260" } },
+  { "name": "過去ログの閲覧(kako)のスレ。サーバー名がないので板のページから探す", "input": "https://kako.5ch.io/test/read.cgi/news4vip/1571065260/", "expected": { "kind": "itest", "domain": "5ch.io", "board": "news4vip", "key": "1571065260", "kako": true } },
   { "name": "道のあるスレ", "input": "https://host.example/bbs/test/read.cgi/a/123", "expected": { "kind": "thread", "boardUrl": "https://host.example/bbs/a/", "key": "123", "createdAtKnown": false } },
   { "name": "知らない掲示板のスレの形", "input": "https://example.com/test/read.cgi/a/1", "expected": { "kind": "thread", "boardUrl": "https://example.com/a/", "key": "1" } },
   { "name": "お知らせスレの日時は持たない", "input": "https://eagle.5ch.io/test/read.cgi/x/9240230830/", "expected": { "kind": "thread", "key": "9240230830", "createdAtKnown": false } },

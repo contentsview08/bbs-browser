@@ -1077,7 +1077,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         stack.add(p)
     }
 
-    /** 左のメニューから開く(積み重ねを入れ替える) */
     /** ページを今の画面の上に積む(戻るで前の画面へ)。パネル・左のメニューは閉じる */
     fun openPage(page: Page) {
         drawerOpen = false
@@ -1089,6 +1088,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         stack.add(page)
     }
 
+    /** 左のメニューから開く(積み重ねを入れ替える) */
     fun openRoot(page: Page) {
         drawerOpen = false
         settingsOpen = false
@@ -1202,7 +1202,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** お気に入り板を i 番目から j 番目へ(掴んで並べ替え) */
     // ── 板のフォルダ ──
     /** 先に画面を変えてから DB に書き、書いたら DB から読み直す(ずれを残さない) */
     private fun changeFolders(local: (List<io.github.contentsview08.obb.data.BoardFolder>) -> List<io.github.contentsview08.obb.data.BoardFolder>, write: suspend () -> Unit) {
@@ -1223,10 +1222,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun setInFolder(folderId: String, board: Board, on: Boolean) =
-        changeFolders({ list -> list.map { f -> if (f.id != folderId) f else f.copy(boards = f.boards.filter { it.url != board.url } + if (on) listOf(board) else emptyList()) } }) {
-            if (on) db.addToFolder(folderId, board) else db.removeFromFolder(folderId, board.url)
+    fun setInFolder(folderId: String, board: Board, on: Boolean) {
+        // 同じ板かは ☆ と同じく favoriteKey で。外すときは、フォルダに入っている URL で(書き方の違う URL で入っていることがある)
+        val key = io.github.contentsview08.obb.data.favoriteKey(board.url)
+        val stored = folders.firstOrNull { it.id == folderId }?.boards?.filter { io.github.contentsview08.obb.data.favoriteKey(it.url) == key }.orEmpty()
+        if (on && stored.isNotEmpty()) return
+        changeFolders({ list -> list.map { f -> if (f.id != folderId) f else f.copy(boards = f.boards.filter { io.github.contentsview08.obb.data.favoriteKey(it.url) != key } + if (on) listOf(board) else emptyList()) } }) {
+            if (on) db.addToFolder(folderId, board) else for (b in stored) db.removeFromFolder(folderId, b.url)
         }
+    }
 
     fun moveInFolder(folderId: String, i: Int, j: Int) {
         val f = folders.firstOrNull { it.id == folderId } ?: return
@@ -1293,6 +1297,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun deleteFolder(folderId: String) = changeFolders({ list -> list.filter { it.id != folderId } }) { db.removeFolder(folderId) }
 
+    /** お気に入り板を i 番目から j 番目へ(掴んで並べ替え) */
     fun moveFavorite(i: Int, j: Int) {
         val list = favorites.toMutableList()
         if (i !in list.indices || j !in list.indices) return
@@ -1789,7 +1794,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ── スレ ──
 
-    /** no: 開いたらそのレスへ飛ぶ(書き込み履歴・画像の「貼ったレス」・URL のレス番号から) */
+    init {
+        // 検索の窓が積み重ねから外れたら(戻る・左のメニューで入れ替え・まとめて戻る、のどれでも)、持っていた WebView を壊す
+        // (上に画面を重ねている間に外れると、画面の側では壊す機会がなかった)
+        viewModelScope.launch {
+            var alive = emptySet<Page.Capture>()
+            androidx.compose.runtime.snapshotFlow { stack.filterIsInstance<Page.Capture>().toSet() }.collect { now ->
+                for (p in alive - now) releaseCapture(p)
+                alive = now
+            }
+        }
+    }
+
+    /** 検索の窓の WebView を壊す(一度だけ。画面の側と、積み重ねの見張りのどちらから呼んでもよい) */
+    fun releaseCapture(p: Page.Capture) {
+        val web = p.web ?: return
+        p.web = null
+        (web.parent as? android.view.ViewGroup)?.removeView(web)
+        web.stopLoading()
+        web.destroy()
+    }
+
     /** 検索の窓を開く(積み重ねの上に。結果のスレを開くとその上に重なり、戻るとこの窓に戻る) */
     fun openCapture(url: String) {
         drawerOpen = false
@@ -1800,6 +1825,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         stack.add(Page.Capture(url))
     }
 
+    /** no: 開いたらそのレスへ飛ぶ(書き込み履歴・画像の「貼ったレス」・URL のレス番号から) */
     fun openThread(t: ThreadSummary, no: Int? = null) {
         drawerOpen = false
         settingsOpen = false
@@ -2271,7 +2297,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         when (val r = UrlRoute.parse(u) ?: return false) {
             is UrlRoute.Itest -> viewModelScope.launch {
                 // サーバー名が URL にないときは、itest の板のページから探す。分からなければブラウザで開く
-                runCatching { TwoCh.itestServer(r.domain, r.board, db.boardUrlsByDir(r.board)) }.onSuccess { openUrl(r.realUrl(it)) }.onFailure {
+                // 手元の板の一覧は古い URL のことがあるので、dat 落ちしたスレ(過去ログの閲覧の URL)のときだけ使う。生きているスレは itest に聞く
+                runCatching { TwoCh.itestServer(r.domain, r.board, if (r.kako) db.boardUrlsByDir(r.board) else emptyList()) }.onSuccess { openUrl(r.realUrl(it)) }.onFailure {
                     toast = "アプリでは開けないので、ブラウザで開きます"
                     openInOs(u)
                 }

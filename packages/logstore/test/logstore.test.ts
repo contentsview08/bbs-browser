@@ -735,7 +735,7 @@ describe('板のフォルダ', () => {
 })
 
 describe('板の名前から手元の板の URL を探す', () => {
-  it('BBS メニューの板を先に、お気に入りも。_ は 1 文字の代わりにしない', async () => {
+  it('BBS メニューの板だけ(お気に入りは古い URL のことがあるので見ない)。_ は 1 文字の代わりにしない', async () => {
     const menu = 'https://menu.5ch.io/bbsmenu.json'
     await store.addSite({ connectorId: '2ch-compat', name: '5ch', menuUrl: menu })
     await store.replaceBoards(menu, [
@@ -743,7 +743,7 @@ describe('板の名前から手元の板の URL を探す', () => {
       { connectorId: '2ch-compat', url: 'https://x.5ch.io/aXb/', name: 'aXb' },
     ])
     await store.addFavorite({ connectorId: '2ch-compat', url: 'https://viper.5ch.io/news4vip/', name: 'VIP(古い)' })
-    expect(await store.boardUrlsByDir('news4vip')).toEqual(['https://mi.5ch.io/news4vip/', 'https://viper.5ch.io/news4vip/'])
+    expect(await store.boardUrlsByDir('news4vip')).toEqual(['https://mi.5ch.io/news4vip/'])
     expect(await store.boardUrlsByDir('a_b')).toEqual([])
     expect(await store.boardUrlsByDir('a%b')).toEqual([])
   })

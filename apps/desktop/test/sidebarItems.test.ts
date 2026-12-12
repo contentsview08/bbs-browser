@@ -33,3 +33,11 @@ describe('左のメニューのフォルダ', () => {
     expect(sidebarKeys(['folder:gone', 'favboards'], [])).not.toContain('folder:gone')
   })
 })
+
+describe('キー操作の「前回読んだところへ」の鍵', () => {
+  it('保存してある unread は lastRead に読み替える(ジェスチャーの unread は未読を開くのまま)', async () => {
+    const { migrateValues } = await import('../src/ui/settings')
+    expect(migrateValues({ keymap: { unread: ['M'] } as never }).keymap).toEqual({ lastRead: ['M'] })
+    expect(migrateValues({ keymap: { unread: ['M'], lastRead: ['N'] } as never }).keymap).toEqual({ lastRead: ['N'] })
+  })
+})

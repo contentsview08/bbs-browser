@@ -56,7 +56,7 @@ describe('actionFor', () => {
     expect(actionFor(DEFAULT_KEYMAP, 'R')).toBe('refresh')
     expect(actionFor(DEFAULT_KEYMAP, 'X')).toBe('closeTab')
     expect(actionFor(DEFAULT_KEYMAP, 'Shift+J')).toBe('nextTab')
-    expect(actionFor(DEFAULT_KEYMAP, 'N')).toBe('unread')
+    expect(actionFor(DEFAULT_KEYMAP, 'N')).toBe('lastRead')
     expect(actionFor(DEFAULT_KEYMAP, 'Q')).toBeUndefined()
   })
 

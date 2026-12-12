@@ -52,7 +52,8 @@ fun FolderPickPanel(vm: AppViewModel, board: Board, onDismiss: () -> Unit) {
             // 入れた先を、次の ☆ の入れ先として覚える(Chrome のブックマークと同じ)
             PickRow(Icons.Filled.Star, "お気に入り", fav) { if (!fav) vm.prefs.defaultBoardFolder = "fav"; vm.setFavorite(board, !fav) }
             for (f in vm.folders) {
-                val on = f.boards.any { it.url == board.url }
+                // 同じ板かは ☆ と同じく favoriteKey で(http と https、5ch.net と 5ch.io を同じとみなす)
+                val on = f.boards.any { io.github.contentsview08.obb.data.favoriteKey(it.url) == io.github.contentsview08.obb.data.favoriteKey(board.url) }
                 PickRow(Icons.Filled.Folder, f.name, on) { if (!on) vm.prefs.defaultBoardFolder = f.id; vm.setInFolder(f.id, board, !on) }
             }
         }

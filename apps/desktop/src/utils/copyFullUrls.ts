@@ -44,6 +44,8 @@ export function selectionTextWithFullUrls(sel: Selection | null, opts: { posts?:
   // 画面の外や content-visibility: auto のままだと、配置されずに innerText が空や改行なしになることがある。画面の中に透明で置き、中の要素も必ず描かせる
   const box = document.createElement('div')
   box.style.cssText = 'position:fixed;left:0;top:0;width:100vw;opacity:0;pointer-events:none;white-space:pre-wrap;z-index:-1;'
+  // 画像・動画・埋め込みは外す(写しを画面に置いた途端に読み込みや再生が始まるため。文字には要らない)
+  for (const el of frag.querySelectorAll('img, video, audio, iframe, picture, source, object, embed')) el.remove()
   box.appendChild(frag)
   for (const el of box.querySelectorAll<HTMLElement>('*')) el.style.contentVisibility = 'visible'
   document.body.appendChild(box)

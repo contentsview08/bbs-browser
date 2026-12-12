@@ -242,7 +242,7 @@ sealed interface Page {
      * 検索の窓(連携。外部の検索サイトを自前の WebView で開き、結果のスレ・板を押したらアプリで開いて、この上に重ねる)。
      * 戻ると、この画面が元のページ・スクロールの位置のまま出る(WebView はここに持ち、積み重ねから外れたら壊す。ui/CaptureBrowser.kt)
      */
-    class Capture(val url: String) : Page {
+    class Capture(val url: String, /** 外部の検索の窓なら、検索先と板(見ているページを覚える) */ val memory: Pair<io.github.contentsview08.obb.bbs.Services.SearchService, String>? = null) : Page {
         var current by mutableStateOf(url)
         var title by mutableStateOf("")
         var web: android.webkit.WebView? = null
@@ -1867,13 +1867,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** 検索の窓を開く(積み重ねの上に。結果のスレを開くとその上に重なり、戻るとこの窓に戻る) */
-    fun openCapture(url: String) {
+    fun openCapture(url: String, memory: Pair<io.github.contentsview08.obb.bbs.Services.SearchService, String>? = null) {
         drawerOpen = false
         settingsOpen = false
         unreadOpen = false
         forwardPage = null
         navDir = 1
-        stack.add(Page.Capture(url))
+        stack.add(Page.Capture(url, memory))
+    }
+
+    /**
+     * 外部の検索(過去ログなど)を検索の窓で開く。言葉なし(︙ から)は、最後に見ていたその板の検索のページの続き。
+     * 言葉ありは、その言葉で新しく探す
+     */
+    fun openSearchService(svc: io.github.contentsview08.obb.bbs.Services.SearchService, query: String, boardUrl: String) {
+        val saved = if (query.isEmpty()) prefs.searchPage("${svc.id} $boardUrl")?.takeIf { io.github.contentsview08.obb.bbs.Services.isSearchPageOf(svc, it, boardUrl) } else null
+        openCapture(saved ?: svc.searchUrl(query, boardUrl), svc to boardUrl)
+    }
+
+    /** 検索の窓で見ているページを覚える(その検索先の、その板の検索のページだけ) */
+    fun rememberCapturePage(page: Page.Capture, url: String) {
+        val (svc, board) = page.memory ?: return
+        if (io.github.contentsview08.obb.bbs.Services.isSearchPageOf(svc, url, board)) prefs.rememberSearchPage("${svc.id} $board", url)
     }
 
     /** no: 開いたらそのレスへ飛ぶ(書き込み履歴・画像の「貼ったレス」・URL のレス番号から) */

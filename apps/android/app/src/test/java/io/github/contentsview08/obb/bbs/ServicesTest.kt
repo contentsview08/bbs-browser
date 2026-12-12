@@ -44,5 +44,14 @@ class ServicesTest {
         assertEquals(Services.Ff5chHit("https://kizuna.5ch.io/test/read.cgi/juice/1/", "A & B"), hits[1])
         assertEquals("https://ff5ch.syoboi.jp/?q=a%20b&alt=rss", Services.ff5chRssUrl(" a b "))
     }
-}
 
+    @Test
+    fun 最後に見ていた検索のページ() {
+        val vip = "https://mi.5ch.io/news4vip/"
+        assertEquals(true, Services.isSearchPageOf(Services.KAKOLOG, "https://kakolog.info/search?q=a&board=news4vip&page=3", vip))
+        assertEquals(false, Services.isSearchPageOf(Services.KAKOLOG, "https://kakolog.info/search?q=a&board=livejupiter", vip))
+        assertEquals(false, Services.isSearchPageOf(Services.KAKOLOG, "https://example.com/search?board=news4vip", vip))
+        assertEquals(true, Services.isSearchPageOf(Services.EDGE_ARCHIVE, "https://eddiarchive3rd.boy.jp/?keyword=a&paged=2", "https://bbs.eddibb.cc/liveedge/"))
+        assertEquals(false, Services.isSearchPageOf(Services.EDGE_ARCHIVE, "not a url", "https://bbs.eddibb.cc/liveedge/"))
+    }
+}

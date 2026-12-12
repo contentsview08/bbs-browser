@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { archiveServicesFor, searchServicesFor } from '../src/services'
+import { archiveServicesFor, edgeArchiveSearch, isSearchPageOf, kakologSearch, searchServicesFor } from '../src/services'
 
 describe('連携: スレタイの検索', () => {
   it('ff5ch は 5ch の板だけ', () => {
@@ -51,3 +51,15 @@ describe('ff5ch の RSS', () => {
     ])
   })
 })
+
+describe('最後に見ていた検索のページ', () => {
+  it('同じサイトで、板を持つ検索なら同じ板のものだけ', () => {
+    const vip = 'https://mi.5ch.io/news4vip/'
+    expect(isSearchPageOf(kakologSearch, 'https://kakolog.info/search?q=a&board=news4vip&page=3', vip)).toBe(true)
+    expect(isSearchPageOf(kakologSearch, 'https://kakolog.info/search?q=a&board=livejupiter', vip)).toBe(false)
+    expect(isSearchPageOf(kakologSearch, 'https://example.com/search?board=news4vip', vip)).toBe(false)
+    expect(isSearchPageOf(edgeArchiveSearch, 'https://eddiarchive3rd.boy.jp/?keyword=a&paged=2', 'https://bbs.eddibb.cc/liveedge/')).toBe(true)
+    expect(isSearchPageOf(edgeArchiveSearch, 'not a url', 'https://bbs.eddibb.cc/liveedge/')).toBe(false)
+  })
+})
+

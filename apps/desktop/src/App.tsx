@@ -27,6 +27,7 @@ import {
   type ListSort,
   type PostActionDef,
   searchServicesFor,
+  type SearchService,
   archiveServicesFor,
   SEARCH_SERVICES,
   searchFf5ch,
@@ -91,6 +92,7 @@ import { useNarrow } from './hooks/useNarrow'
 import { useEvent } from './hooks/useEvent'
 import { ownUploadDeleteUrl, setOwnUploads, setUploadLookup } from './utils/uploadIndex'
 import ThreadSearchDialog from './components/ThreadSearchDialog'
+import { rememberedSearchPage, rememberSearchPage } from './utils/searchPageMemory'
 import { searchSourcesOf } from './utils/threadSearch'
 import { installCopyFullUrls } from './utils/copyFullUrls'
 import { useViewState } from './hooks/useViewState'
@@ -497,7 +499,7 @@ export default function App() {
 
   // 見たもの(スレ一覧・スレ)を見た順に覚え、上の帯の ← →・マウスの戻る/進むボタン・Alt+← → で行き来する
   /** 検索の窓から開いたスレ(タブの id)か板と、そのとき窓で開いていたページ(戻るで開き直す) */
-  const captureReturn = useRef<{ url: string; thread?: string; board?: string }>(undefined)
+  const captureReturn = useRef<{ url: string; thread?: string; board?: string; memory?: { service: SearchService; boardUrl: string } }>(undefined)
   const goNav = (d: -1 | 1) => {
     // スレ表示から離れる前に、見えている所までの既読をすぐ知らせる
     // (既読はスクロールが止まって少し後に知らせるので、開いてすぐ戻ると一覧に新着の印が残る)
@@ -508,7 +510,7 @@ export default function App() {
       const target = currentListTarget()
       const here = cr.thread ? keyRef.current.activeId === cr.thread : target?.kind === 'board' && target.board.url === cr.board
       captureReturn.current = undefined
-      if (here) return setLinkPanel({ url: cr.url, capture: true })
+      if (here) return setLinkPanel({ url: cr.url, capture: true, memory: cr.memory })
     }
     const r = step(view.current, d)
     if (!r) return
@@ -3022,7 +3024,7 @@ export default function App() {
       const x = SEARCH_SERVICES.find((s) => s.id === serviceId)
       if (!x) return
       const url = x.searchUrl(title, boardUrl)
-      if (x.open === 'capture') setLinkPanel({ url, capture: true })
+      if (x.open === 'capture') setLinkPanel({ url, capture: true, memory: { service: x, boardUrl } })
       else void openUrl(url)
     }),
     findNext: useEvent(async (t: ThreadSummary, title: string) => {
@@ -3217,7 +3219,8 @@ export default function App() {
   const [setupOpen, setSetupOpen] = useState(false)
   /** リンクのパネル(設定「リンクをアプリの中で開く」)で開いている URL */
   /** アプリの中で開いているページ。capture は検索の窓(外部の検索サイトの結果のスレ・板を押したらアプリで開く) */
-  const [linkPanel, setLinkPanel] = useState<{ url: string; capture?: boolean }>()
+  // memory: 外部の検索の窓なら、検索先と板(見ているページを覚える。utils/searchPageMemory.ts)
+  const [linkPanel, setLinkPanel] = useState<{ url: string; capture?: boolean; memory?: { service: SearchService; boardUrl: string } }>()
   // 一覧から入れたスキンが新しくなっていたら、起動時に入れ替える
   useSkinAutoUpdate(settings, updateSetting)
   const pastTab: PastTab = pastFilter === 'fav' ? 'fav' : pastFilter === 'unread' ? 'unread' : 'history'
@@ -3493,7 +3496,10 @@ export default function App() {
           archiveSearch={(() => {
             const x = archiveServicesFor(history ? undefined : board?.url)[0]
             const url = board?.url
-            return x && url ? { label: x.label, onOpen: (q: string) => setLinkPanel({ url: x.searchUrl(q, url), capture: true }) } : undefined
+            // 言葉なし(︙ から)は最後に見ていた検索のページの続き。言葉ありは、その言葉で新しく探す
+            return x && url
+              ? { label: x.label, onOpen: (q: string) => setLinkPanel({ url: (!q && rememberedSearchPage(x, url)) || x.searchUrl(q, url), capture: true, memory: { service: x, boardUrl: url } }) }
+              : undefined
           })()}
           searchElsewhere={searchServicesFor(history ? undefined : board?.url).map((x) => ({
             id: x.id,
@@ -3507,7 +3513,7 @@ export default function App() {
                 return setFavSearchOpen({ query: q })
               }
               const u = x.searchUrl(q, board!.url)
-              if (x.open === 'capture') setLinkPanel({ url: u, capture: true })
+              if (x.open === 'capture') setLinkPanel({ url: u, capture: true, ...(board ? { memory: { service: x, boardUrl: board.url } } : {}) })
               else void openUrl(u)
             },
           }))}
@@ -3699,6 +3705,7 @@ export default function App() {
         <LinkPanelFrame
           url={linkPanel.url}
           capture={linkPanel.capture}
+          onCurrentChange={(u) => linkPanel.memory && rememberSearchPage(linkPanel.memory.service, linkPanel.memory.boardUrl, u)}
           onClose={() => setLinkPanel(undefined)}
           onOpenExternal={(u) => void openUrl(u)}
           // 検索の窓で押したリンク: アプリで読めるスレ・板なら窓を閉じてアプリで開き、それ以外はブラウザで(検索の窓は残す)
@@ -3710,12 +3717,12 @@ export default function App() {
                 const r = await resolve(u)
                 if (r.thread) {
                   // このスレで戻るを押したら、検索の窓をこのページで開き直す
-                  captureReturn.current = { url: current, thread: threadId(r.thread) }
+                  captureReturn.current = { url: current, thread: threadId(r.thread), memory: linkPanel.memory }
                   await openThread(r.thread, { newTab: true })
                   return jumpToUrlPost(u, r.thread)
                 }
                 if (!isAppThreadUrl(u)) {
-                  captureReturn.current = { url: current, board: r.board.url }
+                  captureReturn.current = { url: current, board: r.board.url, memory: linkPanel.memory }
                   return await openBoard(r.board)
                 }
               } catch {

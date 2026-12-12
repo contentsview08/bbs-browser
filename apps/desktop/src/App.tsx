@@ -70,6 +70,7 @@ import TabPane, { type Tab, type TabEvents } from './components/TabPane'
 import type { ScrollPosition } from './components/ThreadView'
 import { openLogStore } from './host/logStore'
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow'
+import { measureMainWindow, PROBE_REQUEST, PROBE_RESULT } from './utils/displayProbe'
 import { broadcast, canOpenToolWindow, onBroadcast, openToolWindow, serveMain, REPLY_CONTEXT_EVENT, REPLY_INSERT_EVENT, REPLY_POPUP_EVENT, type ReplyContext } from './host/crossWindow'
 import { setBoardLookup, tauriContext as ctx } from './host/tauriContext'
 import { lazyComponent } from './utils/lazyComponent'
@@ -2799,6 +2800,12 @@ export default function App() {
     if (!canOpenToolWindow) return
     void WebviewWindow.getByLabel('reply').then((w) => setReplyPopup(!!w))
     const off = onBroadcast<{ open: boolean }>(REPLY_POPUP_EVENT, (p) => setReplyPopup(p.open))
+    return () => void off.then((f) => f())
+  }, [])
+  // 表示の確かめ(設定の窓から頼まれる)。この窓の実際の字の大きさを測って返す
+  useEffect(() => {
+    if (!canOpenToolWindow) return
+    const off = onBroadcast(PROBE_REQUEST, () => void broadcast(PROBE_RESULT, measureMainWindow()))
     return () => void off.then((f) => f())
   }, [])
   // 開いているスレ・名前・アカウントが変わったら、ポップアップに取り直させる

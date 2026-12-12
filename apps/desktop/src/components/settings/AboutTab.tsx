@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { OpenRow, Toggle } from '../SettingParts'
-import { broadcast } from '../../host/crossWindow'
+import { broadcast, onBroadcast } from '../../host/crossWindow'
+import { PROBE_REQUEST, PROBE_RESULT, type measureMainWindow } from '../../utils/displayProbe'
 import { BTN_PRIMARY } from '../DialogParts'
 import LicensesDialog from '../LicensesDialog'
 import { getVersion } from '@tauri-apps/api/app'
@@ -92,6 +93,14 @@ function DisplayCheck() {
       ),
     )
   }, [open])
+  // メインの窓の値(崩れはメインの窓で起きる。この設定の窓は基準の文字の大きさを当てていない)
+  const [main, setMain] = useState<ReturnType<typeof measureMainWindow> | null>(null)
+  useEffect(() => {
+    if (!open) return
+    const off = onBroadcast<ReturnType<typeof measureMainWindow>>(PROBE_RESULT, setMain)
+    void off.then(() => broadcast(PROBE_REQUEST, {}))
+    return () => void off.then((f) => f())
+  }, [open])
   const rootSize = typeof document !== 'undefined' ? getComputedStyle(document.documentElement).fontSize : '-'
   const fontLoaded = typeof document !== 'undefined' ? document.fonts.check('16px "Noto Sans JP Variable"') : false
   return (
@@ -132,6 +141,27 @@ function DisplayCheck() {
             ))}
           </div>
           <p className="mt-2 text-c-text-muted">書体(先頭): {measured[0]?.family ?? '…'}</p>
+          <p className="mt-4 mb-1 font-bold text-c-text-strong">メインの窓(実際の画面)</p>
+          {!main ? (
+            <p className="text-c-text-muted">メインの窓から返事がありません</p>
+          ) : (
+            <table className="w-full tabular-nums">
+              <tbody>
+                <tr className="border-b border-c-border">
+                  <td className="py-1 pr-3 text-c-text-muted">基準の文字・拡大率・窓</td>
+                  <td className="py-1 font-mono">{main.root}・{main.dpr}・{main.size}</td>
+                </tr>
+                {main.rows.map((r) => (
+                  <tr key={r.label} className="border-b border-c-border align-top">
+                    <td className="py-1 pr-3 text-c-text-muted whitespace-nowrap">{r.label}</td>
+                    <td className="py-1 font-mono break-all">
+                      {r.size === undefined ? '(画面にない)' : `字 ${r.size}・高さ ${r.height}px・zoom ${r.zoom}・${r.family}`}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </div>
       )}
     </Section>

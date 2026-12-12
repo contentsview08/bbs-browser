@@ -123,7 +123,7 @@ function Row(props: {
           )}
         </span>
       </span>
-      <span className={`relative flex-1 min-w-0 text-left text-[15px] font-semibold truncate ${props.active ? 'text-c-text-strong' : ''}`}>{props.label}</span>
+      <span data-diag="nav-label" className={`relative flex-1 min-w-0 text-left text-[15px] font-semibold truncate ${props.active ? 'text-c-text-strong' : ''}`}>{props.label}</span>
       {props.trailing && <span className="relative">{props.trailing}</span>}
     </button>
   )
@@ -231,7 +231,7 @@ function BoardRows(props: {
                         </span>
                       </span>
                     </span>
-                    <span className={`relative flex-1 min-w-0 text-sm truncate ${active ? 'text-c-text-strong font-medium' : 'text-c-text-body'}`}>
+                    <span data-diag="board-name" className={`relative flex-1 min-w-0 text-sm truncate ${active ? 'text-c-text-strong font-medium' : 'text-c-text-body'}`}>
                       {props.nameOf(b)}
                     </span>
                     <button

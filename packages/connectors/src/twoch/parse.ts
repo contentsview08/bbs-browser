@@ -114,6 +114,39 @@ export function parseDatLine(line: string, no: number): { post: Post; title?: st
 }
 
 /** 複数行をまとめて読む。startNo は最初の行のレス番号 */
+/**
+ * 5ch の過去ログの閲覧のページ(kako.5ch.io/test/read.cgi/板/キー/ の HTML)を、dat と同じ形の行にする。
+ * 5ch は古いスレの dat を置かなくなった(dat・oyster・kako のどれにもない)が、このページはスレを丸ごと出している(2026-12 に確かめた)。
+ * レスは <div id="番号" ... class="clear post">。名前は .postusername の <b>、日付は <time class="date">、ID は .uid、本文は .post-content。
+ * 本文のリンク(>>番号・URL)は文字だけにする(dat の本文と同じ)。抜けた番号はあぼーんの行で埋めて、番号をずらさない。読めなければ空
+ */
+export function kakoHtmlToDat(html: string): string {
+  const title = /<title>([\s\S]*?)<\/title>/i.exec(html)?.[1].trim() ?? ''
+  const starts = [...html.matchAll(/<div id="(\d+)"[^>]*class="clear post"/g)]
+  const lines: string[] = []
+  starts.forEach((m, i) => {
+    const no = Number(m[1])
+    const block = html.slice(m.index, starts[i + 1]?.index ?? html.length)
+    const user = /<span class="postusername"[^>]*>([\s\S]*?)<\/span>/.exec(block)?.[1] ?? ''
+    const mail = /href="mailto:([^"]*)"/.exec(user)?.[1] ?? ''
+    const name = /<b>([\s\S]*)<\/b>/.exec(user)?.[1] ?? ''
+    const date = /<time class="date"[^>]*>([\s\S]*?)<\/time>/.exec(block)?.[1].trim() ?? ''
+    const id = /<button type="button" class="uid"[^>]*>(ID:[^<\s]*)/.exec(block)?.[1]
+    const content = /<div class="post-content"[^>]*>([\s\S]*?)<\/div>/.exec(block)?.[1] ?? ''
+    const body = content
+      .replace(/<br\s*\/?>/gi, '<br>')
+      .replace(/<a\b[^>]*>([\s\S]*?)<\/a>/gi, '$1')
+      .replace(/<(?!br>)[^>]+>/gi, '')
+      .replace(/\s*<br>\s*/g, ' <br> ')
+      .trim()
+    // 抜けた番号(消されたレスなど)はあぼーんの行で埋める
+    while (lines.length < no - 1) lines.push('あぼーん<>あぼーん<>あぼーん<>あぼーん<>')
+    if (lines.length >= no) return
+    lines.push(`${name}<>${mail}<>${[date, id].filter(Boolean).join(' ')}<>${body}<>${lines.length === 0 ? title : ''}`)
+  })
+  return lines.length > 0 ? lines.join('\n') + '\n' : ''
+}
+
 export function parseDat(text: string, startNo = 1): { posts: Post[]; title?: string } {
   const posts: Post[] = []
   let title: string | undefined

@@ -13,7 +13,8 @@ import type {
   PostResult,
   ThreadSummary,
 } from '../types'
-import { POST_FAILED, parseBbsCgiResponse, parseConfirmForm, parseBbsMenuHtml, parseBbsMenuJson, parseDat, parseSubjectTxt, splitAuthorId } from './parse'
+import { POST_FAILED, parseBbsCgiResponse, parseConfirmForm, parseBbsMenuHtml, parseBbsMenuJson, parseDat,
+  kakoHtmlToDat, parseSubjectTxt, splitAuthorId } from './parse'
 import { createdAtOfKey, parseKeyValue } from '../common'
 import { encodeShiftJisForm, shiftJisByteLength } from '../sjis'
 import { declaredCharset, detectEncoding, encodeUtf8Form } from '../encoding'
@@ -123,6 +124,18 @@ export function datMovedTo(url: string, status: number, location: string | undef
     const from = new URL(url)
     const to = new URL(location, url)
     return to.hostname === from.hostname && to.pathname === from.pathname && to.href !== from.href && /^https?:$/.test(to.protocol) ? to.href : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** 5ch のスレの、過去ログの閲覧のページの URL(5ch でなければ undefined) */
+export function kakoReadCgiUrl(boardUrl: string, key: string): string | undefined {
+  try {
+    const u = new URL(boardUrl)
+    if (!/(^|\.)5ch\.(net|io)$/.test(u.hostname)) return undefined
+    const board = u.pathname.split('/').filter(Boolean).at(-1)
+    return board ? `https://kako.5ch.io/test/read.cgi/${board}/${key}/` : undefined
   } catch {
     return undefined
   }
@@ -501,6 +514,17 @@ export const twoChConnector: Connector = {
             archived: true,
             cursor: { bytes: body.length, postCount: posts.length, kako: true } satisfies DatCursor,
           }
+      }
+      // 5ch: dat がどこにもない古いスレは、過去ログの閲覧のページ(kako.5ch.io)の HTML から読む(5ch は古いスレの dat を置かなくなった)
+      const kakoPage = kakoReadCgiUrl(thread.boardUrl, thread.key)
+      if (kakoPage) {
+        const res = await ctx.http.get(kakoPage).catch(() => undefined)
+        if (res && res.status === 200 && res.body.length > 0) {
+          const dat = kakoHtmlToDat(ctx.decode(res.body, encodingOf(res)))
+          const { posts, title } = dat ? parseDat(dat) : { posts: [], title: undefined }
+          if (posts.length > 0)
+            return { status: cursor ? 'reset' : 'updated', posts, title, archived: true, cursor: { bytes: 0, postCount: posts.length, kako: true } satisfies DatCursor }
+        }
       }
       return { status: 'archived', posts: [], cursor }
     }

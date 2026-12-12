@@ -356,8 +356,8 @@ export interface AppSettings {
   /** サイドバーを広げたときの幅 */
   sidebarWidth: number
   /** 左のサイドバーの項目(スマホの左のメニューと同じ考え方): 並び・出さないもの・下に固定するもの(通知・設定のすぐ上。お気に入り板が増えても隠れない) */
-  /** スレ検索で、5ch 全板にも広げる(ff5ch のスレタイ検索。既定はオフ) */
-  threadSearchAll5ch: boolean
+  /** スレ検索の範囲(検索先の id。utils/threadSearch の SEARCH_SOURCES)。既定はお気に入り板だけ */
+  threadSearchSources: string[]
   sidebarOrder: SidebarKey[]
   sidebarHidden: SidebarKey[]
   sidebarPinned: SidebarKey[]
@@ -723,7 +723,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   sidebarOrder: SIDEBAR_ITEMS.map((i) => i.key),
   // 版を上げて急にボタンが増えないよう、スレ検索は既定では出さない(設定 → ボタンの配置 → 左のメニューの項目 で出す)
   sidebarHidden: ['search'],
-  threadSearchAll5ch: false,
+  threadSearchSources: ['favorites'],
   sidebarPinned: [],
   threadHeaderHeight: 0,
   listHeaderHeight: 0,

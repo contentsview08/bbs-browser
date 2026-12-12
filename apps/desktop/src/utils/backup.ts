@@ -148,6 +148,7 @@ const ARRAY_ITEM_CHECKS: Partial<Record<keyof AppSettings, (v: unknown) => boole
   grossWords: isString,
   quickPhrases: isString,
   postToolbar2: isString,
+  threadSearchSources: isString,
 }
 
 /** 既定が空のオブジェクトの設定の、値の見本(キー操作は「操作 → キーの並び」) */

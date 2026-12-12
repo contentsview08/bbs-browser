@@ -3,15 +3,15 @@ import { archiveServicesFor, searchServicesFor } from '../src/services'
 
 describe('連携: スレタイの検索', () => {
   it('ff5ch は 5ch の板だけ', () => {
-    expect(searchServicesFor('https://eagle.5ch.io/livejupiter/').map((s) => s.id)).toEqual(['ff5ch'])
-    expect(searchServicesFor('https://hayabusa9.5ch.net/news/').map((s) => s.id)).toEqual(['ff5ch'])
+    expect(searchServicesFor('https://eagle.5ch.io/livejupiter/').map((s) => s.id)).toEqual(['ff5ch', 'kakolog'])
+    expect(searchServicesFor('https://hayabusa9.5ch.net/news/').map((s) => s.id)).toEqual(['ff5ch', 'kakolog'])
     expect(searchServicesFor('https://bbs.eddibb.cc/liveedge/').map((s) => s.id)).not.toContain('ff5ch')
     expect(searchServicesFor('https://mercury.bbspink.com/x/')).toEqual([])
     expect(searchServicesFor('https://evil5ch.io/x/')).toEqual([])
     expect(searchServicesFor(undefined)).toEqual([])
   })
   it('検索の URL', () => {
-    expect(searchServicesFor('https://eagle.5ch.io/livejupiter/')[0].searchUrl(' なんJ 実況 ')).toBe('https://ff5ch.syoboi.jp/?q=%E3%81%AA%E3%82%93J%20%E5%AE%9F%E6%B3%81')
+    expect(searchServicesFor('https://eagle.5ch.io/livejupiter/')[0].searchUrl(' なんJ 実況 ', 'https://eagle.5ch.io/livejupiter/')).toBe('https://ff5ch.syoboi.jp/?q=%E3%81%AA%E3%82%93J%20%E5%AE%9F%E6%B3%81')
   })
 })
 
@@ -21,9 +21,18 @@ describe('連携: エッヂの過去ログ', () => {
     expect(searchServicesFor('https://bbs.eddibb.cc/test/read.cgi/liveedge/1745188904/').map((s) => s.id)).toEqual(['eddiarchive'])
     expect(searchServicesFor('https://bbs.eddibb.cc/other/')).toEqual([])
     expect(archiveServicesFor('https://bbs.eddibb.cc/liveedge/').map((s) => s.id)).toEqual(['eddiarchive'])
-    expect(archiveServicesFor('https://eagle.5ch.io/livejupiter/')).toEqual([])
+    expect(archiveServicesFor('https://eagle.5ch.io/livejupiter/').map((s) => s.id)).toEqual(['kakolog'])
   })
   it('検索の URL', () => {
-    expect(archiveServicesFor('https://bbs.eddibb.cc/liveedge/')[0].searchUrl('なんJ')).toBe('https://eddiarchive3rd.boy.jp/?keyword=%E3%81%AA%E3%82%93J')
+    expect(archiveServicesFor('https://bbs.eddibb.cc/liveedge/')[0].searchUrl('なんJ', 'https://bbs.eddibb.cc/liveedge/')).toBe('https://eddiarchive3rd.boy.jp/?keyword=%E3%81%AA%E3%82%93J')
+  })
+})
+
+describe('連携: kakolog.info', () => {
+  it('開いている板(スレの URL からも)の過去ログを探す', () => {
+    const k = archiveServicesFor('https://viper.5ch.io/news4vip/')[0]
+    expect(k.id).toBe('kakolog')
+    expect(k.searchUrl('てｓｔ', 'https://viper.5ch.io/news4vip/')).toBe('https://kakolog.info/search?q=%E3%81%A6%EF%BD%93%EF%BD%94&board=news4vip')
+    expect(k.searchUrl('a', 'https://viper.5ch.io/test/read.cgi/news4vip/1234567890/')).toBe('https://kakolog.info/search?q=a&board=news4vip')
   })
 })

@@ -424,7 +424,12 @@ fun Hint(text: String) {
  * 引っぱって更新の指の動きが届くよう、スクロールできる部品の上に置く(ただの文字だと届かない)
  */
 @Composable
-fun LoadError(message: String?, loading: Boolean, topPadding: androidx.compose.ui.unit.Dp, onBack: (() -> Unit)? = null, externalUrl: String? = null, onRetry: () -> Unit) {
+fun LoadError(
+    message: String?, loading: Boolean, topPadding: androidx.compose.ui.unit.Dp, onBack: (() -> Unit)? = null, externalUrl: String? = null,
+    /** ブラウザで開くの下に足すもの(読めないスレの「過去ログで探す」) */
+    extra: (@Composable () -> Unit)? = null,
+    onRetry: () -> Unit,
+) {
     val context = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = topPadding)) {
         item {
@@ -446,6 +451,7 @@ fun LoadError(message: String?, loading: Boolean, topPadding: androidx.compose.u
                     "ブラウザで開く", Modifier.padding(top = 14.dp).clip(RoundedCornerShape(8.dp)).clickable { openExternal(context, externalUrl, false) }.padding(horizontal = 14.dp, vertical = 8.dp),
                     color = Palette.accent, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                 )
+                extra?.invoke()
                 // 前の画面へ戻る道(読めないままでも帰れるように。なぞる操作でも戻れる)
                 if (onBack != null) Text(
                     "前の画面に戻る", Modifier.padding(top = 6.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onBack).padding(horizontal = 14.dp, vertical = 8.dp),

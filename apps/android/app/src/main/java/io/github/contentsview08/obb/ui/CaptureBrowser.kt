@@ -94,12 +94,8 @@ fun CaptureBrowser(vm: AppViewModel, page: Page.Capture, live: Boolean) {
             modifier = Modifier.fillMaxWidth().weight(1f),
             onRelease = { web ->
                 (web.parent as? ViewGroup)?.removeView(web)
-                // 積み重ねから外れた(戻るで閉じた)ら壊す。上に画面を重ねただけなら取っておく
-                if (vm.stack.none { it === page }) {
-                    web.stopLoading()
-                    web.destroy()
-                    page.web = null
-                }
+                // 積み重ねから外れた(戻るで閉じた)ら壊す。上に画面を重ねただけなら取っておく(ほかの外れ方は ViewModel が見張って壊す)
+                if (vm.stack.none { it === page }) vm.releaseCapture(page)
             },
         )
     }

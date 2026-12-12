@@ -16,7 +16,7 @@ export type KeyAction =
   | 'halfUp'
   | 'top'
   | 'bottom'
-  | 'unread'
+  | 'lastRead'
   | 'refresh'
   | 'search'
   | 'reply'
@@ -60,7 +60,8 @@ export const KEY_ACTIONS: { key: KeyAction; name: string; where: 'view' | 'app' 
   { key: 'halfUp', name: '半画面上へ', where: 'view' },
   { key: 'top', name: '先頭へ', where: 'view' },
   { key: 'bottom', name: '一番下へ', where: 'view' },
-  { key: 'unread', name: '前回読んだところへ', where: 'view' },
+  // 鍵は lastRead(unread は、ジェスチャーの「未読を開く」でスマホと共通に使うため。0.2.0 で改めた)
+  { key: 'lastRead', name: '前回読んだところへ', where: 'view' },
   { key: 'refresh', name: '更新', where: 'view' },
   { key: 'search', name: '検索', where: 'view' },
   { key: 'reply', name: '書き込み欄へ(スレ一覧ではスレ立て)', where: 'view' },
@@ -108,7 +109,7 @@ export const DEFAULT_KEYMAP: Keymap = {
   // vim と同じく g を 2 回で先頭(1 回では動かない)
   top: ['Home', 'G G'],
   bottom: ['End', 'Shift+G'],
-  unread: ['N'],
+  lastRead: ['N'],
   refresh: ['R'],
   search: ['/', 'Ctrl+F'],
   reply: ['W', 'E'],

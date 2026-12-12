@@ -1255,6 +1255,8 @@ private fun NextCandidates(page: Page.Thread, onOpen: (io.github.contentsview08.
 @Composable
 private fun ArchiveSearchRows(vm: AppViewModel, page: Page.Thread) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    // スレタイで探すので、スレタイが分からない(リンクから開いて一度も読めていない)ときは出さない
+    if (page.title.ifEmpty { page.summary.title }.isBlank()) return
     for (svc in io.github.contentsview08.obb.bbs.Services.archiveFor(page.summary.boardUrl)) {
         Row(
             Modifier.padding(top = 14.dp).clip(RoundedCornerShape(10.dp)).border(1.dp, Palette.border, RoundedCornerShape(10.dp))

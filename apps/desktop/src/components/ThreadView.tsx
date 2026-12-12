@@ -1777,7 +1777,7 @@ export default function ThreadView(props: Props) {
       jumpToBottom()
       selectAfterJump('last')
     },
-    unread: () => {
+    lastRead: () => {
       scrollToUnread(unreadFrom, 'animate')
       if (unreadFrom > 1 && byNo.has(unreadFrom)) selectAfterJump(unreadFrom)
     },

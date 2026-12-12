@@ -51,7 +51,8 @@ export function FolderPickDialog(props: {
           props.onToggleFavorite(!props.favorite)
         })}
         {props.folders.map((f) => {
-          const on = f.boards.some((b) => b.url === props.board.url)
+          // 同じ板かは ☆ と同じく favoriteKey で(http と https、5ch.net と 5ch.io を同じとみなす)
+          const on = f.boards.some((b) => favoriteKey(b.url) === favoriteKey(props.board.url))
           return row(f.id, 'folder', f.name, on, () => {
             // 入れた先を、次の ☆ の入れ先として覚える(Chrome のブックマークと同じ)
             if (!on) rememberFolder(f.id)
@@ -144,7 +145,12 @@ export function useBoardStar(p: {
       folders={p.folders}
       notice={open.notice}
       onToggleFavorite={(on) => void p.onToggleFavorite(b, on)}
-      onToggleFolder={(id, on) => p.onFolderOp(on ? { op: 'add', id, board: b } : { op: 'remove', id, url: b.url })}
+      onToggleFolder={(id, on) => {
+        if (on) return p.onFolderOp({ op: 'add', id, board: b })
+        // 外すときは、フォルダに入っている URL で(書き方の違う URL で入っていることがある)
+        const stored = p.folders.find((f) => f.id === id)?.boards.filter((x) => key(x.url) === key(b.url)) ?? []
+        p.onFolderOp(stored.map((x) => ({ op: 'remove' as const, id, url: x.url })))
+      }}
       onCreate={(name) => {
         const id = crypto.randomUUID()
         rememberFolder(id)

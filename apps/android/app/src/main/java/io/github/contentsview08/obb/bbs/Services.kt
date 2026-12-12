@@ -79,6 +79,13 @@ object Services {
         queryParam(u.rawQuery, "board") == board
     }.getOrDefault(false)
 
+    /** 覚えておいた URL が、同じ言葉で探したときのページか(PC の isSameSearch と同じ。ページ送りや絞り込みは足されていてよい) */
+    fun isSameSearch(service: SearchService, url: String, query: String, boardUrl: String): Boolean = isSearchPageOf(service, url, boardUrl) && runCatching {
+        val u = java.net.URI(url).rawQuery
+        val t = java.net.URI(service.searchUrl(query, boardUrl)).rawQuery ?: return@runCatching true
+        t.split('&').map { it.substringBefore('=') }.distinct().all { k -> queryParam(u, k)?.trim() == queryParam(t, k)?.trim() }
+    }.getOrDefault(false)
+
     private fun queryParam(raw: String?, name: String): String? =
         raw?.split('&')?.map { it.split('=', limit = 2) }?.firstOrNull { it[0] == name }?.let { java.net.URLDecoder.decode(it.getOrElse(1) { "" }, "UTF-8") }
 

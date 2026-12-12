@@ -1878,11 +1878,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * 外部の検索(過去ログなど)を検索の窓で開く。言葉なし(︙ から)は、最後に見ていたその板の検索のページの続き。
-     * 言葉ありは、その言葉で新しく探す
+     * 言葉ありは、前と同じ言葉なら前に見ていたページ(スレを見て、もう一度「探す」を押したとき)、違う言葉なら新しく探す
      */
     fun openSearchService(svc: io.github.contentsview08.obb.bbs.Services.SearchService, query: String, boardUrl: String) {
-        val saved = if (query.isEmpty()) prefs.searchPage("${svc.id} $boardUrl")?.takeIf { io.github.contentsview08.obb.bbs.Services.isSearchPageOf(svc, it, boardUrl) } else null
-        openCapture(saved ?: svc.searchUrl(query, boardUrl), svc to boardUrl)
+        val q = query.trim()
+        val saved = prefs.searchPage("${svc.id} $boardUrl")?.takeIf {
+            if (q.isEmpty()) io.github.contentsview08.obb.bbs.Services.isSearchPageOf(svc, it, boardUrl) else io.github.contentsview08.obb.bbs.Services.isSameSearch(svc, it, q, boardUrl)
+        }
+        openCapture(saved ?: svc.searchUrl(q, boardUrl), svc to boardUrl)
     }
 
     /** 検索の窓で見ているページを覚える(その検索先の、その板の検索のページだけ) */

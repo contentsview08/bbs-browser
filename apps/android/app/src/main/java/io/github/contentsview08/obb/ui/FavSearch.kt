@@ -1,46 +1,69 @@
 package io.github.contentsview08.obb.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckBox
+import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.ManageSearch
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.contentsview08.obb.AppViewModel
 import io.github.contentsview08.obb.Page
-import io.github.contentsview08.obb.bbs.ThreadSummary
+import io.github.contentsview08.obb.data.ThreadSearch
 
 /**
- * お気に入り板からスレ検索(左のメニューの項目)。言葉を入れて探すと、お気に入りの板のスレ一覧を全部取って、
- * スレタイに言葉を含むスレを板ごとに並べる。押すとそのスレを開く
+ * スレ検索(左のメニューの項目。PC 版の ThreadSearchDialog と同じ考え方)。範囲(お気に入り板・5ch 全板…)は検索欄の横から選ぶ。
+ * 結果は検索先ごとに分けず 1 本の一覧にし、同じスレは 1 つにまとめる。行にはスレタイと「サイト・板・レス数・立った時期」。押すとそのスレを開く
  */
 @Composable
 fun FavSearchScreen(vm: AppViewModel, page: Page.FavSearch) {
@@ -51,90 +74,133 @@ fun FavSearchScreen(vm: AppViewModel, page: Page.FavSearch) {
     androidx.compose.runtime.DisposableEffect(page) {
         onDispose { if (vm.stack.none { it === page }) { page.job?.cancel(); page.loading = false } }
     }
+    val sources = ThreadSearch.sourcesOf(vm.prefs.threadSearchSources)
+    val sourceNames = ThreadSearch.SOURCES.filter { it.id in sources }.joinToString("・") { it.name }
+    var scopeOpen by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(Palette.base)) {
         HeaderBar("スレ検索", onNav = { vm.drawerOpen = true })
-        HorizontalDivider(color = Palette.border)
-        OutlinedTextField(
-            page.query, { page.query = it },
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).focusRequester(focus),
-            placeholder = { Text("スレタイの言葉(空白で区切ると全部を含む)", color = Palette.textMuted) },
-            leadingIcon = { Icon(Icons.Filled.Search, null, tint = Palette.textMuted) },
-            trailingIcon = { if (page.query.isNotEmpty()) IconButton({ page.query = "" }) { Icon(Icons.Filled.Close, "消す", tint = Palette.textMuted) } },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { vm.searchFavorites(page) }),
-        )
-        // 5ch 全板にも広げる(ff5ch のスレタイ検索。探すときだけ取りに行く)
-        Row(
-            Modifier.fillMaxWidth().clickable { vm.prefs.threadSearchAll5ch = !vm.prefs.threadSearchAll5ch }.padding(horizontal = 16.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("5ch 全板にも広げる", color = Palette.textStrong, fontSize = 14.sp)
-                Text("ff5ch のスレタイ検索。探すときだけ取りに行きます", color = Palette.textMuted, fontSize = 11.sp)
-            }
-            androidx.compose.material3.Switch(vm.prefs.threadSearchAll5ch, { vm.prefs.threadSearchAll5ch = it }, colors = accentSwitchColors())
-        }
-        if (page.loading) {
-            LinearProgressIndicator(progress = { if (page.total == 0) 0f else page.done.toFloat() / page.total }, Modifier.fillMaxWidth())
-            Text("${page.done} / ${page.total} 板", Modifier.padding(horizontal = 16.dp, vertical = 4.dp), color = Palette.textMuted, fontSize = 12.sp)
-        }
-        val hits = page.results.sumOf { it.second.size }
-        val wide = page.wideHits
-        when {
-            vm.favorites.isEmpty() && !vm.prefs.threadSearchAll5ch -> Hint("お気に入り板がありません。お気に入りに板を入れるか、「5ch 全板にも広げる」をオンにしてください")
-            !page.searched -> Hint(if (vm.prefs.threadSearchAll5ch) "お気に入りの板(${vm.favorites.size} 板)と 5ch 全体から、スレタイで探します" else "お気に入りの板(${vm.favorites.size} 板)のスレ一覧を取って、スレタイで探します")
-            !page.loading && hits == 0 && wide == null -> Hint(if (page.failed.isEmpty()) "見つかりませんでした" else "見つかりませんでした(取れなかった板: ${page.failed.joinToString("・")})")
-            else -> LazyColumn(Modifier.fillMaxSize()) {
-                for ((board, threads) in page.results) {
-                    item(key = "b:" + board.url) {
-                        Text(
-                            "${vm.prefs.boardMeta[board.url]?.alias ?: board.name}(${threads.size})",
-                            Modifier.fillMaxWidth().background(Palette.surface).padding(horizontal = 16.dp, vertical = 6.dp),
-                            color = Palette.textMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                        )
-                    }
-                    items(threads.size, key = { i -> board.url + threads[i].key }) { i -> FoundRow(threads[i]) { vm.openThread(threads[i]) } }
+        // 検索欄(丸い枠)と範囲のボタン
+        Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(23.dp)).background(Palette.surface2).padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.Search, null, tint = Palette.textMuted, modifier = Modifier.size(20.dp))
+                Box(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                    if (page.query.isEmpty()) Text("スレタイで探す", color = Palette.textMuted, fontSize = 15.sp)
+                    BasicTextField(
+                        page.query, { page.query = it }, Modifier.fillMaxWidth().focusRequester(focus), singleLine = true,
+                        textStyle = TextStyle(color = Palette.textStrong, fontSize = 15.sp), cursorBrush = SolidColor(Palette.accent),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { vm.searchFavorites(page) }),
+                    )
                 }
-                if (page.failed.isNotEmpty()) item { Text("取れなかった板: ${page.failed.joinToString("・")}", Modifier.padding(16.dp), color = Palette.textMuted, fontSize = 12.sp) }
-                // 5ch 全体(ff5ch)。板の名前を添えて並べる
-                if (wide != null) {
-                    item(key = "wide") {
-                        Text(
-                            "5ch 全体(" + when { page.wideLoading -> "探しています…"; page.wideFailed != null -> "取れませんでした"; else -> "${wide.size}" } + ")",
-                            Modifier.fillMaxWidth().background(Palette.surface).padding(horizontal = 16.dp, vertical = 6.dp),
-                            color = Palette.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                        )
+                if (page.query.isNotEmpty()) Icon(Icons.Filled.Close, "消す", tint = Palette.textMuted, modifier = Modifier.size(20.dp).clickable { page.query = "" })
+            }
+            Box {
+                Row(
+                    Modifier.height(46.dp).clip(RoundedCornerShape(23.dp)).border(1.dp, if (scopeOpen) Palette.accent else Palette.border, RoundedCornerShape(23.dp))
+                        .clickable { scopeOpen = true }.padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Filled.Tune, "検索範囲", tint = if (scopeOpen) Palette.accent else Palette.textBody, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Filled.ExpandMore, null, tint = Palette.textMuted, modifier = Modifier.size(18.dp))
+                }
+                DropdownMenu(scopeOpen, { scopeOpen = false }, Modifier.background(Palette.surface)) {
+                    Text("検索範囲", Modifier.padding(horizontal = 16.dp, vertical = 6.dp), color = Palette.textMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    for (s in ThreadSearch.SOURCES) {
+                        val on = s.id in sources
+                        Row(
+                            Modifier.width(300.dp).clickable {
+                                val next = if (on) sources - s.id else sources + s.id
+                                // 1 つも選んでいない形にはしない
+                                if (next.isNotEmpty()) vm.prefs.threadSearchSources = next.joinToString(",")
+                            }.padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            Icon(if (on) Icons.Filled.CheckBox else Icons.Filled.CheckBoxOutlineBlank, null, tint = if (on) Palette.accent else Palette.textMuted, modifier = Modifier.size(22.dp))
+                            Column(Modifier.padding(start = 12.dp)) {
+                                Text(s.name, color = Palette.textStrong, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                                Text(s.note, color = Palette.textMuted, fontSize = 12.sp)
+                            }
+                        }
                     }
-                    page.wideFailed?.let { f -> item(key = "wideFailed") { Text(f, Modifier.padding(16.dp), color = Palette.markDanger, fontSize = 12.sp) } }
-                    if (!page.wideLoading && page.wideFailed == null && wide.isEmpty()) item(key = "wideNone") { Text("見つかりませんでした", Modifier.padding(16.dp), color = Palette.textMuted, fontSize = 12.sp) }
-                    items(wide.size, key = { i -> "w:" + wide[i].url }) { i ->
-                        val h = wide[i]
-                        Column(Modifier.fillMaxWidth().clickable { vm.openUrl(h.url) }.padding(horizontal = 16.dp, vertical = 10.dp)) {
-                            Text(h.title, color = Palette.textStrong, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        Text("範囲: $sourceNames", Modifier.padding(start = 26.dp, top = 6.dp), color = Palette.textMuted, fontSize = 12.sp)
+        // 進み具合(細い帯)と、件数・並び
+        Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(2.dp)) {
+            if (page.loading) LinearProgressIndicator(progress = { if (page.total == 0) 0f else page.done.toFloat() / page.total }, Modifier.fillMaxWidth(), color = Palette.accent, trackColor = Palette.surface2)
+        }
+        val shown = ThreadSearch.sort(page.hits, page.sort)
+        if (page.searched) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (page.loading) "探しています… ${shown.size} 件" else "${shown.size} 件", Modifier.weight(1f), color = Palette.textMuted, fontSize = 12.sp)
+            Row(Modifier.clip(RoundedCornerShape(50)).background(Palette.surface2).padding(2.dp)) {
+                for ((k, label) in listOf("new" to "新しい順", "posts" to "レス数順")) {
+                    val on = page.sort == k
+                    Text(
+                        label,
+                        Modifier.clip(RoundedCornerShape(50)).background(if (on) Palette.surface else androidx.compose.ui.graphics.Color.Transparent)
+                            .clickable { page.sort = k }.padding(horizontal = 12.dp, vertical = 5.dp),
+                        color = if (on) Palette.textStrong else Palette.textMuted, fontSize = 12.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                    )
+                }
+            }
+        }
+        when {
+            !page.searched -> Empty(Icons.Filled.ManageSearch, "${sourceNames}から、スレタイで探します")
+            !page.loading && shown.isEmpty() -> Empty(Icons.Filled.SearchOff, if (page.failed.isEmpty()) "見つかりませんでした" else "見つかりませんでした(取れなかったもの: ${page.failed.joinToString("・")})")
+            else -> LazyColumn(Modifier.fillMaxSize()) {
+                items(shown, key = { it.key }) { h ->
+                    Column(
+                        Modifier.fillMaxWidth().clickable { val t = h.thread; if (t != null) vm.openThread(t) else h.url?.let { vm.openUrl(it) } }
+                            .padding(horizontal = 16.dp, vertical = 11.dp),
+                    ) {
+                        Text(highlight(h.title, page.terms), color = Palette.textStrong, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(h.site, Modifier.clip(RoundedCornerShape(5.dp)).background(Palette.surface2).padding(horizontal = 6.dp, vertical = 1.dp), color = Palette.textBody, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                             Text(
-                                listOfNotNull(h.boardName, h.postCount?.let { "${it}レス" }, h.createdAt?.let { relativeTime(it) }).joinToString(" ・ "),
-                                color = Palette.textMuted, fontSize = 12.sp,
+                                listOfNotNull(h.boardName, h.postCount?.let { "$it レス" }, h.createdAt?.let { relativeTime(it) }).joinToString("・"),
+                                Modifier.padding(start = 8.dp), color = Palette.textMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        HorizontalDivider(color = Palette.border)
                     }
+                    HorizontalDivider(color = Palette.border.copy(alpha = 0.6f), modifier = Modifier.padding(horizontal = 16.dp))
                 }
+                if (page.failed.isNotEmpty() && !page.loading) item { Text("取れなかったもの: ${page.failed.joinToString("・")}", Modifier.padding(16.dp), color = Palette.textMuted, fontSize = 12.sp) }
                 item { Spacer(Modifier.navigationBarsPadding()) }
             }
         }
     }
 }
 
+/** 何もないときの真ん中の絵と文 */
 @Composable
-private fun FoundRow(t: ThreadSummary, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp)) {
-        Text(t.title, color = Palette.textStrong, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("${t.postCount}レス", color = Palette.textMuted, fontSize = 12.sp)
-            Spacer(Modifier.width(10.dp))
-            if (t.createdAt != null) Text(relativeTime(t.createdAt), color = Palette.textMuted, fontSize = 12.sp)
+private fun Empty(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) {
+    Column(Modifier.fillMaxWidth().padding(top = 64.dp, start = 32.dp, end = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(icon, null, tint = Palette.textMuted.copy(alpha = 0.5f), modifier = Modifier.size(56.dp))
+        Text(text, Modifier.padding(top = 10.dp), color = Palette.textMuted, fontSize = 14.sp)
+    }
+}
+
+/** スレタイの中の、探した言葉を差し色に(全角・半角などの違いはならして当てる。ならすと長さが変わるときは色を付けない) */
+private fun highlight(title: String, terms: List<String>): AnnotatedString {
+    if (terms.isEmpty()) return AnnotatedString(title)
+    val norm = io.github.contentsview08.obb.data.normalizeForSearch(title)
+    if (norm.length != title.length) return AnnotatedString(title)
+    val marks = BooleanArray(title.length)
+    for (t in terms) {
+        if (t.isEmpty()) continue
+        var i = norm.indexOf(t)
+        while (i >= 0) { for (k in i until i + t.length) marks[k] = true; i = norm.indexOf(t, i + t.length) }
+    }
+    return buildAnnotatedString {
+        var i = 0
+        while (i < title.length) {
+            var j = i
+            while (j < title.length && marks[j] == marks[i]) j++
+            if (marks[i]) withStyle(SpanStyle(color = Palette.accent)) { append(title.substring(i, j)) } else append(title.substring(i, j))
+            i = j
         }
     }
-    HorizontalDivider(color = Palette.border)
 }

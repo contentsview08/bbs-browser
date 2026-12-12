@@ -238,7 +238,6 @@ sealed interface Page {
         var category by mutableStateOf<String?>(null)
     }
 
-    /** お気に入り板からスレ検索(左のメニュー)。お気に入りの板のスレ一覧を全部取り、スレタイに言葉を含むものを板ごとに並べる */
     /**
      * 検索の窓(連携。外部の検索サイトを自前の WebView で開き、結果のスレ・板を押したらアプリで開いて、この上に重ねる)。
      * 戻ると、この画面が元のページ・スクロールの位置のまま出る(WebView はここに持ち、積み重ねから外れたら壊す。ui/CaptureBrowser.kt)
@@ -249,23 +248,24 @@ sealed interface Page {
         var web: android.webkit.WebView? = null
     }
 
+    /** スレ検索(左のメニュー)。範囲で選んだ検索先(お気に入り板・5ch 全板)を束ねて探し、結果は 1 本の一覧(data/ThreadSearch.kt) */
     class FavSearch : Page {
         var query by mutableStateOf("")
-        /** 当たったスレ(板の並びの順)。板 → スレ */
-        var results by mutableStateOf<List<Pair<Board, List<ThreadSummary>>>>(emptyList())
+        /** 見つかったスレ(同じスレはまとめてある) */
+        var hits by mutableStateOf<List<io.github.contentsview08.obb.data.ThreadSearch.Hit>>(emptyList())
         var loading by mutableStateOf(false)
-        /** 取り終えた板の数と、全部の板の数 */
+        /** 進み具合(お気に入り板は板の数、5ch 全板は 1) */
         var done by mutableStateOf(0)
         var total by mutableStateOf(0)
-        /** 取れなかった板の名前 */
+        /** 取れなかったもの(板の名前・「5ch 全板」) */
         var failed by mutableStateOf<List<String>>(emptyList())
         /** 一度でも探したか(探す前は案内を出す) */
         var searched by mutableStateOf(false)
+        /** 並び: new(新しい順)・posts(レス数順) */
+        var sort by mutableStateOf("new")
+        /** 色を付ける言葉(探したときのもの) */
+        var terms by mutableStateOf<List<String>>(emptyList())
         var job: kotlinx.coroutines.Job? = null
-        /** 5ch 全体(ff5ch の RSS)の結果。広げていなければ null。取れなかったときは wideFailed */
-        var wideHits by mutableStateOf<List<io.github.contentsview08.obb.bbs.Services.Ff5chHit>?>(null)
-        var wideFailed by mutableStateOf<String?>(null)
-        var wideLoading by mutableStateOf(false)
     }
 }
 
@@ -682,60 +682,66 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         openPanel(open)
     }
 
-    /**
-     * お気に入り板からスレ検索。板ごとにスレ一覧を取り(同時に 4 板まで)、スレタイに言葉(スレ一覧の検索と同じ分け方)を含むものを集める。
-     * 探している間に言葉を変えたら、前の探しは止める
-     */
     /** 言葉を入れてスレ検索を開き、5ch 全板を広げて探す(板の中のスレッド検索の「5ch 全体で探す」から) */
     fun openThreadSearch(query: String) {
-        prefs.threadSearchAll5ch = true
+        val cur = io.github.contentsview08.obb.data.ThreadSearch.sourcesOf(prefs.threadSearchSources)
+        if ("ff5ch" !in cur) prefs.threadSearchSources = (cur + "ff5ch").joinToString(",")
         val page = Page.FavSearch()
         page.query = query
         openPage(page)
         searchFavorites(page)
     }
 
+    /**
+     * スレ検索。範囲で選んだ検索先(お気に入り板: 板ごとにスレ一覧を取り(同時に 4 板まで)スレタイに言葉を全部含むもの / 5ch 全板: ff5ch の RSS)を
+     * 並べて走らせ、結果を 1 本にまとめる(同じスレは 1 つに)。探している間に探し直したら、前の探しは止める
+     */
     fun searchFavorites(page: Page.FavSearch) {
+        val TS = io.github.contentsview08.obb.data.ThreadSearch
         val terms = io.github.contentsview08.obb.data.searchTerms(page.query)
         page.job?.cancel()
-        page.results = emptyList(); page.failed = emptyList(); page.done = 0; page.searched = true
-        page.wideHits = null; page.wideFailed = null; page.wideLoading = false
+        page.hits = emptyList(); page.failed = emptyList(); page.done = 0; page.total = 0; page.searched = true; page.terms = terms
+        val sources = TS.sourcesOf(prefs.threadSearchSources)
         if (terms.isEmpty()) { page.loading = false; return }
-        // 5ch 全体(ff5ch の RSS)。押したときだけ取りに行き、お気に入り板の検索と並べて走らせる
-        if (prefs.threadSearchAll5ch) {
-            page.wideLoading = true
-            page.wideHits = emptyList()
-            val q = page.query
-            viewModelScope.launch {
-                runCatching {
-                    val res = Http.get(io.github.contentsview08.obb.bbs.Services.ff5chRssUrl(q))
-                    if (res.status != 200) error("5ch 全体の検索(ff5ch)に失敗しました(${res.status})")
-                    io.github.contentsview08.obb.bbs.Services.parseFf5chRss(String(res.body, Charsets.UTF_8))
-                }.onSuccess { if (page.query == q) page.wideHits = it }.onFailure { if (page.query == q) page.wideFailed = it.message ?: it.toString() }
-                page.wideLoading = false
-            }
-        }
-        val boards = favorites
-        page.total = boards.size
+        val boards = if ("favorites" in sources) favorites else emptyList()
+        val wide = "ff5ch" in sources
+        page.total = boards.size + if (wide) 1 else 0
         page.loading = true
+        val q = page.query
         page.job = viewModelScope.launch {
+            fun add(list: List<io.github.contentsview08.obb.data.ThreadSearch.Hit>) { page.hits = TS.merge(page.hits, list) }
             val gate = kotlinx.coroutines.sync.Semaphore(4)
-            val hits = java.util.concurrent.ConcurrentHashMap<String, List<ThreadSummary>>()
-            val failed = java.util.concurrent.ConcurrentLinkedQueue<String>()
-            boards.map { b ->
+            val jobs = boards.map { b ->
                 async(Dispatchers.IO) {
                     gate.withPermit {
-                        val list = runCatching { TwoCh.listThreads(b) }.getOrElse { failed += (prefs.boardMeta[b.url]?.alias ?: b.name); emptyList() }
-                        val found = list.filter { io.github.contentsview08.obb.data.matchesTerms(it.title, terms) }
-                        if (found.isNotEmpty()) hits[b.url] = found
+                        val name = prefs.boardMeta[b.url]?.alias ?: b.name
+                        val found = runCatching { TwoCh.listThreads(b) }.map { list ->
+                            list.filter { io.github.contentsview08.obb.data.matchesTerms(it.title, terms) }.map { t ->
+                                io.github.contentsview08.obb.data.ThreadSearch.Hit(TS.hitKey(t.boardUrl, t.key), t.title.ifEmpty { t.key }, thread = t, boardName = name, site = TS.siteLabel(b.url), postCount = t.postCount, createdAt = t.createdAt)
+                            }
+                        }
                         withContext(Dispatchers.Main) {
+                            found.onSuccess { add(it) }.onFailure { page.failed = page.failed + name }
                             page.done++
-                            page.results = boards.mapNotNull { x -> hits[x.url]?.let { x to it } }
-                            page.failed = failed.toList()
                         }
                     }
                 }
-            }.awaitAll()
+            } + if (!wide) emptyList() else listOf(async(Dispatchers.IO) {
+                // 5ch 全板(ff5ch の RSS)。押したときだけ取りに行く
+                val found = runCatching {
+                    val res = io.github.contentsview08.obb.data.Http.get(io.github.contentsview08.obb.bbs.Services.ff5chRssUrl(q))
+                    if (res.status != 200) error("HTTP ${res.status}")
+                    io.github.contentsview08.obb.bbs.Services.parseFf5chRss(String(res.body, Charsets.UTF_8)).mapNotNull { h ->
+                        val (board, key) = TS.splitThreadUrl(h.url) ?: return@mapNotNull null
+                        io.github.contentsview08.obb.data.ThreadSearch.Hit(TS.hitKey(board, key), h.title, url = h.url, boardName = h.boardName, site = TS.siteLabel(h.url), postCount = h.postCount, createdAt = h.createdAt)
+                    }
+                }
+                withContext(Dispatchers.Main) {
+                    found.onSuccess { add(it) }.onFailure { page.failed = page.failed + "5ch 全板" }
+                    page.done++
+                }
+            })
+            jobs.awaitAll()
             page.loading = false
         }
     }

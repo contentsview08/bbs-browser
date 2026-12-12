@@ -345,8 +345,8 @@ class Prefs(context: Context) {
     var closedFolders by wordsPref("closedFolders", emptyList(), ",")
     /** ☆ で入れる先(前に選んだフォルダの id。お気に入りは "fav"。端末ごと) */
     var defaultBoardFolder by pref("defaultBoardFolder", "fav")
-    /** スレ検索で、5ch 全板にも広げる(ff5ch のスレタイ検索。既定はオフ。PC 版の threadSearchAll5ch と同じ) */
-    var threadSearchAll5ch by pref("threadSearchAll5ch", false)
+    /** スレ検索の範囲(検索先の id を , でつなぐ。data/ThreadSearch.SOURCES。既定はお気に入り板だけ。PC 版の threadSearchSources と同じ) */
+    var threadSearchSources by wordsPref("threadSearchSources", listOf("favorites"), ",")
     /** 新しい版の確かめ: 最後に確かめた時刻・そのときの最新のリリース(AppUpdate.encode)・設定の一番上の知らせを × で消した版 */
     var updateCheckedAt by pref("updateCheckedAt", 0L)
     var updateLatest by pref("updateLatest", "")

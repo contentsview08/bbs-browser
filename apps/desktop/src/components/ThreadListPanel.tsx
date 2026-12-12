@@ -204,6 +204,8 @@ interface Props {
    * 一覧の最後に並べる。この部品は掲示板の違いを知らない
    */
   searchElsewhere?: { id: string; label: string; source: string; onSearch: (query: string) => void }[]
+  /** この板の過去ログを探す(︙ の「過去ログを探す」。探せる板だけ)。スレッド検索に言葉があれば、それで探す */
+  archiveSearch?: { label: string; onOpen: (query: string) => void }
   /** 板の URL(板のスレ一覧のとき。板名を押して出すメニューのコピー・ブラウザで開くに使う) */
   boardUrl?: string
   /** 外のブラウザで開く */
@@ -812,6 +814,9 @@ export default function ThreadListPanel(props: Props) {
     ...(props.onOpenDrawer ? [{ id: 'drawer', label: 'メニュー', icon: 'menu', onClick: props.onOpenDrawer }] : []),
     { id: 'top', label: '先頭へ', icon: 'vertical_align_top', onClick: () => scrollRef.current?.scrollTo({ top: 0 }) },
     { id: 'search', label: 'スレッド検索', icon: 'search', active: searchActive, onClick: () => setSearchActive((v) => !v) },
+    ...(props.archiveSearch
+      ? [{ id: 'archive', label: props.archiveSearch.label, icon: 'history', onClick: () => props.archiveSearch?.onOpen(searchActive ? query.trim() : '') }]
+      : []),
     ...(props.onNewThread
       ? [{ id: 'newThread', label: 'スレを立てる', icon: 'edit_square', onClick: props.onNewThread }]
       : []),

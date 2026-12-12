@@ -651,6 +651,10 @@ fun ThreadListScreen(vm: AppViewModel, page: Page.Threads, modifier: Modifier = 
                     MenuItem(if (fav) "入れる先を選び直す" else "お気に入りに追加", if (fav) Icons.Filled.Star else Icons.Filled.StarBorder) { vm.starBoard(page.board) },
                     MenuItem("更新", Icons.Filled.Refresh) { vm.refreshBoard(page, manual = true) },
                     MenuItem("スレッド検索", Icons.Filled.Search) { searching = true; bars.show() },
+                ) + io.github.contentsview08.obb.bbs.Services.archiveFor(page.board.url).take(1).map { svc ->
+                    // 過去ログを探せる板(5ch: kakolog.info・エッヂの liveedge)だけ。スレッド検索に言葉があれば、それで探す
+                    MenuItem(svc.label, Icons.Filled.History) { vm.openCapture(svc.searchUrl(query.trim(), page.board.url)) }
+                } + listOf(
                     styleMenuItem { styleSheet = true },
                     MenuItem("先頭へ", Icons.Filled.VerticalAlignTop) { scope.launch { listState.scrollToItem(0); bars.show() } },
                 ),

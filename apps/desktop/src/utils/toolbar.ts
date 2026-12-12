@@ -64,6 +64,8 @@ const LIST_ACTIONS: BarActionDef[] = [
   { id: 'newThread', name: 'スレを立てる', icon: 'edit_square', placement: 'header', mobile: 'menu' },
   { id: 'favorite', name: 'お気に入り・フォルダ(☆)', icon: 'star', placement: 'header', mobile: 'menu' },
   { id: 'style', name: '表示スタイル', icon: 'palette', placement: 'header', mobile: 'menu' },
+  // 過去ログを探せる板(5ch: kakolog.info・エッヂの liveedge: エッヂの過去ログ)だけに出る
+  { id: 'archive', name: '過去ログを探す', icon: 'history', placement: 'menu' },
   { id: 'fontSize', name: '文字の大きさ・余白', icon: 'format_size', placement: 'menu' },
   { id: 'top', name: '先頭へ', icon: 'vertical_align_top', placement: 'menu', mobileOnly: true },
   // スレ一覧の更新は、PC でもフッターの右端(スマホと同じ)
@@ -79,7 +81,7 @@ const BAR_ACTIONS: Record<BarArea, BarActionDef[]> = { thread: THREAD_ACTIONS, l
 const MOBILE_MENU_HIDDEN = new Set(['drawer', 'back', 'reply'])
 const MOBILE_MENU_ORDER: Record<BarArea, string[]> = {
   thread: ['favorite', 'gallery', 'findNext', 'search', 'autoScroll', 'openBoard', 'top', 'bottom', 'style', 'fontSize', 'copyUrl', 'share', 'openBrowser', 'refresh', 'delete'],
-  list: ['newThread', 'favorite', 'search', 'top', 'style', 'fontSize', 'refresh'],
+  list: ['newThread', 'favorite', 'search', 'archive', 'top', 'style', 'fontSize', 'refresh'],
 }
 export function mobileMenuActions<T extends { id: string }>(area: BarArea, actions: T[], placements: Record<string, Placement>, custom?: string[]): T[] {
   const inMenu = actions.filter((a) => placements[a.id] === 'menu' && !MOBILE_MENU_HIDDEN.has(a.id))

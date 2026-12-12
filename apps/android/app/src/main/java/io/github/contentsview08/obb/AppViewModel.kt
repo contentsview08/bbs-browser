@@ -266,6 +266,8 @@ sealed interface Page {
         /** 絞り込み: 板(ThreadSearch.boardKey。空ならすべて)と、レス数の下限(0 なら絞らない) */
         var boardFilter by mutableStateOf("")
         var minPosts by mutableStateOf(0)
+        /** 一覧の位置(続きから開いたときに戻す) */
+        val listState = androidx.compose.foundation.lazy.LazyListState()
         /** 色を付ける言葉(探したときのもの) */
         var terms by mutableStateOf<List<String>>(emptyList())
         var job: kotlinx.coroutines.Job? = null
@@ -686,10 +688,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** 言葉を入れてスレ検索を開き、5ch 全板を広げて探す(板の中のスレッド検索の「5ch 全体で探す」から) */
+    /** 前のスレ検索の画面(結果・並べ方・絞り込み・位置ごと)。左のメニューから開き直したら、探し直さずに続きから(アプリを閉じるまで) */
+    private var lastThreadSearch: Page.FavSearch? = null
+
+    /**
+     * スレ検索の画面。前のものがあれば、それを使う(続きから)。root: 積み重ねを空にしてから置くとき(左のメニュー)。
+     * そうでなければ、前のものがもう積み重ねにあるときは新しく作る(同じ画面を 2 つ積まない)
+     */
+    fun threadSearchPage(root: Boolean = false): Page.FavSearch =
+        lastThreadSearch?.takeIf { p -> root || stack.none { it === p } } ?: Page.FavSearch().also { lastThreadSearch = it }
+
     fun openThreadSearch(query: String) {
         val cur = io.github.contentsview08.obb.data.ThreadSearch.sourcesOf(prefs.threadSearchSources)
         if ("ff5ch" !in cur) prefs.threadSearchSources = (cur + "ff5ch").joinToString(",")
-        val page = Page.FavSearch()
+        val page = Page.FavSearch().also { lastThreadSearch = it }
         page.query = query
         openPage(page)
         searchFavorites(page)

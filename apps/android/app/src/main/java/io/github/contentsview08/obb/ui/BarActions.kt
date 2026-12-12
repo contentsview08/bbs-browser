@@ -87,7 +87,7 @@ fun runNavAction(vm: io.github.contentsview08.obb.AppViewModel, id: String): Boo
         "uploads" -> vm.openPast("uploads")
         // ボタン・ジェスチャーからは積む(戻るで読んでいたスレへ戻れるように。左のメニューからは今までどおり最初の画面として開く)
         // いま開いているのがスレ検索なら、もう 1 枚積まない
-        "favSearch" -> if (vm.stack.lastOrNull() !is io.github.contentsview08.obb.Page.FavSearch) vm.openPage(io.github.contentsview08.obb.Page.FavSearch())
+        "favSearch" -> if (vm.stack.lastOrNull() !is io.github.contentsview08.obb.Page.FavSearch) vm.openPage(vm.threadSearchPage())
         "settings" -> vm.openSettings()
         else -> return false
     }

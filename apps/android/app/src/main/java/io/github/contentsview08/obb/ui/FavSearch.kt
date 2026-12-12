@@ -1,6 +1,10 @@
 package io.github.contentsview08.obb.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.TravelExplore
+import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material.icons.filled.FilterAltOff
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
@@ -71,12 +75,13 @@ import io.github.contentsview08.obb.data.ThreadSearch
 
 /**
  * スレ検索(左のメニューの項目。PC 版の ThreadSearchDialog と同じ考え方)。範囲(お気に入り板・5ch 全板…)は検索欄の横から選ぶ。
- * 結果は検索先ごとに分けず 1 本の一覧にし、同じスレは 1 つにまとめる。行にはスレタイと「サイト・板・レス数・立った時期」。押すとそのスレを開く
+ * 結果は検索先ごとに分けず 1 本の一覧にし、同じスレは 1 つにまとめる。行にはスレタイと「サイト・板・レス数・立った時期」。押すとそのスレを開く。
+ * 左のメニューから開き直したら、前の結果・位置の続きから(AppViewModel.threadSearchPage)
  */
 @Composable
 fun FavSearchScreen(vm: AppViewModel, page: Page.FavSearch) {
     val focus = remember { FocusRequester() }
-    // 開いたら入力欄に入る(まだ探していないとき)
+    // 開いたら入力欄に入る(まだ探していないとき。続きから開いたときは一覧を見せる)
     LaunchedEffect(Unit) { if (!page.searched) runCatching { focus.requestFocus() } }
     // 戻るで閉じたら(積み重ねから外れたら)、走っている取得を止める。スレを開いて上に重ねただけなら続ける
     androidx.compose.runtime.DisposableEffect(page) {
@@ -84,149 +89,158 @@ fun FavSearchScreen(vm: AppViewModel, page: Page.FavSearch) {
     }
     val sources = ThreadSearch.sourcesOf(vm.prefs.threadSearchSources)
     val sourceNames = ThreadSearch.SOURCES.filter { it.id in sources }.joinToString("・") { it.name }
-    var scopeOpen by remember { mutableStateOf(false) }
+    // 絞り込みの板の選び先は、絞る前の結果から作る(選んでいる板が結果から消えたら、すべてに戻す)
+    val boards = ThreadSearch.boardsOf(page.hits)
+    val board = page.boardFilter.takeIf { b -> b.isNotEmpty() && boards.any { it.key == b } } ?: ""
+    val filtered = board.isNotEmpty() || page.minPosts > 0
+    val shown = ThreadSearch.sort(ThreadSearch.filter(page.hits, board, page.minPosts), page.sort)
     Column(Modifier.fillMaxSize().background(Palette.base)) {
         HeaderBar("スレ検索", onNav = { vm.drawerOpen = true })
-        // 検索欄(丸い枠)と範囲のボタン
-        Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(23.dp)).background(Palette.surface2).padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Filled.Search, null, tint = Palette.textMuted, modifier = Modifier.size(20.dp))
-                Box(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                    if (page.query.isEmpty()) Text("スレタイで探す", color = Palette.textMuted, fontSize = 15.sp)
-                    BasicTextField(
-                        page.query, { page.query = it }, Modifier.fillMaxWidth().focusRequester(focus), singleLine = true,
-                        textStyle = TextStyle(color = Palette.textStrong, fontSize = 15.sp), cursorBrush = SolidColor(Palette.accent),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { vm.searchFavorites(page) }),
-                    )
-                }
-                if (page.query.isNotEmpty()) Icon(Icons.Filled.Close, "消す", tint = Palette.textMuted, modifier = Modifier.size(20.dp).clickable { page.query = "" })
-            }
-            Box {
-                Row(
-                    Modifier.height(46.dp).clip(RoundedCornerShape(23.dp)).border(1.dp, if (scopeOpen) Palette.accent else Palette.border, RoundedCornerShape(23.dp))
-                        .clickable { scopeOpen = true }.padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Filled.Tune, "検索範囲", tint = if (scopeOpen) Palette.accent else Palette.textBody, modifier = Modifier.size(20.dp))
-                    Icon(Icons.Filled.ExpandMore, null, tint = Palette.textMuted, modifier = Modifier.size(18.dp))
-                }
-                DropdownMenu(scopeOpen, { scopeOpen = false }, Modifier.background(Palette.surface)) {
-                    Text("検索範囲", Modifier.padding(horizontal = 16.dp, vertical = 6.dp), color = Palette.textMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    for (s in ThreadSearch.SOURCES) {
-                        val on = s.id in sources
-                        Row(
-                            Modifier.width(300.dp).clickable {
-                                val next = if (on) sources - s.id else sources + s.id
-                                // 1 つも選んでいない形にはしない
-                                if (next.isNotEmpty()) vm.prefs.threadSearchSources = next.joinToString(",")
-                            }.padding(horizontal = 16.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.Top,
-                        ) {
-                            Icon(if (on) Icons.Filled.CheckBox else Icons.Filled.CheckBoxOutlineBlank, null, tint = if (on) Palette.accent else Palette.textMuted, modifier = Modifier.size(22.dp))
-                            Column(Modifier.padding(start = 12.dp)) {
-                                Text(s.name, color = Palette.textStrong, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                                Text(s.note, color = Palette.textMuted, fontSize = 12.sp)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        Text("範囲: $sourceNames", Modifier.padding(start = 26.dp, top = 6.dp), color = Palette.textMuted, fontSize = 12.sp)
-        // 進み具合(細い帯)と、件数・並び
-        Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(2.dp)) {
-            if (page.loading) LinearProgressIndicator(progress = { if (page.total == 0) 0f else page.done.toFloat() / page.total }, Modifier.fillMaxWidth(), color = Palette.accent, trackColor = Palette.surface2)
-        }
-        // 絞り込みの板の選び先は、絞る前の結果から作る(選んでいる板が結果から消えたら、すべてに戻す)
-        val boards = ThreadSearch.boardsOf(page.hits)
-        val board = page.boardFilter.takeIf { b -> b.isNotEmpty() && boards.any { it.key == b } } ?: ""
-        val filtered = board.isNotEmpty() || page.minPosts > 0
-        val shown = ThreadSearch.sort(ThreadSearch.filter(page.hits, board, page.minPosts), page.sort)
-        // 絞り込みの帯(検索欄と一覧の間): 板・レス数の下限。横にはみ出したらなぞって動かす
-        if (page.searched) Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+        // 検索欄(大きな丸い枠。右に範囲)
+        Row(
+            Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp).fillMaxWidth().height(52.dp).clip(RoundedCornerShape(26.dp)).background(Palette.surface2).padding(start = 16.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            FilterChip(
-                Icons.Filled.Forum, board.isNotEmpty(),
-                boards.firstOrNull { it.key == board }?.let { "${it.name}・${it.site}" } ?: "すべての板",
-                listOf("" to "すべての板(${page.hits.size})") + boards.map { it.key to "${it.name}・${it.site}(${it.count})" },
-            ) { page.boardFilter = it }
-            FilterChip(
-                Icons.Outlined.ChatBubbleOutline, page.minPosts > 0,
-                if (page.minPosts > 0) "${page.minPosts} レス以上" else "レス数: 下限なし",
-                ThreadSearch.MIN_POSTS_CHOICES.map { it.toString() to (if (it == 0) "下限なし" else "$it レス以上") },
-            ) { page.minPosts = it.toInt() }
-            if (filtered) Text("外す", Modifier.clip(RoundedCornerShape(50)).clickable { page.boardFilter = ""; page.minPosts = 0 }.padding(horizontal = 8.dp, vertical = 6.dp), color = Palette.accent, fontSize = 13.sp)
+            Icon(Icons.Filled.Search, null, tint = if (page.loading) Palette.accent else Palette.textMuted, modifier = Modifier.size(22.dp))
+            Box(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                if (page.query.isEmpty()) Text("スレタイで探す", color = Palette.textMuted, fontSize = 16.sp)
+                BasicTextField(
+                    page.query, { page.query = it }, Modifier.fillMaxWidth().focusRequester(focus), singleLine = true,
+                    textStyle = TextStyle(color = Palette.textStrong, fontSize = 16.sp), cursorBrush = SolidColor(Palette.accent),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { vm.searchFavorites(page) }),
+                )
+            }
+            if (page.query.isNotEmpty()) Box(Modifier.size(36.dp).clip(CircleShape).clickable { page.query = "" }, contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Close, "消す", tint = Palette.textMuted, modifier = Modifier.size(20.dp))
+            }
+            ScopeChip(vm, sources)
         }
-        // 件数と並べ方
-        if (page.searched) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                (if (page.loading) "探しています… " else "") + (if (filtered) "${shown.size} / ${page.hits.size} 件" else "${shown.size} 件"),
-                Modifier.weight(1f), color = Palette.textMuted, fontSize = 12.sp,
-            )
-            Row(Modifier.clip(RoundedCornerShape(50)).background(Palette.surface2).padding(2.dp)) {
-                for ((k, label) in listOf("new" to "新しい順", "old" to "古い順", "posts" to "レス数順")) {
-                    val on = page.sort == k
-                    Text(
-                        label,
-                        Modifier.clip(RoundedCornerShape(50)).background(if (on) Palette.surface else androidx.compose.ui.graphics.Color.Transparent)
-                            .clickable { page.sort = k }.padding(horizontal = 10.dp, vertical = 5.dp),
-                        color = if (on) Palette.textStrong else Palette.textMuted, fontSize = 12.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
-                    )
+        // 進み具合(細い線)
+        Box(Modifier.fillMaxWidth().padding(horizontal = 28.dp).height(2.dp)) {
+            if (page.loading) LinearProgressIndicator(progress = { if (page.total == 0) 0.05f else maxOf(0.05f, page.done.toFloat() / page.total) }, Modifier.fillMaxWidth(), color = Palette.accent, trackColor = androidx.compose.ui.graphics.Color.Transparent)
+        }
+        // 絞り込みと並べ方の帯(検索欄と一覧の間)。絞り込みは横にはみ出したらなぞって動かす。並べ方は右端に固定
+        if (page.searched) Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                MenuChip(
+                    Icons.Filled.Forum, board.isNotEmpty(), boards.firstOrNull { it.key == board }?.name ?: "板", board,
+                    listOf(ChipItem("", "すべての板", hint = page.hits.size.toString())) + boards.map { ChipItem(it.key, it.name, it.site, it.count.toString()) },
+                ) { page.boardFilter = it }
+                MenuChip(
+                    Icons.Outlined.ChatBubbleOutline, page.minPosts > 0, if (page.minPosts > 0) "${page.minPosts} レス以上" else "レス数", page.minPosts.toString(),
+                    ThreadSearch.MIN_POSTS_CHOICES.map { ChipItem(it.toString(), if (it == 0) "下限なし" else "$it レス以上") },
+                ) { page.minPosts = it.toInt() }
+                if (filtered) Box(Modifier.size(34.dp).clip(CircleShape).clickable { page.boardFilter = ""; page.minPosts = 0 }, contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.FilterAltOff, "絞り込みを外す", tint = Palette.textMuted, modifier = Modifier.size(18.dp))
                 }
             }
+            MenuChip(Icons.Filled.SwapVert, false, SORTS.firstOrNull { it.first == page.sort }?.second ?: "", page.sort, SORTS.map { ChipItem(it.first, it.second) }, alignEnd = true) { page.sort = it }
         }
         when {
-            !page.searched -> Empty(Icons.Filled.ManageSearch, "${sourceNames}から、スレタイで探します")
-            !page.loading && shown.isEmpty() && filtered -> Empty(Icons.Filled.FilterAltOff, "絞り込みに合うものがありません(全部で ${page.hits.size} 件)")
-            !page.loading && shown.isEmpty() -> Empty(Icons.Filled.SearchOff, if (page.failed.isEmpty()) "見つかりませんでした" else "見つかりませんでした(取れなかったもの: ${page.failed.joinToString("・")})")
-            else -> LazyColumn(Modifier.fillMaxSize()) {
+            !page.searched -> Empty(Icons.Filled.ManageSearch, "${sourceNames}から、スレタイで探します", "空白で区切ると、全部を含むものだけ")
+            !page.loading && shown.isEmpty() && filtered -> Empty(Icons.Filled.FilterAltOff, "絞り込みに合うものがありません", "全部で ${page.hits.size} 件")
+            !page.loading && shown.isEmpty() -> Empty(Icons.Filled.SearchOff, "見つかりませんでした", page.failed.takeIf { it.isNotEmpty() }?.let { "取れなかったもの: ${it.joinToString("・")}" })
+            else -> LazyColumn(Modifier.fillMaxSize(), state = page.listState) {
+                item {
+                    Text(
+                        (if (page.loading) "探しています… " else "") + (if (filtered) "${shown.size} / ${page.hits.size} 件" else "${shown.size} 件"),
+                        Modifier.padding(horizontal = 18.dp, vertical = 4.dp), color = Palette.textMuted, fontSize = 12.sp,
+                    )
+                }
                 items(shown, key = { it.key }) { h ->
                     Column(
                         Modifier.fillMaxWidth().clickable { val t = h.thread; if (t != null) vm.openThread(t) else h.url?.let { vm.openUrl(it) } }
-                            .padding(horizontal = 16.dp, vertical = 11.dp),
+                            .padding(horizontal = 18.dp, vertical = 12.dp),
                     ) {
-                        Text(highlight(h.title, page.terms), color = Palette.textStrong, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(h.site, Modifier.clip(RoundedCornerShape(5.dp)).background(Palette.surface2).padding(horizontal = 6.dp, vertical = 1.dp), color = Palette.textBody, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-                            Text(
-                                listOfNotNull(h.boardName, h.postCount?.let { "$it レス" }, h.createdAt?.let { relativeTime(it) }).joinToString("・"),
-                                Modifier.padding(start = 8.dp), color = Palette.textMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            )
+                        Text(highlight(h.title, page.terms), color = Palette.textStrong, fontSize = 15.sp, lineHeight = 21.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Row(Modifier.padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(h.site, Modifier.clip(RoundedCornerShape(4.dp)).background(Palette.surface2).padding(horizontal = 6.dp, vertical = 1.dp), color = Palette.textBody, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                            Text(h.boardName ?: "", Modifier.weight(1f).padding(start = 8.dp), color = Palette.textMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            h.postCount?.let {
+                                Icon(Icons.Outlined.ChatBubbleOutline, null, tint = Palette.textMuted, modifier = Modifier.padding(start = 8.dp).size(12.dp))
+                                Text("$it", Modifier.padding(start = 3.dp), color = Palette.textMuted, fontSize = 12.sp)
+                            }
+                            h.createdAt?.let { Text(relativeTime(it), Modifier.padding(start = 10.dp), color = Palette.textMuted, fontSize = 12.sp) }
                         }
                     }
-                    HorizontalDivider(color = Palette.border.copy(alpha = 0.6f), modifier = Modifier.padding(horizontal = 16.dp))
+                    HorizontalDivider(color = Palette.border.copy(alpha = 0.5f), modifier = Modifier.padding(horizontal = 18.dp))
                 }
-                if (page.failed.isNotEmpty() && !page.loading) item { Text("取れなかったもの: ${page.failed.joinToString("・")}", Modifier.padding(16.dp), color = Palette.textMuted, fontSize = 12.sp) }
+                if (page.failed.isNotEmpty() && !page.loading) item { Text("取れなかったもの: ${page.failed.joinToString("・")}", Modifier.padding(18.dp), color = Palette.textMuted, fontSize = 12.sp) }
                 item { Spacer(Modifier.navigationBarsPadding()) }
             }
         }
     }
 }
 
-/** 絞り込みの丸いボタン。押すと選び先の一覧が出る。絞っているときは差し色の枠 */
+private val SORTS = listOf("new" to "新しい順", "old" to "古い順", "posts" to "レス数の多い順")
+
+/** 範囲のボタン(検索欄の右端)。押すとチェックボックスで検索先を選ぶ(1 つは残す) */
 @Composable
-private fun FilterChip(icon: androidx.compose.ui.graphics.vector.ImageVector, active: Boolean, label: String, options: List<Pair<String, String>>, onPick: (String) -> Unit) {
+private fun ScopeChip(vm: AppViewModel, sources: List<String>) {
     var open by remember { mutableStateOf(false) }
     Box {
         Row(
+            Modifier.height(38.dp).clip(RoundedCornerShape(19.dp)).background(if (open) Palette.accent.copy(alpha = 0.15f) else Palette.surface).clickable { open = true }.padding(start = 10.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Filled.TravelExplore, "検索範囲", tint = if (open) Palette.accent else Palette.textBody, modifier = Modifier.size(18.dp))
+            Text(if (sources.size == 1) ThreadSearch.SOURCES.firstOrNull { it.id == sources[0] }?.name ?: "" else "${sources.size} か所", Modifier.padding(start = 4.dp), color = if (open) Palette.accent else Palette.textBody, fontSize = 12.sp, maxLines = 1)
+            Icon(Icons.Filled.ExpandMore, null, tint = Palette.textMuted, modifier = Modifier.size(16.dp))
+        }
+        DropdownMenu(open, { open = false }, Modifier.background(Palette.surface)) {
+            Text("検索範囲(いくつでも)", Modifier.padding(horizontal = 16.dp, vertical = 6.dp), color = Palette.textMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            for (s in ThreadSearch.SOURCES) {
+                val on = s.id in sources
+                Row(
+                    Modifier.width(300.dp).clickable {
+                        val next = if (on) sources - s.id else sources + s.id
+                        if (next.isNotEmpty()) vm.prefs.threadSearchSources = next.joinToString(",")
+                    }.padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Icon(if (on) Icons.Filled.CheckBox else Icons.Filled.CheckBoxOutlineBlank, null, tint = if (on) Palette.accent else Palette.textMuted, modifier = Modifier.size(22.dp))
+                    Column(Modifier.padding(start = 12.dp)) {
+                        Text(s.name, color = Palette.textStrong, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        Text(s.note, color = Palette.textMuted, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private data class ChipItem(val value: String, val label: String, val sub: String? = null, val hint: String? = null)
+
+/** 1 つ選ぶ丸いボタン(絞り込み・並べ方)。選んでいるものに印。絞っているときは差し色 */
+@Composable
+private fun MenuChip(icon: androidx.compose.ui.graphics.vector.ImageVector, active: Boolean, label: String, value: String, items: List<ChipItem>, alignEnd: Boolean = false, onPick: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        val c = if (active) Palette.accent else Palette.textBody
+        Row(
             Modifier.height(34.dp).clip(RoundedCornerShape(17.dp))
-                .border(1.dp, if (active) Palette.accent else Palette.border, RoundedCornerShape(17.dp))
-                .background(if (active) Palette.surface2 else androidx.compose.ui.graphics.Color.Transparent)
+                .background(if (active) Palette.accent.copy(alpha = 0.15f) else if (open) Palette.surface2 else androidx.compose.ui.graphics.Color.Transparent)
                 .clickable { open = true }.padding(start = 10.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(icon, null, tint = if (active) Palette.accent else Palette.textMuted, modifier = Modifier.size(16.dp))
-            Text(label, Modifier.padding(start = 6.dp).widthIn(max = 200.dp), color = if (active) Palette.accent else Palette.textBody, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Icon(Icons.Filled.ExpandMore, null, tint = Palette.textMuted, modifier = Modifier.size(18.dp))
+            Icon(icon, null, tint = c, modifier = Modifier.size(16.dp))
+            Text(label, Modifier.padding(start = 5.dp).widthIn(max = 160.dp), color = c, fontSize = 13.sp, fontWeight = if (active) FontWeight.Medium else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Icon(Icons.Filled.ExpandMore, null, tint = Palette.textMuted, modifier = Modifier.size(16.dp))
         }
         DropdownMenu(open, { open = false }, Modifier.background(Palette.surface).heightIn(max = 420.dp)) {
-            for ((value, text) in options) {
-                DropdownMenuItem(text = { Text(text, color = Palette.textStrong, fontSize = 14.sp) }, onClick = { onPick(value); open = false })
+            for (it in items) {
+                val on = it.value == value
+                DropdownMenuItem(
+                    leadingIcon = { Icon(Icons.Filled.Check, null, tint = if (on) Palette.accent else androidx.compose.ui.graphics.Color.Transparent, modifier = Modifier.size(18.dp)) },
+                    text = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(it.label, Modifier.weight(1f, fill = false), color = if (on) Palette.accent else Palette.textStrong, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            it.sub?.let { s -> Text(s, Modifier.padding(start = 6.dp), color = Palette.textMuted, fontSize = 11.sp) }
+                        }
+                    },
+                    trailingIcon = it.hint?.let { h -> { Text(h, color = Palette.textMuted, fontSize = 12.sp) } },
+                    onClick = { onPick(it.value); open = false },
+                )
             }
         }
     }
@@ -234,10 +248,11 @@ private fun FilterChip(icon: androidx.compose.ui.graphics.vector.ImageVector, ac
 
 /** 何もないときの真ん中の絵と文 */
 @Composable
-private fun Empty(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) {
-    Column(Modifier.fillMaxWidth().padding(top = 64.dp, start = 32.dp, end = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(icon, null, tint = Palette.textMuted.copy(alpha = 0.5f), modifier = Modifier.size(56.dp))
-        Text(text, Modifier.padding(top = 10.dp), color = Palette.textMuted, fontSize = 14.sp)
+private fun Empty(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, sub: String? = null) {
+    Column(Modifier.fillMaxWidth().padding(top = 72.dp, start = 32.dp, end = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(icon, null, tint = Palette.textMuted.copy(alpha = 0.4f), modifier = Modifier.size(56.dp))
+        Text(text, Modifier.padding(top = 12.dp), color = Palette.textMuted, fontSize = 14.sp)
+        sub?.let { Text(it, Modifier.padding(top = 4.dp), color = Palette.textMuted.copy(alpha = 0.8f), fontSize = 12.sp) }
     }
 }
 

@@ -27,6 +27,7 @@ import {
   type ListSort,
   type PostActionDef,
   searchServicesFor,
+  archiveServicesFor,
   SEARCH_SERVICES,
   searchFf5ch,
 } from '@bbs-browser/connectors'
@@ -3489,6 +3490,11 @@ export default function App() {
           isNg={isNgThread}
           // 板の操作(お気に入り板の ☆・板の URL・新着の印・キーワード・スレ立て)は、板を出しているときだけ。「履歴」では一切出さない
           favorite={!history && board ? { active: boardStar.isOn(board.url), onToggle: () => boardStar.star(board) } : undefined}
+          archiveSearch={(() => {
+            const x = archiveServicesFor(history ? undefined : board?.url)[0]
+            const url = board?.url
+            return x && url ? { label: x.label, onOpen: (q: string) => setLinkPanel({ url: x.searchUrl(q, url), capture: true }) } : undefined
+          })()}
           searchElsewhere={searchServicesFor(history ? undefined : board?.url).map((x) => ({
             id: x.id,
             label: x.label,

@@ -1,9 +1,13 @@
 // スレ検索(スマホのアプリの ui/FavSearch.kt と同じ考え方)。いくつかの検索先(お気に入り板・5ch 全板・…)を束ねた 1 つの検索。
 // 範囲(どの検索先で探すか)は検索欄の横から選ぶ。結果は検索先ごとに分けず 1 本の一覧にし、同じスレは 1 つにまとめる。
-// 行にはスレタイと「サイト・板・レス数・立った時期」。押すとそのスレを開く(Ctrl で新しいタブ)
+// 行にはスレタイと「サイト・板・レス数・立った時期」。押すとそのスレを開く(Ctrl で新しいタブ)。↑↓ で選び Enter で開く。
+// 結果は窓を閉じても覚えておき(アプリを閉じるまで)、言葉を渡されずに開いたら続きから出す
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Board, Ff5chHit, ThreadSummary } from '@bbs-browser/connectors'
-import { ManagerDialog } from './SettingParts'
+import { createPortal } from 'react-dom'
+import { useFocusTrap } from '../hooks/useFocusTrap'
+import { useBackdropClose } from '../hooks/useDialogClose'
+import { isMobile } from '../utils/platform'
 import { matchesTerms, searchTerms } from '../utils/searchTerms'
 import { normalizeForSearch } from '../utils/postBody'
 import { relativeTime } from '../utils/thread'
@@ -29,19 +33,24 @@ export default function ThreadSearchDialog(props: {
   initialQuery?: string
   onClose: () => void
 }) {
-  const [query, setQuery] = useState(props.initialQuery ?? '')
-  const [hits, setHits] = useState<SearchHit[]>()
-  const [sort, setSort] = useState<SearchSort>('new')
-  const [filter, setFilter] = useState<HitFilter>(NO_FILTER)
+  // 言葉を渡されずに開いたら、前の検索の続き(結果・並べ方・絞り込み・位置)から
+  const [restored] = useState(() => (props.initialQuery?.trim() ? undefined : lastSearch))
+  const [query, setQuery] = useState(props.initialQuery ?? restored?.query ?? '')
+  const [hits, setHits] = useState<SearchHit[] | undefined>(restored?.hits)
+  const [sort, setSort] = useState<SearchSort>(restored?.sort ?? 'new')
+  const [filter, setFilter] = useState<HitFilter>(restored?.filter ?? NO_FILTER)
   /** 走っている検索先の進み具合(お気に入り板は板の数) */
   const [progress, setProgress] = useState<{ done: number; total: number }>()
-  const [errors, setErrors] = useState<string[]>([])
-  const [scopeOpen, setScopeOpen] = useState(false)
+  const [errors, setErrors] = useState<string[]>(restored?.errors ?? [])
   /** いま探している言葉(色を付けるため。打ち直しても、探し直すまでは前の言葉で) */
-  const [terms, setTerms] = useState<string[]>([])
+  const [terms, setTerms] = useState<string[]>(restored?.terms ?? [])
   const gen = useRef(0)
   const inputRef = useRef<HTMLInputElement>(null)
-  useEffect(() => inputRef.current?.focus(), [])
+  useEffect(() => {
+    inputRef.current?.focus()
+    // 続きから開いたときは、言葉を選んだ形に(打てばすぐ置き換わる)
+    if (restored) inputRef.current?.select()
+  }, [])
   useEffect(
     () => () => {
       gen.current++
@@ -143,50 +152,85 @@ export default function ThreadSearchDialog(props: {
     if (next.length > 0) props.onSourcesChange(next)
   }
 
-  return (
-    <ManagerDialog title="スレ検索" onClose={props.onClose} wide closeOnBackdrop>
-      <form
-        className="flex items-center gap-2"
-        onSubmit={(e) => {
-          e.preventDefault()
-          void search()
-        }}
+  // ↑↓ で選ぶ行(-1 は選んでいない)。結果・絞り込み・並べ方が変わったら外す
+  const [cursor, setCursor] = useState(-1)
+  useEffect(() => setCursor(-1), [hits, sort, filter])
+  const listRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (cursor >= 0) listRef.current?.querySelector(`[data-row="${cursor}"]`)?.scrollIntoView({ block: 'nearest' })
+  }, [cursor])
+  const open = (h: SearchHit, newTab: boolean) => (h.thread ? props.onOpenThread(h.thread, newTab) : h.url && props.onOpenUrl(h.url, newTab))
+
+  // 閉じるとき(スレを開いて閉じたときも)、結果をとっておく。次に開いたら続きから
+  const snap = useRef<LastSearch>(undefined)
+  snap.current = hits ? { query, hits, sort, filter, terms, errors, scrollTop: listRef.current?.scrollTop ?? 0 } : undefined
+  useEffect(() => {
+    if (restored?.scrollTop && listRef.current) listRef.current.scrollTop = restored.scrollTop
+    return () => {
+      if (snap.current) lastSearch = { ...snap.current, scrollTop: listRef.current?.scrollTop ?? snap.current.scrollTop }
+    }
+  }, [])
+
+  const boxRef = useRef<HTMLDivElement>(null)
+  useFocusTrap(boxRef, props.onClose)
+  const backdrop = useBackdropClose(props.onClose)
+  const sortLabel = SORTS.find(([k]) => k === sort)?.[1] ?? ''
+
+  return createPortal(
+    <div className={`fixed inset-0 z-[9700] bg-black/45 backdrop-blur-[2px] flex justify-center ${isMobile ? '' : 'items-start pt-[8vh] px-6 pb-6'}`} {...backdrop}>
+      <div
+        ref={boxRef}
+        onClick={(e) => e.stopPropagation()}
+        className={`flex flex-col bg-c-surface overflow-hidden ${isMobile ? 'w-full h-full' : 'w-full max-w-3xl max-h-[84vh] rounded-2xl border border-c-border shadow-2xl rise-in'}`}
       >
-        {/* 検索欄(丸い枠。左に虫眼鏡、右に消す) */}
-        <div className="flex-1 min-w-0 flex items-center gap-2 h-11 px-4 rounded-full bg-c-surface2 border border-transparent focus-within:border-c-accent focus-within:bg-c-surface transition-colors">
-          <span className="material-symbols-outlined text-xl text-c-text-muted">search</span>
+        {/* 検索欄(大きく 1 本。右に範囲)。下の線が進み具合 */}
+        <form
+          className="relative flex items-center gap-3 h-16 pl-5 pr-3 border-b border-c-border"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void search()
+          }}
+        >
+          <span className={`material-symbols-outlined text-2xl ${running ? 'text-c-accent animate-pulse' : 'text-c-text-muted'}`}>search</span>
           <input
             ref={inputRef}
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="スレタイで探す(空白で区切ると全部を含む)"
-            className="flex-1 min-w-0 bg-transparent outline-none text-[15px] text-c-text-strong placeholder:text-c-text-muted"
+            onKeyDown={(e) => {
+              if (!shown || shown.length === 0 || e.nativeEvent.isComposing) return
+              if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault()
+                const d = e.key === 'ArrowDown' ? 1 : -1
+                setCursor((c) => Math.max(-1, Math.min(shown.length - 1, c + d)))
+              } else if (e.key === 'Enter' && cursor >= 0 && shown[cursor]) {
+                // 行を選んでいるときの Enter は開く(Ctrl で新しいタブ)
+                e.preventDefault()
+                open(shown[cursor], e.ctrlKey || e.metaKey)
+              }
+            }}
+            placeholder="スレタイで探す"
+            className="flex-1 min-w-0 bg-transparent outline-none text-lg text-c-text-strong placeholder:text-c-text-muted"
             spellCheck={false}
           />
           {query && (
-            <button type="button" onClick={() => setQuery('')} className="text-c-text-muted hover:text-c-text-strong" title="消す">
+            <button type="button" onClick={() => (setQuery(''), inputRef.current?.focus())} className="w-8 h-8 flex items-center justify-center rounded-full text-c-text-muted hover:text-c-text-strong hover:bg-c-surface2" title="消す">
               <span className="material-symbols-outlined text-lg leading-none">close</span>
             </button>
           )}
-        </div>
-        {/* 範囲(どの検索先で探すか) */}
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => setScopeOpen((v) => !v)}
-            className={`h-11 flex items-center gap-1.5 px-4 rounded-full border text-sm transition-colors ${scopeOpen ? 'border-c-accent text-c-accent' : 'border-c-border text-c-text-body hover:border-c-accent'}`}
-            title="検索範囲"
+          <Popover
+            align="right"
+            trigger={(on) => (
+              <span className={`h-9 flex items-center gap-1.5 pl-3 pr-2 rounded-full text-[13px] transition-colors ${on ? 'bg-c-accent/15 text-c-accent' : 'bg-c-surface2 text-c-text-body hover:text-c-text-strong'}`} title="検索範囲">
+                <span className="material-symbols-outlined text-base leading-none">travel_explore</span>
+                <span className="max-w-[12em] truncate">{sourceNames.join('・')}</span>
+                <span className="material-symbols-outlined text-base leading-none opacity-70">expand_more</span>
+              </span>
+            )}
           >
-            <span className="material-symbols-outlined text-lg leading-none">tune</span>
-            <span className="max-w-[12em] truncate">{sourceNames.join('・')}</span>
-            <span className="material-symbols-outlined text-base leading-none">expand_more</span>
-          </button>
-          {scopeOpen && (
-            <>
-              <div className="fixed inset-0 z-10" onClick={() => setScopeOpen(false)} />
-              <div className="absolute right-0 top-full mt-2 z-20 w-80 p-2 rounded-2xl border border-c-border bg-c-surface shadow-xl">
-                <p className="px-3 pt-1 pb-2 text-[11px] font-bold text-c-text-muted">検索範囲</p>
+            {() => (
+              <>
+                <p className="px-3 pt-1 pb-2 text-[11px] font-bold text-c-text-muted">検索範囲(いくつでも)</p>
                 {SEARCH_SOURCES.map((s) => {
                   const on = props.sources.includes(s.id)
                   return (
@@ -199,128 +243,213 @@ export default function ThreadSearchDialog(props: {
                     </button>
                   )
                 })}
-              </div>
-            </>
-          )}
-        </div>
-        <button
-          type="submit"
-          disabled={searchTerms(query).length === 0}
-          className="h-11 px-5 rounded-full font-bold text-sm disabled:opacity-40 transition-opacity"
-          style={{ background: 'var(--c-accent)', color: 'var(--c-accent-text)' }}
-        >
-          探す
-        </button>
-      </form>
+              </>
+            )}
+          </Popover>
+          <div className="absolute left-0 right-0 bottom-[-1px] h-0.5 overflow-hidden">
+            {running && <div className="h-full bg-c-accent transition-[width] duration-300" style={{ width: `${Math.max(4, (progress.done / Math.max(1, progress.total)) * 100)}%` }} />}
+          </div>
+        </form>
 
-      {/* 進み具合(細い帯)と、件数・並び */}
-      <div className="mt-3 h-0.5 rounded bg-c-surface2 overflow-hidden">
-        {running && <div className="h-full bg-c-accent transition-[width] duration-300" style={{ width: `${(progress.done / Math.max(1, progress.total)) * 100}%` }} />}
-      </div>
-      {/* 絞り込みと並べ方の帯(検索欄と一覧の間)。板・レス数の下限で絞り、新しい順・古い順・レス数順に並べる */}
-      {shown && hits && (
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <FilterSelect
-            icon="forum"
-            active={board !== ''}
-            value={board}
-            onChange={(v) => setFilter((f) => ({ ...f, board: v }))}
-            options={[{ value: '', label: `すべての板(${hits.length})` }, ...boards.map((b) => ({ value: b.key, label: `${b.name}・${b.site}(${b.count})` }))]}
-            title="板で絞る"
-          />
-          <FilterSelect
-            icon="chat_bubble"
-            active={filter.minPosts > 0}
-            value={String(filter.minPosts)}
-            onChange={(v) => setFilter((f) => ({ ...f, minPosts: Number(v) }))}
-            options={MIN_POSTS_CHOICES.map((n) => ({ value: String(n), label: n === 0 ? 'レス数: 下限なし' : `${n} レス以上` }))}
-            title="レス数の下限"
-          />
-          {filtered && (
-            <button type="button" onClick={() => setFilter(NO_FILTER)} className="text-xs text-c-link hover:underline">
-              絞り込みを外す
-            </button>
-          )}
-          <span className="flex-1" />
-          <span className="text-xs text-c-text-muted tabular-nums">
-            {running ? '探しています… ' : ''}
-            {filtered ? `${shown.length} / ${hits.length} 件` : `${shown.length} 件`}
-          </span>
-          <div className="flex p-0.5 rounded-full bg-c-surface2">
-            {(
-              [
-                ['new', '新しい順'],
-                ['old', '古い順'],
-                ['posts', 'レス数順'],
-              ] as const
-            ).map(([k, label]) => (
-              <button
-                key={k}
-                type="button"
-                onClick={() => setSort(k)}
-                className={`px-3 py-1 rounded-full text-xs transition-colors ${sort === k ? 'bg-c-surface text-c-text-strong font-bold shadow-sm' : 'text-c-text-muted hover:text-c-text-body'}`}
-              >
-                {label}
+        {/* 絞り込みと並べ方の帯(検索欄と一覧の間) */}
+        {hits && (
+          <div className="flex items-center gap-1.5 px-4 py-2 border-b border-c-border">
+            <MenuChip
+              icon="forum"
+              active={board !== ''}
+              label={board ? (boards.find((b) => b.key === board)?.name ?? '') : '板'}
+              value={board}
+              onPick={(v) => setFilter((f) => ({ ...f, board: v }))}
+              items={[{ value: '', label: 'すべての板', hint: String(hits.length) }, ...boards.map((b) => ({ value: b.key, label: b.name, sub: b.site, hint: String(b.count) }))]}
+            />
+            <MenuChip
+              icon="chat_bubble"
+              active={filter.minPosts > 0}
+              label={filter.minPosts > 0 ? `${filter.minPosts} レス以上` : 'レス数'}
+              value={String(filter.minPosts)}
+              onPick={(v) => setFilter((f) => ({ ...f, minPosts: Number(v) }))}
+              items={MIN_POSTS_CHOICES.map((n) => ({ value: String(n), label: n === 0 ? '下限なし' : `${n} レス以上` }))}
+            />
+            {filtered && (
+              <button type="button" onClick={() => setFilter(NO_FILTER)} className="h-8 px-2 rounded-full text-xs text-c-text-muted hover:text-c-text-strong" title="絞り込みを外す">
+                <span className="material-symbols-outlined text-base leading-none align-middle">filter_alt_off</span>
               </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <div className="mt-2 max-h-[60vh] overflow-y-auto custom-scrollbar -mx-2 px-2">
-        {!shown && (
-          <div className="py-14 flex flex-col items-center gap-2 text-c-text-muted">
-            <span className="material-symbols-outlined text-5xl opacity-40">manage_search</span>
-            <p className="text-sm">{sourceNames.join('・')}から、スレタイで探します</p>
-          </div>
-        )}
-        {shown && shown.length === 0 && !running && (
-          <div className="py-14 flex flex-col items-center gap-2 text-c-text-muted">
-            <span className="material-symbols-outlined text-5xl opacity-40">{filtered ? 'filter_alt_off' : 'search_off'}</span>
-            <p className="text-sm">{filtered ? `絞り込みに合うものがありません(全部で ${hits?.length ?? 0} 件)` : '見つかりませんでした'}</p>
-          </div>
-        )}
-        {shown?.map((h) => (
-          <button
-            key={h.key}
-            type="button"
-            onClick={(e) => (h.thread ? props.onOpenThread(h.thread, e.ctrlKey || e.metaKey) : h.url && props.onOpenUrl(h.url, e.ctrlKey || e.metaKey))}
-            className="group w-full text-left px-3 py-2.5 rounded-xl hover:bg-c-surface2 transition-colors"
-            title="開く(Ctrl で新しいタブ)"
-          >
-            <span className="block text-[15px] font-medium text-c-text-strong leading-snug line-clamp-2">{highlight(h.title, terms)}</span>
-            <span className="mt-1 flex items-center gap-1.5 text-[11px] text-c-text-muted tabular-nums">
-              <span className="px-1.5 py-px rounded-md bg-c-surface2 group-hover:bg-c-surface text-c-text-body font-medium">{h.site}</span>
-              {h.boardName && <span className="truncate">{h.boardName}</span>}
-              {h.postCount !== undefined && <span>・ {h.postCount} レス</span>}
-              {h.createdAt !== undefined && <span>・ {relativeTime(new Date(h.createdAt))}</span>}
+            )}
+            <span className="flex-1" />
+            <span className="text-xs text-c-text-muted tabular-nums mr-1">
+              {running ? '探しています… ' : ''}
+              {filtered ? `${shown?.length ?? 0} / ${hits.length} 件` : `${hits.length} 件`}
             </span>
-          </button>
-        ))}
-        {errors.length > 0 && !running && <p className="mt-3 px-3 text-[11px] text-c-text-muted">取れなかったもの: {errors.join('・')}</p>}
+            <MenuChip
+              icon="swap_vert"
+              active={false}
+              align="right"
+              label={sortLabel}
+              value={sort}
+              onPick={(v) => setSort(v as SearchSort)}
+              items={SORTS.map(([k, label]) => ({ value: k, label }))}
+            />
+          </div>
+        )}
+
+        {/* 結果 */}
+        <div ref={listRef} className={`flex-1 min-h-0 overflow-y-auto custom-scrollbar py-1.5 ${isMobile ? '' : 'min-h-[18rem]'}`}>
+          {!shown && (
+            <div className="py-16 flex flex-col items-center gap-3 text-c-text-muted">
+              <span className="material-symbols-outlined text-5xl opacity-30">manage_search</span>
+              <p className="text-sm">{sourceNames.join('・')}から、スレタイで探します</p>
+              <p className="text-[11px] opacity-80">空白で区切ると、全部を含むものだけ</p>
+            </div>
+          )}
+          {shown && shown.length === 0 && !running && (
+            <div className="py-16 flex flex-col items-center gap-3 text-c-text-muted">
+              <span className="material-symbols-outlined text-5xl opacity-30">{filtered ? 'filter_alt_off' : 'search_off'}</span>
+              <p className="text-sm">{filtered ? `絞り込みに合うものがありません(全部で ${hits?.length ?? 0} 件)` : '見つかりませんでした'}</p>
+            </div>
+          )}
+          {shown?.map((h, i) => (
+            <button
+              key={h.key}
+              data-row={i}
+              type="button"
+              onClick={(e) => open(h, e.ctrlKey || e.metaKey)}
+              onMouseMove={() => cursor !== i && setCursor(i)}
+              className={`group relative w-full text-left px-5 py-2.5 transition-colors ${cursor === i ? 'bg-c-surface2' : ''}`}
+              title="開く(Ctrl で新しいタブ)"
+            >
+              <span className={`absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-c-accent transition-opacity ${cursor === i ? 'opacity-100' : 'opacity-0'}`} />
+              <span className="block text-[15px] text-c-text-strong leading-snug line-clamp-2">{highlight(h.title, terms)}</span>
+              <span className="mt-1 flex items-center gap-2 text-[11px] text-c-text-muted tabular-nums min-w-0">
+                <span className="flex-shrink-0 px-1.5 rounded bg-c-surface3 text-c-text-body font-medium leading-[18px]">{h.site}</span>
+                {h.boardName && <span className="truncate">{h.boardName}</span>}
+                <span className="flex-1" />
+                {h.postCount !== undefined && (
+                  <span className="flex-shrink-0 flex items-center gap-0.5">
+                    <span className="material-symbols-outlined text-[13px] leading-none">chat_bubble</span>
+                    {h.postCount}
+                  </span>
+                )}
+                {h.createdAt !== undefined && <span className="flex-shrink-0 w-16 text-right">{relativeTime(new Date(h.createdAt))}</span>}
+              </span>
+            </button>
+          ))}
+        </div>
+
+        {/* 下の案内 */}
+        {!isMobile && (
+          <div className="flex items-center gap-4 px-5 h-9 border-t border-c-border text-[11px] text-c-text-muted">
+            {errors.length > 0 && !running ? (
+              <span className="truncate" title={errors.join('・')}>
+                取れなかったもの: {errors.join('・')}
+              </span>
+            ) : (
+              <>
+                <span><Kbd>↑</Kbd><Kbd>↓</Kbd> 選ぶ</span>
+                <span><Kbd>Enter</Kbd> 開く</span>
+                <span><Kbd>Ctrl</Kbd>+<Kbd>Enter</Kbd> 新しいタブ</span>
+              </>
+            )}
+            <span className="flex-1" />
+            <span><Kbd>Esc</Kbd> 閉じる</span>
+          </div>
+        )}
       </div>
-    </ManagerDialog>
+    </div>,
+    document.body,
   )
 }
 
-/** 絞り込みの選び先(丸い枠の select。OS の選び方のまま使う)。絞っているときは差し色の枠 */
-function FilterSelect(props: { icon: string; active: boolean; value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; title: string }) {
+const SORTS: [SearchSort, string][] = [
+  ['new', '新しい順'],
+  ['old', '古い順'],
+  ['posts', 'レス数の多い順'],
+]
+
+/** 前の検索(窓を閉じても、アプリを閉じるまでは覚えておく。スレを開いて戻ってきたとき探し直さなくてよいように) */
+interface LastSearch {
+  query: string
+  hits: SearchHit[]
+  sort: SearchSort
+  filter: HitFilter
+  terms: string[]
+  errors: string[]
+  scrollTop: number
+}
+let lastSearch: LastSearch | undefined
+
+function Kbd(props: { children: ReactNode }) {
+  return <kbd className="inline-block min-w-[18px] px-1 mx-px rounded border border-c-border bg-c-surface2 text-center font-sans text-[10px] leading-[16px]">{props.children}</kbd>
+}
+
+/** 押すと下に小窓を出すボタン(外を押すと閉じる) */
+function Popover(props: { trigger: (open: boolean) => ReactNode; children: (close: () => void) => ReactNode; align?: 'left' | 'right'; width?: string }) {
+  const [open, setOpen] = useState(false)
   return (
-    <label
-      title={props.title}
-      className={`relative flex items-center gap-1 h-8 pl-2.5 pr-1 rounded-full border text-xs transition-colors ${
-        props.active ? 'border-c-accent text-c-accent bg-c-surface2' : 'border-c-border text-c-text-body hover:bg-c-surface2'
-      }`}
+    <div className="relative">
+      <button type="button" onClick={() => setOpen((v) => !v)} className="block">
+        {props.trigger(open)}
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
+          <div
+            className={`absolute top-full mt-1.5 z-20 ${props.width ?? 'w-80'} max-h-[50vh] overflow-y-auto custom-scrollbar p-1.5 rounded-2xl border border-c-border bg-c-surface shadow-xl rise-in ${props.align === 'right' ? 'right-0' : 'left-0'}`}
+          >
+            {props.children(() => setOpen(false))}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+/** 1 つ選ぶ丸いボタン(絞り込み・並べ方)。選んでいるものに印。絞っているときは差し色 */
+function MenuChip(props: {
+  icon: string
+  label: string
+  active: boolean
+  value: string
+  onPick: (v: string) => void
+  items: { value: string; label: string; sub?: string; hint?: string }[]
+  align?: 'left' | 'right'
+}) {
+  return (
+    <Popover
+      align={props.align}
+      width="w-64"
+      trigger={(on) => (
+        <span
+          className={`h-8 flex items-center gap-1 pl-2.5 pr-1.5 rounded-full text-xs transition-colors ${
+            props.active ? 'bg-c-accent/15 text-c-accent font-medium' : on ? 'bg-c-surface2 text-c-text-strong' : 'text-c-text-body hover:bg-c-surface2'
+          }`}
+        >
+          <span className="material-symbols-outlined text-[16px] leading-none">{props.icon}</span>
+          <span className="max-w-[12em] truncate">{props.label}</span>
+          <span className="material-symbols-outlined text-[16px] leading-none opacity-60">expand_more</span>
+        </span>
+      )}
     >
-      <span className="material-symbols-outlined text-base leading-none">{props.icon}</span>
-      <select value={props.value} onChange={(e) => props.onChange(e.target.value)} className="max-w-[14rem] bg-transparent outline-none cursor-pointer pr-1 text-inherit">
-        {props.options.map((o) => (
-          <option key={o.value} value={o.value} className="text-c-text-body bg-c-surface">
-            {o.label}
-          </option>
-        ))}
-      </select>
-    </label>
+      {(close) =>
+        props.items.map((it) => {
+          const on = it.value === props.value
+          return (
+            <button
+              key={it.value}
+              type="button"
+              onClick={() => (props.onPick(it.value), close())}
+              className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-left text-sm hover:bg-c-surface2 ${on ? 'text-c-accent font-medium' : 'text-c-text-body'}`}
+            >
+              <span className={`material-symbols-outlined text-base leading-none ${on ? '' : 'invisible'}`}>check</span>
+              <span className="flex-1 min-w-0 truncate">
+                {it.label}
+                {it.sub && <span className="ml-1.5 text-[11px] text-c-text-muted">{it.sub}</span>}
+              </span>
+              {it.hint && <span className="text-[11px] text-c-text-muted tabular-nums">{it.hint}</span>}
+            </button>
+          )
+        })
+      }
+    </Popover>
   )
 }
 

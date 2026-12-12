@@ -67,6 +67,8 @@ describe('dat 落ちしたスレの過去ログ', () => {
       'https://mi.5ch.io/news4vip/oyster/1792/1792148654.dat',
       'https://mi.5ch.io/news4vip/kako/1792/17921/1792148654.dat.gz',
       'https://mi.5ch.io/news4vip/kako/1792/17921/1792148654.dat',
+      // 最後に、過去ログの閲覧のページ(5ch は古いスレの dat を置かなくなった)
+      'https://kako.5ch.io/test/read.cgi/news4vip/1792148654/',
     ])
   })
 
@@ -76,6 +78,17 @@ describe('dat 落ちしたスレの過去ログ', () => {
     const r = await twoChConnector.fetchPosts(thread('https://bbs.eddibb.cc/liveedge/'), c, ctx)
     expect(r).toMatchObject({ status: 'archived', posts: [] })
     expect(r.cursor).toBe(c)
+  })
+})
+
+describe('5ch の過去ログの閲覧のページ(kako.5ch.io)', () => {
+  it('dat がどこにもなければ、閲覧のページの HTML から読む', async () => {
+    const page = 'https://kako.5ch.io/test/read.cgi/news4vip/1792148654/'
+    const html = '<title>閲覧のスレ</title><div id="1" data-date="1" class="clear post"><span class="postusername"><b>名無し</b></span><time class="date">2019/10/15(火) 00:01:00.985</time> <button type="button" class="uid">ID:abc</button><div class="post-content" itemprop="text">一つ目</div></div>'
+    const { ctx } = fake({ [page]: { status: 200, body: new TextEncoder().encode(html) } })
+    const r = await twoChConnector.fetchPosts(thread('https://mi.5ch.io/news4vip/'), null, ctx)
+    expect(r).toMatchObject({ status: 'updated', archived: true, title: '閲覧のスレ', cursor: { kako: true, postCount: 1 } })
+    expect(r.posts.map((p) => p.body)).toEqual(['一つ目'])
   })
 })
 

@@ -288,3 +288,20 @@ describe('dat のリダイレクト', () => {
     expect(datMovedTo(u, 308, '/livejupiter/kako/1.html')).toBeUndefined()
   })
 })
+
+describe('5ch の過去ログの閲覧のページ(kako.5ch.io)を dat の形に', () => {
+  it('名前・日付・ID・本文(リンクは文字だけ)を読み、抜けた番号はあぼーんで埋める', async () => {
+    const { kakoHtmlToDat } = await import('../src/twoch/parse')
+    const html =
+      '<html><head><title>テストのスレ</title></head><body>' +
+      '<div id="1" data-date="1" class="clear post"><div class="post-header"><span class="postusername"><meta itemprop="name" content="x"><b>名無し</b></span> <span class="post-meta"><time class="date" datetime="x">2019/10/15(火) 00:01:00.985</time> <button type="button" class="uid" disabled="">ID:abc<span class="uid-count"> [2]</span></button></span></div><div class="post-content" itemprop="text"> <a class="image" href="http://jump.5ch.io/?https://i.imgur.com/x.png">https://i.imgur.com/x.png</a> <br> <a href="../test/read.cgi/v/1/3" class="reply_link">&gt;&gt;3</a>名前 </div></div>' +
+      '<div id="3" data-date="2" class="clear post"><div class="post-header"><span class="postusername"><a href="mailto:sage"><b>名無し</b></a></span><time class="date">2019/10/15(火) 00:02:00.000</time> <button type="button" class="uid">ID:def</button></div><div class="post-content" itemprop="text">はい</div></div>' +
+      '</body></html>'
+    expect(kakoHtmlToDat(html)).toBe(
+      '名無し<><>2019/10/15(火) 00:01:00.985 ID:abc<>https://i.imgur.com/x.png <br> &gt;&gt;3名前<>テストのスレ\n' +
+        'あぼーん<>あぼーん<>あぼーん<>あぼーん<>\n' +
+        '名無し<>sage<>2019/10/15(火) 00:02:00.000 ID:def<>はい<>\n',
+    )
+    expect(kakoHtmlToDat('<html>なにもない</html>')).toBe('')
+  })
+})

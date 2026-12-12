@@ -1,0 +1,39 @@
+# Mac 版の試しのビルド。Actions の画面から手で走らせる(タグの push では走らせない。リリースの下書きにも置かない)。
+# Apple Silicon と Intel の両方で動く 1 本(universal)の .dmg を作り、成果物(Artifacts)として残す。
+# Apple の署名・公証はしていないので、初めて開くときは「開発元を確認できません」と出る(システム設定 → プライバシーとセキュリティ から許可する)。
+# 分かっている足りないもの: 同期の鍵の保管(sync_key.rs は Windows・Linux の分だけ)。Mac では同期が使えない
+name: macos (試し)
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      # Rust の版は rust-toolchain.toml に固定してある。universal は両方の CPU の分を作って 1 本にまとめる
+      - run: rustup show
+      - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+      - run: npm ci
+      # 自動更新の入れ物(.app.tar.gz)も作るので、署名の鍵を渡す(Windows・Linux と同じ鍵)
+      - run: npm run build -- --target universal-apple-darwin --bundles dmg
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+          OBB_GOOGLE_CLIENT_ID: ${{ secrets.OBB_GOOGLE_CLIENT_ID }}
+          OBB_GOOGLE_CLIENT_SECRET: ${{ secrets.OBB_GOOGLE_CLIENT_SECRET }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OBB-macos
+          if-no-files-found: error
+          path: apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { OpenRow, Toggle } from '../SettingParts'
 import { broadcast } from '../../host/crossWindow'
@@ -57,7 +57,84 @@ export function AboutTab({ settings: s, update }: Pick<SettingsProps, 'settings'
           DB の形が変わる版に上げたとき、上げる前の DB の写しを自動で置きます(新しいものから 3 つ)。困ったときは、設定 → バックアップ の「バックアップから戻す」で、ここのファイルを選んで戻せます
         </p>
       </Section>
+      <DisplayCheck />
     </>
+  )
+}
+
+/** 表示の確かめの見本(指定の仕方を変えた文字・アイコン)。指定の大きさと、実際に描かれた大きさを並べる */
+const DISPLAY_SAMPLES: { label: string; className: string; want: string; icon?: boolean }[] = [
+  { label: 'px で 15px(左のメニューの大項目)', className: 'text-[15px] font-semibold', want: '15px' },
+  { label: 'px で 13px(履歴のスレタイ)', className: 'text-[13px]', want: '13px' },
+  { label: '基準の 0.875 倍(左のメニューの板名・text-sm)', className: 'text-sm', want: '基準×0.875' },
+  { label: '基準の大きさ(text-base)', className: 'text-base', want: '基準' },
+  { label: 'アイコン 24px(text-2xl)', className: 'material-symbols-outlined text-2xl', want: '24px', icon: true },
+]
+
+/**
+ * 表示の確かめ(このアプリについての一番下)。Linux の WebKitGTK などで、余白・文字・アイコンの大きさが Windows と違って見えるときに、
+ * どの指定がずれるのかを見るためのもの。画面の拡大率・基準の文字の大きさ・WebView を出し、見本ごとに実際に描かれた字の大きさと高さを測って並べる
+ */
+function DisplayCheck() {
+  const [open, setOpen] = useState(false)
+  const refs = useRef<(HTMLSpanElement | null)[]>([])
+  const [measured, setMeasured] = useState<{ size: string; height: number; family: string }[]>([])
+  useEffect(() => {
+    if (!open) return
+    // 書体を読み終えてから測る(読み込み前の代わりの書体で測らないように)
+    void document.fonts.ready.then(() =>
+      setMeasured(
+        refs.current.map((el) => {
+          if (!el) return { size: '-', height: 0, family: '-' }
+          const cs = getComputedStyle(el)
+          return { size: cs.fontSize, height: Math.round(el.getBoundingClientRect().height * 10) / 10, family: cs.fontFamily.split(',')[0] }
+        }),
+      ),
+    )
+  }, [open])
+  const rootSize = typeof document !== 'undefined' ? getComputedStyle(document.documentElement).fontSize : '-'
+  const fontLoaded = typeof document !== 'undefined' ? document.fonts.check('16px "Noto Sans JP Variable"') : false
+  return (
+    <Section title="表示の確かめ" note="余白・文字・アイコンの大きさが崩れて見えるときに、どこがずれているかを調べるためのものです。開いた画面を撮って送ってください">
+      {!open ? (
+        <button type="button" className={BTN_PRIMARY} onClick={() => setOpen(true)}>
+          表示の値を出す
+        </button>
+      ) : (
+        <div className="text-xs text-c-text-body">
+          <table className="w-full mb-3 tabular-nums">
+            <tbody>
+              {[
+                ['画面の拡大率(devicePixelRatio)', String(window.devicePixelRatio)],
+                ['窓の大きさ(CSS の px)', `${window.innerWidth} × ${window.innerHeight}`],
+                ['基準の文字の大きさ(html の font-size)', rootSize],
+                ['本文の書体(Noto Sans JP Variable)', fontLoaded ? '読めている' : '読めていない(代わりの書体)'],
+                ['WebView', navigator.userAgent],
+              ].map(([k, v]) => (
+                <tr key={k} className="border-b border-c-border align-top">
+                  <td className="py-1 pr-3 text-c-text-muted whitespace-nowrap">{k}</td>
+                  <td className="py-1 break-all font-mono">{v}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="flex flex-col gap-2">
+            {DISPLAY_SAMPLES.map((x, i) => (
+              <div key={x.label} className="flex items-center gap-3 border-b border-c-border pb-2">
+                <span ref={(el) => void (refs.current[i] = el)} className={`${x.className} text-c-text-strong leading-none`}>
+                  {x.icon ? 'star' : 'あAa板'}
+                </span>
+                <span className="flex-1 text-c-text-muted">{x.label}</span>
+                <span className="font-mono tabular-nums whitespace-nowrap">
+                  指定 {x.want} → 字 {measured[i]?.size ?? '…'}・高さ {measured[i]?.height ?? '…'}px
+                </span>
+              </div>
+            ))}
+          </div>
+          <p className="mt-2 text-c-text-muted">書体(先頭): {measured[0]?.family ?? '…'}</p>
+        </div>
+      )}
+    </Section>
   )
 }
 

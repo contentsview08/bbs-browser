@@ -70,7 +70,7 @@ import type { ScrollPosition } from './components/ThreadView'
 import { openLogStore } from './host/logStore'
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { broadcast, canOpenToolWindow, onBroadcast, openToolWindow, serveMain, REPLY_CONTEXT_EVENT, REPLY_INSERT_EVENT, REPLY_POPUP_EVENT, type ReplyContext } from './host/crossWindow'
-import { tauriContext as ctx } from './host/tauriContext'
+import { setBoardLookup, tauriContext as ctx } from './host/tauriContext'
 import { lazyComponent } from './utils/lazyComponent'
 import { favoriteChange, favoriteKey, isFavoriteIn } from './utils/favoriteBoards'
 import { isMobile } from './utils/platform'
@@ -614,6 +614,8 @@ export default function App() {
       void reloadRecent(s)
       const [list, favs, favThreadList, folderList] = await Promise.all([s.listSites(), s.listFavorites(), s.listFavoriteThreads(), s.listFolders()])
       setStore(s)
+      // 5ch の板のサーバーを、itest に聞かずに手元の板の一覧から探せるように
+      setBoardLookup((dir) => s.boardUrlsByDir(dir))
       setSites(list)
       setFavorites(favs)
       setFolders(folderList)

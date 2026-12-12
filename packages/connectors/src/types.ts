@@ -41,6 +41,11 @@ export interface ConnectorContext {
     post(url: string, body: string | Uint8Array, opts?: HttpRequestOptions): Promise<HttpResponse>
   }
   decode(bytes: Uint8Array, encoding: Encoding): string
+  /**
+   * 手元の板の一覧(BBS メニューから取ったもの・お気に入り)のうち、板の名前(URL の最後の部分)が dir の板の URL。
+   * 5ch の板の本当のサーバーを、itest に聞かずに手元で分かるときに使う(itest は 1 秒ほどかかる)。なければ聞く
+   */
+  boardUrlsByDir?(dir: string): Promise<string[]>
 }
 
 /** 板一覧を取るための入口。2ch 互換なら bbsmenu の URL */

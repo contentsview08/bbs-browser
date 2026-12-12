@@ -85,9 +85,7 @@ class KakoTest {
             listOf(
                 "https://mi.5ch.io/news4vip/dat/1792148654.dat",
                 "https://mi.5ch.io/news4vip/oyster/1792/1792148654.dat",
-                "https://mi.5ch.io/news4vip/kako/1792/17921/1792148654.dat.gz",
-                "https://mi.5ch.io/news4vip/kako/1792/17921/1792148654.dat",
-                // 最後に、過去ログの閲覧のページ(5ch は古いスレの dat を置かなくなった)
+                // 5ch の板のサーバーの kako はもう置かれていないので試さない。最後に、過去ログの閲覧のページ
                 "https://kako.5ch.io/test/read.cgi/news4vip/1792148654/",
             ),
             sent,

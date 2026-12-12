@@ -95,7 +95,14 @@ function get(url: string, opts?: HttpRequestOptions): Promise<HttpResponse> {
   return res
 }
 
+/** 手元の板の一覧から板の URL を探す口(DB を開いたら App が入れる) */
+let boardLookup: ((dir: string) => Promise<string[]>) | undefined
+export const setBoardLookup = (fn: (dir: string) => Promise<string[]>) => {
+  boardLookup = fn
+}
+
 export const tauriContext: ConnectorContext = {
+  boardUrlsByDir: (dir) => boardLookup?.(dir) ?? Promise.resolve([]),
   decode: (bytes, encoding) => new TextDecoder(encoding).decode(bytes),
   http: {
     get,

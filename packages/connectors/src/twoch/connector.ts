@@ -54,7 +54,10 @@ export function to5chIo(url: string): string {
 export function kakoDatUrls(boardUrl: string, key: string): string[] {
   const base = to5chIo(boardUrl).replace(/\/?$/, '/')
   const out: string[] = []
-  if (/(?:^|\.)(?:5ch\.io|5ch\.net|bbspink\.com)$/.test(new URL(base).hostname)) out.push(`${base}oyster/${key.slice(0, 4)}/${key}.dat`)
+  const host = new URL(base).hostname
+  if (/(?:^|\.)(?:5ch\.io|5ch\.net|bbspink\.com)$/.test(host)) out.push(`${base}oyster/${key.slice(0, 4)}/${key}.dat`)
+  // 5ch の板のサーバーの kako(古い過去ログ倉庫)は、もう置かれていない(2026-12 に確かめた)。試さずに、過去ログの閲覧のページ(kako.5ch.io)へ進む
+  if (/(?:^|\.)5ch\.(?:io|net)$/.test(host)) return out
   const dir = /^\d{10}$/.test(key) ? `${key.slice(0, 4)}/${key.slice(0, 5)}/` : /^\d{9}$/.test(key) ? `${key.slice(0, 3)}/` : undefined
   if (dir) out.push(`${base}kako/${dir}${key}.dat.gz`, `${base}kako/${dir}${key}.dat`)
   return out
@@ -348,7 +351,32 @@ export function routeTwoChUrl(rawUrl: string): TwoChRoute | null {
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /** itest の板のページから、その板のあるサーバー(mercury.bbspink.com など)を探す */
+/** 分かった板のサーバー(ドメイン/板 → サーバー)。itest に何度も聞かない */
+const serverCache = new Map<string, string>()
+
 async function serverOf(domain: string, board: string, ctx: ConnectorContext): Promise<string> {
+  const key = `${domain}/${board}`
+  const cached = serverCache.get(key)
+  if (cached) return cached
+  // 手元の板の一覧にあれば、そのサーバー(itest に聞くと 1 秒ほどかかる)
+  const known = (await ctx.boardUrlsByDir?.(board).catch(() => [] as string[])) ?? []
+  for (const u of known) {
+    try {
+      const h = new URL(u).hostname
+      if (h.endsWith(`.${domain}`) && !h.startsWith('itest.') && !h.startsWith('kako.')) {
+        serverCache.set(key, h)
+        return h
+      }
+    } catch {
+      // 読めない URL は飛ばす
+    }
+  }
+  const host = await serverOfItest(domain, board, ctx)
+  serverCache.set(key, host)
+  return host
+}
+
+async function serverOfItest(domain: string, board: string, ctx: ConnectorContext): Promise<string> {
   const page = `https://itest.${domain}/subback/${board}`
   const res = await ctx.http.get(page)
   ensureOk(res, page)

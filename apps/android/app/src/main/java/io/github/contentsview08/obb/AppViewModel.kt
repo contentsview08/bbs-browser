@@ -2271,7 +2271,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         when (val r = UrlRoute.parse(u) ?: return false) {
             is UrlRoute.Itest -> viewModelScope.launch {
                 // サーバー名が URL にないときは、itest の板のページから探す。分からなければブラウザで開く
-                runCatching { TwoCh.itestServer(r.domain, r.board) }.onSuccess { openUrl(r.realUrl(it)) }.onFailure {
+                runCatching { TwoCh.itestServer(r.domain, r.board, db.boardUrlsByDir(r.board)) }.onSuccess { openUrl(r.realUrl(it)) }.onFailure {
                     toast = "アプリでは開けないので、ブラウザで開きます"
                     openInOs(u)
                 }

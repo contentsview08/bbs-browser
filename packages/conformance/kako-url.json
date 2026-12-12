@@ -1,18 +1,14 @@
 [
-  {"name": "5ch は oyster を先に、次に kako の dat.gz・dat", "input": {"boardUrl": "https://mi.5ch.io/news4vip/", "key": "1792148654"}, "expected": [
-    "https://mi.5ch.io/news4vip/oyster/1792/1792148654.dat",
-    "https://mi.5ch.io/news4vip/kako/1792/17921/1792148654.dat.gz",
-    "https://mi.5ch.io/news4vip/kako/1792/17921/1792148654.dat"
+  {"name": "5ch は oyster だけ(板のサーバーの kako はもう置かれていない。なければ過去ログの閲覧のページ kako.5ch.io の HTML)", "input": {"boardUrl": "https://mi.5ch.io/news4vip/", "key": "1792148654"}, "expected": [
+    "https://mi.5ch.io/news4vip/oyster/1792/1792148654.dat"
   ]},
   {"name": "bbspink も oyster を先に", "input": {"boardUrl": "https://mercury.bbspink.com/avideo/", "key": "1788606033"}, "expected": [
     "https://mercury.bbspink.com/avideo/oyster/1788/1788606033.dat",
     "https://mercury.bbspink.com/avideo/kako/1788/17886/1788606033.dat.gz",
     "https://mercury.bbspink.com/avideo/kako/1788/17886/1788606033.dat"
   ]},
-  {"name": "5ch の 9 桁のキーは oyster と kako の頭 3 桁", "input": {"boardUrl": "https://mi.5ch.io/news4vip/", "key": "999999999"}, "expected": [
-    "https://mi.5ch.io/news4vip/oyster/9999/999999999.dat",
-    "https://mi.5ch.io/news4vip/kako/999/999999999.dat.gz",
-    "https://mi.5ch.io/news4vip/kako/999/999999999.dat"
+  {"name": "5ch の 9 桁のキーも oyster だけ", "input": {"boardUrl": "https://mi.5ch.io/news4vip/", "key": "999999999"}, "expected": [
+    "https://mi.5ch.io/news4vip/oyster/9999/999999999.dat"
   ]},
   {"name": "エッヂ(10 桁)は kako の dat.gz → dat", "input": {"boardUrl": "https://bbs.eddibb.cc/liveedge/", "key": "1791883114"}, "expected": [
     "https://bbs.eddibb.cc/liveedge/kako/1791/17918/1791883114.dat.gz",

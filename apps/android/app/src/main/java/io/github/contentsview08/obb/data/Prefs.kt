@@ -159,6 +159,23 @@ class Prefs(context: Context) {
         FullBackup.applyPending(context)
     }
     private val sp = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+
+    /**
+     * 外部の検索の窓(過去ログなど)で最後に見ていたページ。鍵は「検索先の id + 空白 + 板の URL」。この端末だけ(同期しない)。
+     * ︙ の「過去ログを探す」を言葉なしで開いたときに開き直す(PC の utils/searchPageMemory.ts と同じ)
+     */
+    fun searchPage(key: String): String? = runCatching { org.json.JSONObject(sp.getString("searchPageMemory", null) ?: "{}").optString(key).ifEmpty { null } }.getOrNull()
+
+    fun rememberSearchPage(key: String, url: String) {
+        val o = runCatching { org.json.JSONObject(sp.getString("searchPageMemory", null) ?: "{}") }.getOrElse { org.json.JSONObject() }
+        if (o.optString(key) == url) return
+        o.remove(key)
+        o.put(key, url)
+        // 50 まで(古いものから捨てる。JSONObject は入れた順を保つ)
+        val keys = o.keys().asSequence().toList()
+        for (k in keys.take(maxOf(0, keys.size - 50))) o.remove(k)
+        sp.edit().putString("searchPageMemory", o.toString()).apply()
+    }
     /** 小数の設定の名前。バックアップの 1.0 は JSON で 1 になるので、戻すときの型をこれで決める */
     private val floatKeys = HashSet<String>()
     /** いまある設定の名前。バックアップにはこれだけを入れ、これだけを戻す */

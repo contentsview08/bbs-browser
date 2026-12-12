@@ -67,6 +67,21 @@ object Services {
     /** この板のスレの過去ログを探せるもの(読めないスレの画面に出す) */
     fun archiveFor(boardUrl: String?): List<SearchService> = searchFor(boardUrl).filter { it.archive }
 
+    /**
+     * 覚えておいた URL が、この検索先の、この板の検索のページか(PC の isSearchPageOf と同じ)。
+     * 同じサイト(scheme + host + port)で、検索の URL の形が板を持つなら(kakolog.info の board)、同じ板のもの
+     */
+    fun isSearchPageOf(service: SearchService, url: String, boardUrl: String): Boolean = runCatching {
+        val u = java.net.URI(url)
+        val t = java.net.URI(service.searchUrl("x", boardUrl))
+        if (u.scheme != t.scheme || u.host != t.host || u.port != t.port) return@runCatching false
+        val board = queryParam(t.rawQuery, "board") ?: return@runCatching true
+        queryParam(u.rawQuery, "board") == board
+    }.getOrDefault(false)
+
+    private fun queryParam(raw: String?, name: String): String? =
+        raw?.split('&')?.map { it.split('=', limit = 2) }?.firstOrNull { it[0] == name }?.let { java.net.URLDecoder.decode(it.getOrElse(1) { "" }, "UTF-8") }
+
     /** 5ch 全体のスレタイ検索の 1 件(ff5ch の RSS から。PC 版の Ff5chHit と同じ) */
     data class Ff5chHit(val url: String, val title: String, val postCount: Int? = null, val createdAt: Long? = null, val boardName: String? = null)
 

@@ -465,7 +465,7 @@ fun ThreadListScreen(vm: AppViewModel, page: Page.Threads, modifier: Modifier = 
                                     when (svc.open) {
                                         // 5ch 全体(ff5ch)はアプリのスレ検索の画面で、5ch 全板を広げて探す
                                         io.github.contentsview08.obb.bbs.Services.Open.SEARCH -> vm.openThreadSearch(query.trim())
-                                        io.github.contentsview08.obb.bbs.Services.Open.CAPTURE -> vm.openCapture(u)
+                                        io.github.contentsview08.obb.bbs.Services.Open.CAPTURE -> vm.openCapture(u, svc to page.board.url)
                                         else -> openExternal(listContext, u, false)
                                     }
                                 }
@@ -653,7 +653,7 @@ fun ThreadListScreen(vm: AppViewModel, page: Page.Threads, modifier: Modifier = 
                     MenuItem("スレッド検索", Icons.Filled.Search) { searching = true; bars.show() },
                 ) + io.github.contentsview08.obb.bbs.Services.archiveFor(page.board.url).take(1).map { svc ->
                     // 過去ログを探せる板(5ch: kakolog.info・エッヂの liveedge)だけ。スレッド検索に言葉があれば、それで探す
-                    MenuItem(svc.label, Icons.Filled.History) { vm.openCapture(svc.searchUrl(query.trim(), page.board.url)) }
+                    MenuItem(svc.label, Icons.Filled.History) { vm.openSearchService(svc, query.trim(), page.board.url) }
                 } + listOf(
                     styleMenuItem { styleSheet = true },
                     MenuItem("先頭へ", Icons.Filled.VerticalAlignTop) { scope.launch { listState.scrollToItem(0); bars.show() } },

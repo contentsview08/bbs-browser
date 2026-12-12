@@ -101,6 +101,22 @@ export const kakologSearch: SearchService = {
 
 export const SEARCH_SERVICES: SearchService[] = [ff5chSearch, kakologSearch, edgeArchiveSearch]
 
+/**
+ * 覚えておいた URL が、この検索先の、この板の検索のページか(最後に見ていた検索のページを開き直してよいか)。
+ * 同じサイト(origin)で、検索の URL の形が板を持つなら(kakolog.info の board)、同じ板のもの。サイトのドメインが変わっていたら使わない
+ */
+export function isSearchPageOf(service: SearchService, url: string, boardUrl: string): boolean {
+  try {
+    const u = new URL(url)
+    const t = new URL(service.searchUrl('x', boardUrl))
+    if (u.origin !== t.origin) return false
+    const board = t.searchParams.get('board')
+    return board === null || u.searchParams.get('board') === board
+  } catch {
+    return false
+  }
+}
+
 /** この板で使えるスレタイの検索 */
 export function searchServicesFor(boardUrl: string | undefined): SearchService[] {
   return boardUrl ? SEARCH_SERVICES.filter((s) => s.appliesTo(boardUrl)) : []

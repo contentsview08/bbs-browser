@@ -15,6 +15,8 @@ export default function LinkPanelFrame(props: {
   capture?: boolean
   /** current は、そのとき窓で開いていたページ(戻るで、検索の窓をそのページで開き直すため) */
   onLeave?: (url: string, current: string) => void
+  /** 窓の中で開いているページが変わった(最後に見ていた検索のページを覚えるため) */
+  onCurrentChange?: (url: string) => void
 }) {
   const inner = useRef<HTMLDivElement>(null)
   const [current, setCurrent] = useState(props.url)
@@ -61,6 +63,9 @@ export default function LinkPanelFrame(props: {
     const t = setInterval(() => void linkPanelUrl().then((u) => u && setCurrent(u), () => undefined), 1000)
     return () => clearInterval(t)
   }, [])
+  const changeRef = useRef(props.onCurrentChange)
+  changeRef.current = props.onCurrentChange
+  useEffect(() => changeRef.current?.(current), [current])
   // 検索の窓: 外へのリンクを押されたら知らせを受ける
   const leaveRef = useRef(props.onLeave)
   const currentRef = useRef(current)

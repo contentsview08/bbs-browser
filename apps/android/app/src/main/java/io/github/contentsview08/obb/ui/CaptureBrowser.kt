@@ -78,7 +78,7 @@ fun CaptureBrowser(vm: AppViewModel, page: Page.Capture, live: Boolean) {
                         }
 
                         override fun onPageFinished(view: WebView, u: String) {
-                            page.current = u
+                            page.current = u; vm.rememberCapturePage(page, u)
                             page.title = view.title.orEmpty()
                             view.evaluateJavascript(CAPTURE_SCRIPT, null)
                         }

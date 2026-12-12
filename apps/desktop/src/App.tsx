@@ -3005,10 +3005,10 @@ export default function App() {
       const next = nextUnreadRef.current
       if (next) void openThread(next.thread)
     }),
-    searchArchive: useEvent((serviceId: string, title: string) => {
+    searchArchive: useEvent((serviceId: string, title: string, boardUrl: string) => {
       const x = SEARCH_SERVICES.find((s) => s.id === serviceId)
       if (!x) return
-      const url = x.searchUrl(title)
+      const url = x.searchUrl(title, boardUrl)
       if (x.open === 'capture') setLinkPanel({ url, capture: true })
       else void openUrl(url)
     }),
@@ -3481,7 +3481,11 @@ export default function App() {
             id: x.id,
             label: x.label,
             source: x.source,
-            onSearch: (q: string) => (x.open === 'capture' ? setLinkPanel({ url: x.searchUrl(q), capture: true }) : void openUrl(x.searchUrl(q))),
+            onSearch: (q: string) => {
+              const u = x.searchUrl(q, board!.url)
+              if (x.open === 'capture') setLinkPanel({ url: u, capture: true })
+              else void openUrl(u)
+            },
           }))}
           boardUrl={!history ? board?.url : undefined}
           onOpenExternal={(url) => void openUrl(url)}

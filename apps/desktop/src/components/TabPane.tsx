@@ -76,7 +76,7 @@ export interface TabEvents {
   /** 次スレの候補を探す。スレタイはログのもの(URL から開いたスレは一覧のスレタイが空のため) */
   findNext: (t: ThreadSummary, title: string) => Promise<NextThreadCandidate[]>
   /** 過去ログを探す(連携。読めないスレの画面の「過去ログで探す」から。スレタイで検索の窓を開く) */
-  searchArchive: (serviceId: string, title: string) => void
+  searchArchive: (serviceId: string, title: string, boardUrl: string) => void
   openThread: (t: ThreadSummary) => void
   /** いまのスレ一覧で、次に未読のあるスレを開く */
   openNextUnread: () => void
@@ -206,7 +206,7 @@ function TabPane({
   const onFindNext = useCallback(() => ev.findNext(thread, title), [ev, thread, title])
   // 読めないスレの画面に出す「過去ログで探す」(この板で過去ログを探せる連携だけ)
   const archiveSearch = useMemo(
-    () => archiveServicesFor(thread.boardUrl).map((x) => ({ id: x.id, label: x.label, source: x.source, onSearch: () => ev.searchArchive(x.id, title) })),
+    () => archiveServicesFor(thread.boardUrl).map((x) => ({ id: x.id, label: x.label, source: x.source, onSearch: () => ev.searchArchive(x.id, title, thread.boardUrl) })),
     [ev, thread.boardUrl, title],
   )
   const onOpenBoard = useCallback(() => ev.openBoardOf(thread), [ev, thread])

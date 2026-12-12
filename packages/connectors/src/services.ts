@@ -9,14 +9,14 @@ export type ServiceOpen = 'browser' | 'capture'
 /** スレタイの検索(板の中のスレッド検索の最後に「〇〇で探す」として並べる) */
 export interface SearchService {
   id: string
-  /** 行に出す名前(「5ch 全体で探す」) */
+  /** 行に出す名前(「5ch 全体で探す」)。「「〇〇」を〜」「このスレを〜」に続ける */
   label: string
   /** 出どころの名前(小さく添える。「ff5ch」) */
   source: string
   /** この板で使えるか */
   appliesTo: (boardUrl: string) => boolean
-  /** 言葉から、検索の結果のページの URL */
-  searchUrl: (query: string) => string
+  /** 言葉(と、いまの板の URL)から、検索の結果のページの URL */
+  searchUrl: (query: string, boardUrl: string) => string
   open: ServiceOpen
   /** 過去ログを探せる(読めないスレ(dat 落ちで過去ログもない・404)の画面に「過去ログで探す」として、スレタイで出す) */
   archive?: boolean
@@ -65,7 +65,37 @@ export const edgeArchiveSearch: SearchService = {
   archive: true,
 }
 
-export const SEARCH_SERVICES: SearchService[] = [ff5chSearch, edgeArchiveSearch]
+/** 5ch の板の名前(URL の板の部分。スレの URL なら read.cgi の次) */
+export function boardDirOf(url: string): string | undefined {
+  try {
+    const parts = new URL(url).pathname.split('/').filter(Boolean)
+    const i = parts.indexOf('read.cgi')
+    return (i >= 0 ? parts[i + 1] : parts[0]) || undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * kakolog.info: 5ch の過去ログの検索。板を指定して探せる(board=板の名前)ので、開いている板の過去ログを探す。
+ * 結果のスレのリンクは 5ch のスレへの外部リンク。robots.txt が /search の自動の読み取りを断っているので、検索の窓で本人が開いて見るだけにする
+ */
+export const kakologSearch: SearchService = {
+  id: 'kakolog',
+  label: 'この板の過去ログで探す',
+  source: 'kakolog.info',
+  appliesTo: (url) => is5ch(url) && boardDirOf(url) !== undefined,
+  searchUrl: (q, boardUrl) => {
+    const params = new URLSearchParams({ q: q.trim() })
+    const board = boardDirOf(boardUrl)
+    if (board) params.set('board', board)
+    return `https://kakolog.info/search?${params.toString()}`
+  },
+  open: 'capture',
+  archive: true,
+}
+
+export const SEARCH_SERVICES: SearchService[] = [ff5chSearch, kakologSearch, edgeArchiveSearch]
 
 /** この板で使えるスレタイの検索 */
 export function searchServicesFor(boardUrl: string | undefined): SearchService[] {

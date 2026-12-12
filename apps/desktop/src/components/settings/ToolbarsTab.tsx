@@ -148,7 +148,14 @@ export function ToolbarsTab({ settings: s, update, folders }: Pick<SettingsProps
           title="左のメニューの項目"
           note="サイドバーの項目(自分で作った板のフォルダも)の並びと、出す出さない。「下に固定」に入れた項目は通知・設定のすぐ上に置かれ、お気に入り板が増えても隠れません。通知と設定はいつも一番下です(スマホの左のメニューと同じ)"
         >
-          <SidebarItemsEditor order={sidebarKeys(s.sidebarOrder, folders.map((f) => f.id))} hidden={s.sidebarHidden} pinned={s.sidebarPinned} folders={folders} update={update} />
+          {/* 「URL を開く」は PC では出さない(上に URL 欄の帯がある)ので、ここにも並べない */}
+          <SidebarItemsEditor
+            order={sidebarKeys(s.sidebarOrder, folders.map((f) => f.id)).filter((k) => k !== 'url')}
+            hidden={s.sidebarHidden}
+            pinned={s.sidebarPinned}
+            folders={folders}
+            update={update}
+          />
         </Section>
       )}
       <button

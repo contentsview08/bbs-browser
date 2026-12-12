@@ -579,7 +579,7 @@ class Prefs(context: Context) {
     /** ツールバーのボタンの下の文字(none / s / m)。既定は出さない */
     var toolbarLabel by pref("toolbarLabel", "none")
 
-    /** なぞる操作の割り当て(向きの並び → 操作)。screen は list / thread */
+    /** なぞる操作の割り当て(向きの並び → 操作)。screen は list / thread / reply(書き込みの全画面) */
     fun gestures(screen: String): Map<String, String> {
         val defaults = DEFAULT_GESTURES.getValue(screen)
         // 保存した割り当てを既定に重ねる(あとから足した向きの並びも、既定の操作で使えるように)
@@ -836,6 +836,8 @@ class Prefs(context: Context) {
         val DEFAULT_GESTURES = mapOf(
             "list" to mapOf("right" to "drawer", "left" to "forward", "right,up" to "bottom", "right,down" to "top", "left,down" to "refresh", "left,up" to "newThread", "left,right" to "quick", "right,left" to "quick"),
             "thread" to mapOf("right" to "back", "left" to "reply", "right,up" to "bottom", "right,down" to "top", "left,down" to "refresh", "left,up" to "deleteLog", "left,right" to "quick", "right,left" to "quick"),
+            // 書き込みの全画面(チャット欄でないとき)。既定は → で閉じる(スレ表示に戻る)だけ
+            "reply" to mapOf("right" to "back"),
         )
     }
 }

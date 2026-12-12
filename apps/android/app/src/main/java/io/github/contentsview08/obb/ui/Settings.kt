@@ -1038,7 +1038,7 @@ private fun GesturesPage(vm: AppViewModel) {
         GesturePractice(p)
     }
     if (!p.gesturesEnabled || !LocalAdvanced.current) return
-    for ((screen, title) in listOf("list" to "スレ一覧", "thread" to "スレ表示")) {
+    for ((screen, title) in listOf("list" to "スレ一覧", "thread" to "スレ表示", "reply" to "書き込み画面(チャット欄でないとき)")) {
         Group(title) {
             val assign = p.gestures(screen)
             for (seq in listOf("right", "left", "right,up", "right,down", "left,up", "left,down", "left,right", "right,left")) {

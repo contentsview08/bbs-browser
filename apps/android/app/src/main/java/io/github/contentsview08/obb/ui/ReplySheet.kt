@@ -668,9 +668,14 @@ fun ReplyFullSheet(vm: AppViewModel, page: Page.Thread) {
             bodyField = androidx.compose.ui.text.input.TextFieldValue(t, androidx.compose.ui.text.TextRange(sel.min + ph.length))
             r.body = t; vm.saveDraftLater(page)
         }
+        // なぞる操作(設定 → ジェスチャー → 書き込み画面。既定は → で閉じる)
+        val swipe = rememberSwipeState()
+        val gestures = if (prefs.gesturesEnabled) buildGestures(prefs.gestures("reply"), "reply", mapOf("back" to { r.popup = false })) else emptyMap()
+        Box(Modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxSize().graphicsLayer { translationY = rise.value * size.height * 0.15f; alpha = 1f - rise.value }
-                .background(Palette.base).statusBarsPadding().imePadding().navigationBarsPadding(),
+                .background(Palette.base).statusBarsPadding().imePadding().navigationBarsPadding()
+                .then(if (gestures.isNotEmpty()) Modifier.swipeGestures(swipe, gestures, sensitivity = prefs.gestureSensitivity) else Modifier),
         ) {
             Row(Modifier.fillMaxWidth().background(Palette.bar).heightIn(min = prefs.headerHeight.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { r.popup = false }) { Icon(Icons.Filled.Close, "閉じる", tint = Palette.textMuted) }
@@ -751,6 +756,9 @@ fun ReplyFullSheet(vm: AppViewModel, page: Page.Thread) {
                 Spacer(Modifier.weight(1f))
                 Text(if (io.github.contentsview08.obb.bbs.HonoBbs.isBoardUrl(page.summary.boardUrl)) "${r.body.length} 文字" else "${shiftJisByteLength(r.body)} バイト", Modifier.padding(end = 12.dp), color = Palette.textMuted, fontSize = 12.sp)
             }
+        }
+        // なぞっている間の操作の名前
+        SwipeLabel(swipe)
         }
     }
     if (preview) PostPreview(vm, page) { preview = false }

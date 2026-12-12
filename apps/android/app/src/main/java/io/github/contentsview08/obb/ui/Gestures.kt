@@ -184,7 +184,7 @@ fun GesturePractice(prefs: io.github.contentsview08.obb.data.Prefs) {
     val map = prefs.gestures(screen).mapNotNull { (seq, key) -> names[key]?.takeIf { key.isNotEmpty() }?.let { n -> seq to SwipeAction(n) { last = "${gestureArrows(seq)}  $n" } } }.toMap()
     androidx.compose.foundation.layout.Column(Modifier.padding(16.dp)) {
         androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-            for ((k, n) in listOf("list" to "スレ一覧", "thread" to "スレ表示")) Text(
+            for ((k, n) in listOf("list" to "スレ一覧", "thread" to "スレ表示", "reply" to "書き込み画面")) Text(
                 n,
                 Modifier.background(if (k == screen) Palette.accentWash else Palette.surface2, RoundedCornerShape(50))
                     .then(Modifier.pointerInput(k) { awaitEachGesture { awaitFirstDown(); screen = k; last = null } }).padding(horizontal = 14.dp, vertical = 6.dp),
@@ -214,6 +214,8 @@ val GESTURE_ACTIONS: Map<String, List<Pair<String, String>>> = mapOf(
         "back" to "一覧に戻る", "reply" to "書き込む", "bottom" to "一番下へ", "top" to "先頭へ", "refresh" to "更新",
         "deleteLog" to "ログを削除", "drawer" to "メニュー", "search" to "レスを探す", "favorite" to "お気に入りに足す・外す", "next" to "次スレを探す", "quick" to "クイックアクセス",
     ) + NAV_GESTURES + ("" to "なし"),
+    // 書き込みの全画面。書き込む(送る)は、うっかり送らないように割り当てられなくしている
+    "reply" to listOf("back" to "閉じる(スレに戻る)", "" to "なし"),
 )
 
 /** 向きの並びの見せ方(「right,up」→「→↑」) */

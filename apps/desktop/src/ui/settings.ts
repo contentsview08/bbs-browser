@@ -234,7 +234,7 @@ export const SIDEBAR_ITEMS = [
   { key: 'fav', name: 'お気に入りのスレ', icon: 'bookmark' },
   { key: 'history', name: '閲覧履歴', icon: 'schedule' },
   { key: 'uploads', name: '上げた画像', icon: 'photo_library' },
-  { key: 'search', name: 'お気に入り板からスレ検索', icon: 'manage_search' },
+  { key: 'search', name: 'スレ検索', icon: 'manage_search' },
   { key: 'url', name: 'URL を開く', icon: 'link' },
 ] as const
 export type SidebarItemKey = (typeof SIDEBAR_ITEMS)[number]['key']
@@ -356,6 +356,8 @@ export interface AppSettings {
   /** サイドバーを広げたときの幅 */
   sidebarWidth: number
   /** 左のサイドバーの項目(スマホの左のメニューと同じ考え方): 並び・出さないもの・下に固定するもの(通知・設定のすぐ上。お気に入り板が増えても隠れない) */
+  /** スレ検索で、5ch 全板にも広げる(ff5ch のスレタイ検索。既定はオフ) */
+  threadSearchAll5ch: boolean
   sidebarOrder: SidebarKey[]
   sidebarHidden: SidebarKey[]
   sidebarPinned: SidebarKey[]
@@ -721,6 +723,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   sidebarOrder: SIDEBAR_ITEMS.map((i) => i.key),
   // 版を上げて急にボタンが増えないよう、スレ検索は既定では出さない(設定 → ボタンの配置 → 左のメニューの項目 で出す)
   sidebarHidden: ['search'],
+  threadSearchAll5ch: false,
   sidebarPinned: [],
   threadHeaderHeight: 0,
   listHeaderHeight: 0,

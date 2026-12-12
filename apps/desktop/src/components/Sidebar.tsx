@@ -492,7 +492,7 @@ export default function Sidebar(props: Props) {
       case 'uploads':
         return props.onOpenUploads ? <Row icon="photo_library" label="上げた画像" onClick={props.onOpenUploads} /> : null
       case 'search':
-        return props.onOpenFavSearch ? <Row icon="manage_search" label="お気に入り板からスレ検索" onClick={props.onOpenFavSearch} /> : null
+        return props.onOpenFavSearch ? <Row icon="manage_search" label="スレ検索" onClick={props.onOpenFavSearch} /> : null
     }
   }
 

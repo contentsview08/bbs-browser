@@ -396,8 +396,23 @@ export default function App() {
     setHistoryEntries(list)
     return list
   }
-  /** 閲覧履歴の全部(既読の位置つき。左のメニューの未読に使う) */
+  /** 閲覧履歴の全部(既読の位置・手元のレス数つき。左のメニューの未読の元。DB から読み直したもの) */
   const [historyEntries, setHistoryEntries] = useState<HistoryEntry[]>([])
+  /**
+   * 左のメニューの未読の元を、少し待ってから DB で読み直す(既読を書いた・取り直した・ログを消した、のあと)。
+   * 手元で 1 件ずつ直すと取りこぼすので、いつも DB を元にする(スマホが既読・取得のたびに履歴を読み直すのと同じ)
+   */
+  const unreadReloadTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const unreadReloadStore = useRef<LogStore | undefined>(undefined)
+  const reloadUnreadSoon = (s: LogStore) => {
+    unreadReloadStore.current = s
+    clearTimeout(unreadReloadTimer.current)
+    unreadReloadTimer.current = setTimeout(() => {
+      const st = unreadReloadStore.current
+      // 消している最中のスレは入れない(削除が DB に届く前に読んだ分)
+      if (st) void st.history(HISTORY_SHOWN).then((list) => setHistoryEntries(list.filter((h) => findConnector(h.thread.connectorId) && !deletedIds.current.has(threadId(h.thread)))), () => undefined)
+    }, 600)
+  }
   /** 左のメニューの未読の並び(未読になった順。読み終えたら外す) */
   const unreadOrder = useRef<string[]>([])
   /** サイドバーの最近のスレ(10 件)。閲覧履歴の全部を読んで控えにし、その先頭を使う(「履歴」を開くときの先読みを兼ねる) */
@@ -1290,6 +1305,8 @@ export default function App() {
         const before = inTab && inTab.cursor !== null ? inTab : !running && opts.local !== undefined ? opts.local : await s.loadThread(t)
         const r = await connectorOf(t.connectorId).fetchPosts(t, before?.cursor ?? null, ctx)
         await s.saveFetch(t, r)
+        // 左のメニューの未読(届いた分だけ未読が増える)
+        reloadUnreadSoon(s)
         const saved = applyFetch(before, t, r)
         const changed = saved !== before
         // 「ここから未読」は、更新のときその時点の既読位置の次へ引き直す(開いた時点のままだと、読み終えても線が残る)。
@@ -1506,6 +1523,8 @@ export default function App() {
     setRecentHistory((list) => list.filter((t) => !gone(t)))
     setHistory((list) => list?.filter((h) => !gone(h.thread)))
     historyCache.current = historyCache.current?.filter((h) => !gone(h.thread))
+    // 左のメニューの未読からもすぐ外す(DB の削除が終わったら読み直す。deleteLogs)
+    setHistoryEntries((list) => list.filter((h) => !gone(h.thread)))
     // お気に入りのスレは、ログが消えると手元のレス数が 0(まだ取っていない扱い)。DB を読み直す前にサイドバーの札から外す
     setFavThreads((list) => list.map((f) => (gone(f.thread) ? { ...f, postCount: 0, readNo: 0 } : f)))
     // 掲示板で分かった数も捨てる(残すと、開き直したときに古い数で未読が出る)
@@ -1540,6 +1559,7 @@ export default function App() {
     void run(null, async () => {
       await Promise.all([...targets.keys()].map((id) => inflight.current.get(id)?.catch(() => undefined)))
       await new UserOps(store).deleteLogs([...targets.values()])
+      reloadUnreadSoon(store)
     })
   }
 
@@ -2517,7 +2537,10 @@ export default function App() {
     setHistoryEntries((list) => (list.some((h) => threadId(h.thread) === id && no > h.readNo) ? list.map((h) => (threadId(h.thread) === id && no > h.readNo ? { ...h, readNo: no } : h)) : list))
     void new UserOps(store)
       .markRead(t, no)
-      .then(() => historyAfterRead(store, id))
+      .then(() => {
+        reloadUnreadSoon(store)
+        return historyAfterRead(store, id)
+      })
       .catch(backgroundError('既読の保存'))
   })
 

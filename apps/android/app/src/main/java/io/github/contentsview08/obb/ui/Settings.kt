@@ -1338,7 +1338,6 @@ private fun boardMetaSummary(m: BoardMeta?): String = listOfNotNull(
     m?.defaultName?.let { "名前「$it」" },
     m?.defaultMail?.let { "メール「$it」" },
     m?.omitNoname?.let { if (it) "名無しを省く" else "名無しを省かない" },
-    m?.nonames?.takeIf { it.isNotEmpty() }?.let { "名無し扱い ${it.size} 件" },
     m?.bgImage?.let { if (it == BG_NONE) "背景なし" else "背景画像" },
 ).joinToString("・")
 

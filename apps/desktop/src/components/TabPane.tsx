@@ -267,7 +267,6 @@ function TabPane({
       boardUrl={thread.boardUrl}
       saveThread={saveThread}
       omitNoname={meta?.omitNoname}
-      extraNonames={meta?.nonames}
       jumpTo={jumpTo}
       onUploaded={ev.uploaded}
       onFindNext={onFindNext}

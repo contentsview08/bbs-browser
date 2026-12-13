@@ -8,7 +8,7 @@ import type { AccountRecord } from '@bbs-browser/logstore'
 import { LIST_TABS, type ListTabKey, type AppSettings, type BoardMeta, type UpdateSetting } from '../../ui/settings'
 import { isMobile } from '../../utils/platform'
 import { ChipDock } from './ChipDock'
-import { ListEditor, SamplePosts, TextSetting } from '../SettingParts'
+import { SamplePosts, TextSetting } from '../SettingParts'
 import { INPUT } from '../DialogParts'
 import { backgroundImageUrl, backgroundKeyOf, importBackgroundImage } from '../../host/backgroundImage'
 import { pickOpenPath } from '../../host/dialog'
@@ -309,11 +309,6 @@ export function BoardMetaEditor({ board, meta, onChange }: { board: Board; meta:
           </div>
           <p className="text-[10px] text-c-text-muted mt-0.5">透け具合とスレ一覧に出すかは、その板を開いて 表示スタイル の「この板の背景画像」で</p>
         </div>
-      </div>
-      <div>
-        {head('名無しとみなす名前')}
-        <span className="block text-[11px] text-c-text-muted mb-1">板の既定の名前のほかに(名前を変えた名無し・ワッチョイの頭など)</span>
-        <ListEditor noun="名無しとみなす名前" items={meta.nonames ?? []} onChange={(v) => onChange({ ...meta, nonames: v.length ? v : undefined })} placeholder="例: 風吹けば名無し" />
       </div>
     </div>
   )

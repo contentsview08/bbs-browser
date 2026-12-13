@@ -2163,7 +2163,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val meta = prefs.boardMeta[boardUrl]
         val omit = meta?.omitNoname ?: prefs.omitNoname
         val noname = if (omit) TwoCh.cachedNoname(boardUrl) else null
-        return RenderRecipe(renderOptions(noname), omit, if (omit) meta?.nonames.orEmpty() else emptyList())
+        return RenderRecipe(renderOptions(noname), omit, emptyList())
     }
 
     /** のぞく: 自分の書き込みの番号(LINE 風の右の吹き出しなど、スレ表示と同じ見た目にするため) */

@@ -1,5 +1,9 @@
 package io.github.contentsview08.obb.ui
 
+import androidx.compose.ui.text.font.FontWeight
+
+import androidx.compose.foundation.layout.widthIn
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -199,57 +203,74 @@ fun EditableWordList(
 }
 
 /**
- * 板 1 つぶんの設定(PC 版・Web の「掲示板ごとの設定」の板の欄と同じ項目)。入力はすぐに保存し、空にすれば全体の設定に戻る
+ * 板 1 つぶんの設定(PC 版・Web の「掲示板ごとの設定」の板の欄と同じ項目)。ほかの設定と同じ行の形で、名前と今の値を並べる。
+ * 文字は押すと小さな窓で直し、1 つを選ぶものはドロップダウン。入力はすぐに保存し、空にすれば全体の設定に戻る
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BoardMetaSheet(vm: AppViewModel, url: String, name: String, onDismiss: () -> Unit) {
     val m = vm.prefs.boardMeta[url] ?: BoardMeta()
     fun set(next: BoardMeta) = vm.prefs.setBoardMeta(url, next)
-    @Composable fun Field(label: String, value: String?, placeholder: String, onChange: (String?) -> Unit) =
-        OutlinedTextField(value ?: "", { onChange(it.ifEmpty { null }) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(label) }, placeholder = { Text(placeholder) })
-    @Composable fun Head(t: String) = Text(t, Modifier.padding(top = 12.dp, bottom = 4.dp), color = Palette.textMuted, fontSize = 12.sp)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("${m.alias ?: name} の設定") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("ここで決めたものだけ、この板で全体の設定の代わりに使います", color = Palette.textMuted, fontSize = 13.sp)
-                Head("見せ方")
-                Field("別名(板名の代わりに出す名前)", m.alias, name) { set(m.copy(alias = it)) }
-                Field("ファビコン(画像の URL)", m.icon, "自動(板のページから探す)") { set(m.copy(icon = it)) }
-                Head("書き込み")
-                Field("名前欄の既定値", m.defaultName, "ふだんの名前のまま") { set(m.copy(defaultName = it)) }
-                Field("メール欄の既定値", m.defaultMail, "ふだんのメールのまま(sage など)") { set(m.copy(defaultMail = it)) }
-                Head("名無しの扱い")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for ((v, label) in listOf(null to "全体の設定に合わせる", true to "名無しの名前を省く", false to "省かない")) {
-                        val on = m.omitNoname == v
-                        Text(
-                            label,
-                            Modifier.padding(vertical = 4.dp).border(1.dp, if (on) Palette.accent else Palette.border, RoundedCornerShape(16.dp))
-                                .clickable { set(m.copy(omitNoname = v)) }.padding(horizontal = 12.dp, vertical = 6.dp),
-                            color = if (on) Palette.accent else Palette.textBody, fontSize = 13.sp,
-                        )
-                    }
-                }
-                Head("背景画像")
-                BackgroundRows(
-                    vm.prefs, { vm.toast = it },
-                    m.bgImage, { set(vm.prefs.boardMeta[url]?.copy(bgImage = it) ?: BoardMeta(bgImage = it)) },
-                    m.bgAlpha, { v -> set((vm.prefs.boardMeta[url] ?: BoardMeta()).copy(bgAlpha = v)) },
-                    m.bgOnList, { v -> set((vm.prefs.boardMeta[url] ?: BoardMeta()).copy(bgOnList = v)) },
-                    listAlpha = m.bgListAlpha, onListAlpha = { v -> set((vm.prefs.boardMeta[url] ?: BoardMeta()).copy(bgListAlpha = v)) },
-                    boardUrl = url,
-                )
-                Head("板の既定の名前のほかに、名無しとみなす名前")
+    fun cur() = vm.prefs.boardMeta[url] ?: BoardMeta()
+    @Composable fun Head(t: String) = Text(t, Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 2.dp), color = Palette.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    CenterPanel("${m.alias ?: name} の設定", onDismiss) {
+        Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState())) {
+            Text("ここで決めたものだけ、この板で全体の設定の代わりに使います", Modifier.padding(horizontal = 16.dp), color = Palette.textMuted, fontSize = 12.sp)
+            Head("見せ方")
+            MetaTextRow("別名", m.alias, name) { set(cur().copy(alias = it)) }
+            MetaTextRow("ファビコン(画像の URL)", m.icon, "自動") { set(cur().copy(icon = it)) }
+            Head("書き込み")
+            MetaTextRow("名前欄の既定値", m.defaultName, "ふだんのまま") { set(cur().copy(defaultName = it)) }
+            MetaTextRow("メール欄の既定値", m.defaultMail, "ふだんのまま") { set(cur().copy(defaultMail = it)) }
+            ChoiceRow(
+                "名無しの名前", when (m.omitNoname) { null -> ""; true -> "omit"; false -> "keep" },
+                listOf("" to "全体の設定に合わせる", "omit" to "省く", "keep" to "省かない"),
+            ) { set(cur().copy(omitNoname = when (it) { "omit" -> true; "keep" -> false; else -> null })) }
+            Head("背景画像")
+            BackgroundRows(
+                vm.prefs, { vm.toast = it },
+                m.bgImage, { set(cur().copy(bgImage = it)) },
+                m.bgAlpha, { v -> set(cur().copy(bgAlpha = v)) },
+                m.bgOnList, { v -> set(cur().copy(bgOnList = v)) },
+                listAlpha = m.bgListAlpha, onListAlpha = { v -> set(cur().copy(bgListAlpha = v)) },
+                boardUrl = url,
+            )
+            Head("名無しとみなす名前(板の既定の名前のほかに)")
+            Box(Modifier.padding(horizontal = 16.dp)) {
                 EditableWordList(m.nonames.joinToString("\n"), "名無しとみなす名前", "例: 風吹けば名無し", "ありません") { v ->
-                    set(m.copy(nonames = v.lines().map { it.trim() }.filter { it.isNotEmpty() }))
+                    set(cur().copy(nonames = v.lines().map { it.trim() }.filter { it.isNotEmpty() }))
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("閉じる") } },
-    )
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = onDismiss) { Text("閉じる", color = Palette.accent) }
+        }
+    }
+}
+
+/** 板の設定の文字の行: 名前と今の値(決めていなければ薄い字で既定の説明)。押すと小さな窓で直す。空にすれば全体の設定に戻る */
+@Composable
+private fun MetaTextRow(label: String, value: String?, placeholder: String, onChange: (String?) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().clickable { open = true }.heightIn(min = 50.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), color = Palette.textStrong, fontSize = 15.sp)
+        Text(value ?: placeholder, Modifier.padding(start = 12.dp).widthIn(max = 160.dp), color = if (value == null) Palette.textMuted else Palette.accent, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    }
+    if (open) {
+        var text by remember { mutableStateOf(value ?: "") }
+        AlertDialog(
+            onDismissRequest = { open = false },
+            title = { Text(label, fontSize = 18.sp) },
+            text = { OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text(placeholder) }) },
+            confirmButton = { TextButton(onClick = { onChange(text.trim().ifEmpty { null }); open = false }) { Text("決める") } },
+            dismissButton = {
+                Row {
+                    // 決めていたものを外して、全体の設定に戻す
+                    if (value != null) TextButton(onClick = { onChange(null); open = false }) { Text("既定に戻す", color = Palette.textMuted) }
+                    TextButton(onClick = { open = false }) { Text("やめる") }
+                }
+            },
+        )
+    }
 }
 
 /**

@@ -3387,6 +3387,8 @@ export default function App() {
         favThreadsActive={pastView && pastFilter === 'fav'}
         favThreadsNew={favNewTotal}
         onOpenFavThreads={() => void openFavThreads()}
+        onOpenUnread={() => void openHistory(true, 'unread')}
+        unreadActive={pastView && pastFilter === 'unread'}
         onOpenSettings={() => openSettings('display')}
         notificationsUnread={notifUnread}
         notificationsActive={notifView}

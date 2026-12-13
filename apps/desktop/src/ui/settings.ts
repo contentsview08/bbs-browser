@@ -234,6 +234,7 @@ export const SIDEBAR_ITEMS = [
   { key: 'fav', name: 'お気に入りのスレ', icon: 'bookmark' },
   { key: 'history', name: '閲覧履歴', icon: 'schedule' },
   { key: 'uploads', name: '上げた画像', icon: 'photo_library' },
+  { key: 'unread', name: '未読', icon: 'mark_email_unread' },
   { key: 'search', name: 'スレ検索', icon: 'manage_search' },
   { key: 'url', name: 'URL を開く', icon: 'link' },
 ] as const
@@ -721,10 +722,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
   threadPanelWidth: 420,
   sidebarWidth: 256,
   sidebarOrder: SIDEBAR_ITEMS.map((i) => i.key),
-  // 版を上げて急にボタンが増えないよう、スレ検索は既定では出さない(設定 → ボタンの配置 → 左のメニューの項目 で出す)
-  sidebarHidden: ['search'],
+  // URL を開くは、上の帯にアドレス欄があるので既定では出さない(設定 → ボタンの配置 → 左のメニューの項目 で出す)
+  sidebarHidden: ['url'],
   threadSearchSources: ['favorites'],
-  sidebarPinned: [],
+  // 未読とスレ検索は下(通知・設定の上)に固定(2026-12-13 本人の方針。スマホの左のメニューと同じ)
+  sidebarPinned: ['unread', 'search'],
   threadHeaderHeight: 0,
   listHeaderHeight: 0,
   listFooterHeight: 0,
@@ -1101,6 +1103,15 @@ export function snapAutoRefresh(v: number): number {
   return AUTO_REFRESH_SECS.find((n) => n >= v) ?? AUTO_REFRESH_SECS[AUTO_REFRESH_SECS.length - 1]
 }
 
+/** 左のメニューの並びの設定 */
+const SIDEBAR_LAYOUT_KEYS = ['sidebarOrder', 'sidebarHidden', 'sidebarPinned'] as const
+/** 0.2.0 までの左のメニューの既定(変えた人の見え方を保つため) */
+const OLD_SIDEBAR_DEFAULTS: Record<(typeof SIDEBAR_LAYOUT_KEYS)[number], SidebarKey[]> = {
+  sidebarOrder: ['favboards', 'fav', 'history', 'uploads', 'search', 'url'],
+  sidebarHidden: ['search'],
+  sidebarPinned: [],
+}
+
 export function migrateValues(s: Partial<AppSettings>): Partial<AppSettings> {
   const out: Partial<AppSettings> = {}
   // 今はない「タイムライン(X 風)」は、いちばん近い Discord 風に
@@ -1301,6 +1312,15 @@ export function useSettings(store: LogStore | undefined, opts: { font?: boolean 
         // 自分の帯の側(ownStyle)は migrateOld で前の決め方から写す。保存しておかないと起動のたびに写し直し、あとで人気の側を変えたときに自分の帯まで動くので 1 度書く
         const savedAny = saved as Record<string, unknown>
         if (!('ownStyle' in savedAny) || savedAny.ownStyle === 'auto') void store.setSetting('ownStyle', next.ownStyle)
+        // 左のメニューの既定を改めた(未読・スレ検索を下に固定、URL を開くを隠す)。一度でも変えた人には、保存していない分を前の既定で書き留め、見え方を変えない
+        if (SIDEBAR_LAYOUT_KEYS.some((k) => k in savedAny)) {
+          for (const k of SIDEBAR_LAYOUT_KEYS) {
+            if (k in savedAny) continue
+            const old = OLD_SIDEBAR_DEFAULTS[k]
+            ;(next as Record<string, unknown>)[k] = old
+            void store.setSetting(k, old)
+          }
+        }
         return { ...next, ...migrateValues(next) }
       })
       setLoaded(true)

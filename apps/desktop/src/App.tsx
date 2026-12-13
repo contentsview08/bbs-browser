@@ -413,8 +413,6 @@ export default function App() {
       if (st) void st.history(HISTORY_SHOWN).then((list) => setHistoryEntries(list.filter((h) => findConnector(h.thread.connectorId) && !deletedIds.current.has(threadId(h.thread)))), () => undefined)
     }, 600)
   }
-  /** 左のメニューの未読の並び(未読になった順。読み終えたら外す) */
-  const unreadOrder = useRef<string[]>([])
   /** サイドバーの最近のスレ(10 件)。閲覧履歴の全部を読んで控えにし、その先頭を使う(「履歴」を開くときの先読みを兼ねる) */
   const reloadRecent = async (s: LogStore) => setRecentHistory(recentOf(await loadHistory(s)))
   /** 画像のアップロード履歴(開いているときだけ中身を持つ) */
@@ -3230,7 +3228,7 @@ export default function App() {
   /**
    * 左のメニューの未読: 閲覧履歴のうち未読のあるスレ(NG は出さない)。スマホの allUnread と同じく
    * 「手元のレス数・掲示板で分かった数(とタブのレス数)の多い方 > 既読の位置」。既読は markRead が控えも進めるので、読んだらその場で外れる。
-   * 並びは未読になった順(前からあるものは閲覧履歴の順)
+   * 並びは閲覧履歴と同じ見た順(最近見たものが上。DB から読み直すので、開けばいつも新しい順になる)
    */
   const sidebarUnread = useMemo(() => {
     const tabOf = new Map(tabs.map((t) => [t.id, t]))
@@ -3241,13 +3239,7 @@ export default function App() {
       const n = unreadCount(Math.max(e.readNo, tab?.readNo ?? 0), e.postCount, knownCount(id), tab?.log?.postCount ?? 0)
       return n > 0 ? [{ id, thread: e.thread, unread: n }] : []
     })
-    const ids = new Set(now.map((x) => x.id))
-    const order = unreadOrder.current.filter((id) => ids.has(id))
-    const known = new Set(order)
-    for (const x of now) if (!known.has(x.id)) order.push(x.id)
-    unreadOrder.current = order
-    const byId = new Map(now.map((x) => [x.id, x]))
-    return order.map((id) => byId.get(id)!)
+    return now
     // knownCount は favCounts・historyCounts から数える
   }, [historyEntries, tabs, favCounts, historyCounts, isNgThread])
   /** サイドバーに出す、お気に入りのスレの新着の合計。一覧の行と同じ数の元(knownCount)で数え、NG のスレは一覧に出ないので数えない */

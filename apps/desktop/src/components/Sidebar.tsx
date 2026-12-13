@@ -522,7 +522,14 @@ export default function Sidebar(props: Props) {
                     icon={<BoardIcon boardUrl={x.thread.boardUrl} override={props.boardMeta[x.thread.boardUrl]?.icon} size={20} />}
                     label={x.thread.title}
                     onClick={(e) => props.onOpenThread(x.thread, e.ctrlKey || e.metaKey)}
-                    trailing={!collapsed && <span className="flex-shrink-0 text-[11px] font-bold tabular-nums text-c-unread">{x.unread > 999 ? '999+' : x.unread}</span>}
+                    // スレ一覧の未読の数と同じ札(+n)
+                    trailing={
+                      !collapsed && (
+                        <span className="flex-shrink-0 font-bold whitespace-nowrap tabular-nums text-[0.5625rem] px-1.5 py-0.5 rounded" style={{ background: 'var(--c-unread)', color: 'var(--c-unread-text)' }}>
+                          {x.unread > 999 ? '+999+' : `+${x.unread}`}
+                        </span>
+                      )
+                    }
                   />
                 ))}
               </div>

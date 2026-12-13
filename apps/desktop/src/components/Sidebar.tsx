@@ -507,8 +507,8 @@ export default function Sidebar(props: Props) {
             label="未読"
             active={props.unreadActive}
             filled={props.unreadActive || unreadOpen}
-            // 開いていないときも、未読のあるスレの数が分かるように
-            badge={unreadOpen ? undefined : list.length}
+            // 未読のレスの合計(スマホの左のメニューの札と同じ数)。開いているときは中の行に出るので出さない
+            badge={unreadOpen ? undefined : list.reduce((n, x) => n + x.unread, 0)}
             onClick={() => setUnreadOpen((v) => !v)}
             trailing={<Chevron open={unreadOpen} />}
           />

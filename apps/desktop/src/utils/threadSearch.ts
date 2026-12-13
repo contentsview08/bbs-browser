@@ -115,9 +115,13 @@ export function sortHits(list: readonly SearchHit[], sort: SearchSort, now = Dat
   return [...list].sort((a, b) => v(b) - v(a))
 }
 
-/** 板を見分ける鍵(絞り込みに使う。サイト + 板の名前) */
+/**
+ * 板を見分ける鍵(絞り込みに使う)。スレの鍵(サイトのドメイン/板/番号)の「サイトのドメイン/板」の部分。
+ * 板の名前で見分けると、お気に入り板の別名と 5ch 全板の板名が違うとき、同じ板が 2 つに分かれる。鍵が形どおりでなければサイト + 板の名前
+ */
 export function hitBoardKey(h: SearchHit): string {
-  return `${h.site}\t${h.boardName ?? ''}`
+  const i = h.key.lastIndexOf('/')
+  return i > 0 ? h.key.slice(0, i) : `${h.site}\t${h.boardName ?? ''}`
 }
 
 /** 結果に出てくる板と、その件数(件数の多い順) */

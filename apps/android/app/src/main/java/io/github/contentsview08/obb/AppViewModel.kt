@@ -269,6 +269,8 @@ sealed interface Page {
         /** 絞り込み: 板(ThreadSearch.boardKey。空ならすべて)と、レス数の下限(0 なら絞らない) */
         var boardFilter by mutableStateOf("")
         var minPosts by mutableStateOf(0)
+        /** 探している途中で閉じた(結果が足りない)。続きから開いたら探し直す */
+        var interrupted = false
         /** 一覧の位置(続きから開いたときに戻す) */
         val listState = androidx.compose.foundation.lazy.LazyListState()
         /** 色を付ける言葉(探したときのもの) */
@@ -690,7 +692,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         openPanel(open)
     }
 
-    /** 言葉を入れてスレ検索を開き、5ch 全板を広げて探す(板の中のスレッド検索の「5ch 全体で探す」から) */
     /** 前のスレ検索の画面(結果・並べ方・絞り込み・位置ごと)。左のメニューから開き直したら、探し直さずに続きから(アプリを閉じるまで) */
     private var lastThreadSearch: Page.FavSearch? = null
 
@@ -701,6 +702,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun threadSearchPage(root: Boolean = false): Page.FavSearch =
         lastThreadSearch?.takeIf { p -> root || stack.none { it === p } } ?: Page.FavSearch().also { lastThreadSearch = it }
 
+    /** 言葉を入れてスレ検索を開き、5ch 全板を広げて探す(板の中のスレッド検索の「5ch 全体で探す」から) */
     fun openThreadSearch(query: String) {
         val cur = io.github.contentsview08.obb.data.ThreadSearch.sourcesOf(prefs.threadSearchSources)
         if ("ff5ch" !in cur) prefs.threadSearchSources = (cur + "ff5ch").joinToString(",")

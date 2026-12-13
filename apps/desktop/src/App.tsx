@@ -92,6 +92,7 @@ import { useNarrow } from './hooks/useNarrow'
 import { useEvent } from './hooks/useEvent'
 import { ownUploadDeleteUrl, setOwnUploads, setUploadLookup } from './utils/uploadIndex'
 import ThreadSearchDialog from './components/ThreadSearchDialog'
+import { forgetKnownCounts, loadKnownCounts, unreadThreadsOf, usePersistKnownCounts, useSidebarUnread } from './hooks/useSidebarUnread'
 import { rememberSearchPage, searchPageUrl } from './utils/searchPageMemory'
 import { searchSourcesOf } from './utils/threadSearch'
 import { installCopyFullUrls } from './utils/copyFullUrls'
@@ -193,23 +194,6 @@ const mergeHistory = (prev: HistoryEntry[] | undefined, fresh: HistoryEntry[]): 
 /** サイドバーの最近のスレ(10 件) */
 const recentOf = (list: HistoryEntry[]) => list.slice(0, 10).map((h) => h.thread)
 
-/** 掲示板で分かったレス数(スレの id → 数)を覚える所。この端末だけの便利なので localStorage(読めなければ空から) */
-const KNOWN_COUNTS_KEY = 'obb-known-counts'
-function loadKnownCounts(): Map<string, number> {
-  try {
-    const o = JSON.parse(localStorage.getItem(KNOWN_COUNTS_KEY) ?? '{}') as Record<string, unknown>
-    return new Map(Object.entries(o).filter((e): e is [string, number] => typeof e[1] === 'number'))
-  } catch {
-    return new Map()
-  }
-}
-function saveKnownCounts(counts: Map<string, number>, keep: Set<string>) {
-  try {
-    localStorage.setItem(KNOWN_COUNTS_KEY, JSON.stringify(Object.fromEntries([...counts].filter(([id]) => keep.has(id)))))
-  } catch {
-    // 書けなければ覚えない
-  }
-}
 /** 板ごとにまとめる(閲覧履歴・お気に入りのスレの巡回) */
 const groupByBoard = <T extends { thread: ThreadSummary }>(list: T[]) => {
   const out = new Map<string, T[]>()
@@ -393,26 +377,16 @@ export default function App() {
   const loadHistory = async (s: LogStore) => {
     const list = (await s.history(HISTORY_SHOWN)).filter((h) => findConnector(h.thread.connectorId))
     historyCache.current = list
-    setHistoryEntries(list)
+    sidebarUnread.setHistory(list)
     return list
   }
-  /** 閲覧履歴の全部(既読の位置・手元のレス数つき。左のメニューの未読の元。DB から読み直したもの) */
-  const [historyEntries, setHistoryEntries] = useState<HistoryEntry[]>([])
-  /**
-   * 左のメニューの未読の元を、少し待ってから DB で読み直す(既読を書いた・取り直した・ログを消した、のあと)。
-   * 手元で 1 件ずつ直すと取りこぼすので、いつも DB を元にする(スマホが既読・取得のたびに履歴を読み直すのと同じ)
-   */
-  const unreadReloadTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const unreadReloadStore = useRef<LogStore | undefined>(undefined)
-  const reloadUnreadSoon = (s: LogStore) => {
-    unreadReloadStore.current = s
-    clearTimeout(unreadReloadTimer.current)
-    unreadReloadTimer.current = setTimeout(() => {
-      const st = unreadReloadStore.current
-      // 消している最中のスレは入れない(削除が DB に届く前に読んだ分)
-      if (st) void st.history(HISTORY_SHOWN).then((list) => setHistoryEntries(list.filter((h) => findConnector(h.thread.connectorId) && !deletedIds.current.has(threadId(h.thread)))), () => undefined)
-    }, 600)
-  }
+  // 左のメニューの未読(元は DB の閲覧履歴。hooks/useSidebarUnread)
+  const sidebarUnread = useSidebarUnread({
+    readHistory: async (s) => (await s.history(HISTORY_SHOWN)).filter((h) => findConnector(h.thread.connectorId)),
+    isDeleted: (id) => deletedIds.current.has(id),
+  })
+  const historyEntries = sidebarUnread.entries
+  const reloadUnreadSoon = sidebarUnread.reloadSoon
   /** サイドバーの最近のスレ(10 件)。閲覧履歴の全部を読んで控えにし、その先頭を使う(「履歴」を開くときの先読みを兼ねる) */
   const reloadRecent = async (s: LogStore) => setRecentHistory(recentOf(await loadHistory(s)))
   /** 画像のアップロード履歴(開いているときだけ中身を持つ) */
@@ -999,15 +973,8 @@ export default function App() {
 
   /** お気に入りのスレ。サイドバーの新着の数と ☆ の印に使うので、いつも読み込んでおく */
   const [favThreads, setFavThreads] = useState<FavoriteThreadEntry[]>([])
-  // 掲示板で分かったレス数を覚える(historyCounts の所の説明)。
-  // 覚えるのは閲覧履歴・お気に入りのスレの分だけ(増え続けないように)。書くのは数が変わって少し経ってから
-  useEffect(() => {
-    const t = setTimeout(() => {
-      const keep = new Set([...historyEntries.map((h) => threadId(h.thread)), ...favThreads.map((f) => threadId(f.thread))])
-      if (keep.size > 0) saveKnownCounts(historyCounts, keep)
-    }, 2000)
-    return () => clearTimeout(t)
-  }, [historyCounts, historyEntries, favThreads])
+  // 掲示板で分かったレス数を覚える(閲覧履歴・お気に入りのスレの分だけ。hooks/useSidebarUnread)
+  usePersistKnownCounts(historyCounts, historyEntries, useMemo(() => favThreads.map((f) => threadId(f.thread)), [favThreads]), sidebarUnread.loaded)
   /** お気に入り板を並べ替える(サイドバーのドラッグ・設定の一覧から)。先に並べ替えて見せてから保存する */
   const reorderFavorites = (urls: string[]) =>
     void run(null, async () => {
@@ -1522,7 +1489,8 @@ export default function App() {
     setHistory((list) => list?.filter((h) => !gone(h.thread)))
     historyCache.current = historyCache.current?.filter((h) => !gone(h.thread))
     // 左のメニューの未読からもすぐ外す(DB の削除が終わったら読み直す。deleteLogs)
-    setHistoryEntries((list) => list.filter((h) => !gone(h.thread)))
+    sidebarUnread.drop(gone)
+    forgetKnownCounts(targets.keys())
     // お気に入りのスレは、ログが消えると手元のレス数が 0(まだ取っていない扱い)。DB を読み直す前にサイドバーの札から外す
     setFavThreads((list) => list.map((f) => (gone(f.thread) ? { ...f, postCount: 0, readNo: 0 } : f)))
     // 掲示板で分かった数も捨てる(残すと、開き直したときに古い数で未読が出る)
@@ -2532,7 +2500,7 @@ export default function App() {
     // 閲覧履歴の一覧を出しているときは、その行の既読も進める(しないと未読の印が消えない)
     setHistory((list) => (list?.some((h) => threadId(h.thread) === id && no > h.readNo) ? list.map((h) => (threadId(h.thread) === id && no > h.readNo ? { ...h, readNo: no } : h)) : list))
     // 左のメニューの未読の元(閲覧履歴の控え)も同じに進める(スマホと同じく、読んだらその場で数が減る)
-    setHistoryEntries((list) => (list.some((h) => threadId(h.thread) === id && no > h.readNo) ? list.map((h) => (threadId(h.thread) === id && no > h.readNo ? { ...h, readNo: no } : h)) : list))
+    sidebarUnread.markRead(id, no)
     void new UserOps(store)
       .markRead(t, no)
       .then(() => {
@@ -3230,18 +3198,11 @@ export default function App() {
    * 「手元のレス数・掲示板で分かった数(とタブのレス数)の多い方 > 既読の位置」。既読は markRead が控えも進めるので、読んだらその場で外れる。
    * 並びは閲覧履歴と同じ見た順(最近見たものが上。DB から読み直すので、開けばいつも新しい順になる)
    */
-  const sidebarUnread = useMemo(() => {
-    const tabOf = new Map(tabs.map((t) => [t.id, t]))
-    const now = historyEntries.flatMap((e) => {
-      if (isNgThread(e.thread)) return []
-      const id = threadId(e.thread)
-      const tab = tabOf.get(id)
-      const n = unreadCount(Math.max(e.readNo, tab?.readNo ?? 0), e.postCount, knownCount(id), tab?.log?.postCount ?? 0)
-      return n > 0 ? [{ id, thread: e.thread, unread: n }] : []
-    })
-    return now
+  const unreadThreads = useMemo(
+    () => unreadThreadsOf(historyEntries, tabs, knownCount, isNgThread),
     // knownCount は favCounts・historyCounts から数える
-  }, [historyEntries, tabs, favCounts, historyCounts, isNgThread])
+    [historyEntries, tabs, favCounts, historyCounts, isNgThread],
+  )
   /** サイドバーに出す、お気に入りのスレの新着の合計。一覧の行と同じ数の元(knownCount)で数え、NG のスレは一覧に出ないので数えない */
   const favNewTotal = favThreads.reduce((sum, f) => {
     return isNgThread(f.thread) ? sum : sum + favUnread(f, knownCount(threadId(f.thread)))
@@ -3468,7 +3429,7 @@ export default function App() {
         favThreadsNew={favNewTotal}
         onOpenFavThreads={() => void openFavThreads()}
         onOpenUnread={() => void openHistory(true, 'unread')}
-        unreadThreads={sidebarUnread}
+        unreadThreads={unreadThreads}
         unreadActive={pastView && pastFilter === 'unread'}
         onOpenSettings={() => openSettings('display')}
         notificationsUnread={notifUnread}

@@ -60,12 +60,22 @@ describe('最後に見ていた検索のページ', () => {
     expect(isSearchPageOf(kakologSearch, 'https://example.com/search?board=news4vip', vip)).toBe(false)
     expect(isSearchPageOf(edgeArchiveSearch, 'https://eddiarchive3rd.boy.jp/?keyword=a&paged=2', 'https://bbs.eddibb.cc/liveedge/')).toBe(true)
     expect(isSearchPageOf(edgeArchiveSearch, 'not a url', 'https://bbs.eddibb.cc/liveedge/')).toBe(false)
+    // 同じサイトでも、検索のページでないもの(過去ログのスレそのもの)は覚えない
+    expect(isSearchPageOf(edgeArchiveSearch, 'https://eddiarchive3rd.boy.jp/archives/12345', 'https://bbs.eddibb.cc/liveedge/')).toBe(false)
   })
   it('同じ言葉で探したときのページ(ページ送り・絞り込みは足されていてよい)', () => {
     const vip = 'https://mi.5ch.io/news4vip/'
     expect(isSameSearch(kakologSearch, 'https://kakolog.info/search?q=%E7%8C%AB&board=news4vip&page=3&min=100', '猫', vip)).toBe(true)
     expect(isSameSearch(kakologSearch, 'https://kakolog.info/search?q=%E7%8A%AC&board=news4vip&page=3', '猫', vip)).toBe(false)
     expect(isSameSearch(edgeArchiveSearch, 'https://eddiarchive3rd.boy.jp/?keyword=a+b&paged=2', ' a b ', 'https://bbs.eddibb.cc/liveedge/')).toBe(true)
+  })
+})
+
+describe('ff5ch の RSS の文字', () => {
+  it('範囲外の数の参照で全体が落ちない・16 進も戻す・CDATA は二重に戻さない', async () => {
+    const { parseFf5chRss } = await import('../src/services')
+    const item = (title: string) => `<item><title>${title} (3)</title><guid>https://a.5ch.net/test/read.cgi/b/1/</guid></item>`
+    expect(parseFf5chRss(`<rss>${item('a&#99999999;b')}${item('&#x1F600;')}${item('<![CDATA[x &amp;lt; y]]>')}</rss>`).map((h) => h.title)).toEqual(['a&#99999999;b', '😀', 'x &amp;lt; y'])
   })
 })
 

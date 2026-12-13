@@ -174,6 +174,9 @@ sealed interface Page {
         private var unreadTopOf: Triple<List<ThreadSummary>, String?, Boolean>? = null
         private var unreadTopKeys: Set<String> = emptySet()
         /** 「未読を上に」で上へ置くスレ。読むたびに行が動かないよう、一覧を取り直す・タブを押すまで変えない */
+        /** 未読を上にまとめる顔ぶれを、次に描くときに今の未読で作り直す(クールダウン中の手での更新) */
+        fun forgetUnreadTop() { unreadTopOf = null }
+
         fun unreadTop(compute: () -> Set<String>): Set<String> {
             val of = unreadTopOf
             if (of == null || of.first !== threads || of.second != tab || of.third != reversed) {
@@ -1817,7 +1820,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun refreshBoard(page: Page.Threads, manual: Boolean = false): Job? {
         if (page.loading) return null
         val start = System.currentTimeMillis()
-        if (manual && start - page.fetchedAt < LIST_REFRESH_COOLDOWN_MS) return null
+        if (manual && start - page.fetchedAt < LIST_REFRESH_COOLDOWN_MS) {
+            // クールダウン中は取りに行かず、画面の印だけ片付ける(PC の manualListRefresh と同じ): 「新」は前に一覧を取った時刻を境目にして外し、
+            // 取り直したときと同じく一番上へ戻す(未読の顔ぶれも作り直す)
+            page.newSince = prefs.boardVisit(page.board.url)
+            page.forgetUnreadTop()
+            page.refreshed++
+            return null
+        }
         return viewModelScope.launch {
             page.loading = true
             page.error = null
@@ -1963,7 +1973,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun refreshThread(page: Page.Thread, firstOpen: Boolean = false, quiet: Boolean = false, manual: Boolean = false): Job? {
         if (page.loading) return null
         val now = System.currentTimeMillis()
-        if (manual && now - page.fetchedAt < THREAD_REFRESH_COOLDOWN_MS) return null
+        if (manual && now - page.fetchedAt < THREAD_REFRESH_COOLDOWN_MS) {
+            // クールダウン中は取りに行かず、「ここから未読」とツリーの新着の印だけ、いま読んだところの次に引き直す(PC の refreshThread と同じ。
+            // 一番下まで読んでいれば線は消える)
+            // 既読の記録が間に合っていないと古い位置で引き直すので、先に記録する
+            page.flushRead?.invoke()
+            page.unreadFrom = page.readNo + 1
+            page.freshFrom = maxOf(page.freshFrom, page.readNo + 1)
+            return null
+        }
         return viewModelScope.launch {
             page.loading = true
             page.error = null

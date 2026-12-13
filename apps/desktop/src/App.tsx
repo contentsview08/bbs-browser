@@ -1543,10 +1543,17 @@ export default function App() {
   // ── スレ一覧のクールダウン(書き込みの連投は掲示板のサーバーが抑える) ──
   /** スレ一覧を手で更新したあとのクールダウンが明ける時刻 */
   const [listReadyAt, setListReadyAt] = useState<number>()
-  /** スレ一覧を手で更新する(更新ボタン・引っぱって更新)。クールダウン中は取りに行かない */
+  /**
+   * スレ一覧を手で更新する(更新ボタン・引っぱって更新)。クールダウン中は取りに行かず、画面の印だけ片付ける:
+   * 板の「新」の印は、前に一覧を取った時刻を境目にして外す(もう見たスレなので)。未読の顔ぶれと位置はスレ一覧の側で引き直す
+   */
   const manualListRefresh = (refresh: () => Promise<void> | void) => () => {
     const now = Date.now()
-    if (now < (listReadyAt ?? 0)) return
+    if (now < (listReadyAt ?? 0)) {
+      const b = boardRef.current
+      if (b && !history) setNewSince(settingsRef.current.boardVisits[b.url])
+      return
+    }
     setListReadyAt(now + LIST_REFRESH_COOLDOWN_MS)
     return refresh()
   }

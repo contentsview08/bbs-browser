@@ -357,9 +357,9 @@ export interface AppSettings {
   threadPanelWidth: number
   /** サイドバーを広げたときの幅 */
   sidebarWidth: number
-  /** 左のサイドバーの項目(スマホの左のメニューと同じ考え方): 並び・出さないもの・下に固定するもの(通知・設定のすぐ上。お気に入り板が増えても隠れない) */
   /** スレ検索の範囲(検索先の id。utils/threadSearch の SEARCH_SOURCES)。既定はお気に入り板だけ */
   threadSearchSources: string[]
+  /** 左のサイドバーの項目(スマホの左のメニューと同じ考え方): 並び・出さないもの・下に固定するもの(通知・設定のすぐ上。お気に入り板が増えても隠れない) */
   sidebarOrder: SidebarKey[]
   sidebarHidden: SidebarKey[]
   sidebarPinned: SidebarKey[]
@@ -723,11 +723,12 @@ export const DEFAULT_SETTINGS: AppSettings = {
   threadPanelWidth: 420,
   sidebarWidth: 256,
   sidebarOrder: SIDEBAR_ITEMS.map((i) => i.key),
-  // URL を開くは、上の帯にアドレス欄があるので既定では出さない(設定 → ボタンの配置 → 左のメニューの項目 で出す)
-  sidebarHidden: ['url'],
+  // PC: URL を開くは、上の帯にアドレス欄があるので既定では出さない(設定 → ボタンの配置 → 左のメニューの項目 で出す)。
+  // スマホの幅(Web のスマホ表示など)はアドレス欄がないので、スマホのアプリと同じく下に固定して出す
+  sidebarHidden: isMobile ? [] : ['url'],
   threadSearchSources: ['favorites'],
   // 未読とスレ検索は下(通知・設定の上)に固定(2026-12-13 本人の方針。スマホの左のメニューと同じ)
-  sidebarPinned: ['unread', 'search'],
+  sidebarPinned: isMobile ? ['unread', 'search', 'url'] : ['unread', 'search'],
   threadHeaderHeight: 0,
   listHeaderHeight: 0,
   listFooterHeight: 0,

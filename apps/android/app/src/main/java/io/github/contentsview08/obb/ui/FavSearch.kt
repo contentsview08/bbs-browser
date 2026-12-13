@@ -82,10 +82,14 @@ import io.github.contentsview08.obb.data.ThreadSearch
 fun FavSearchScreen(vm: AppViewModel, page: Page.FavSearch) {
     val focus = remember { FocusRequester() }
     // 開いたら入力欄に入る(まだ探していないとき。続きから開いたときは一覧を見せる)
-    LaunchedEffect(Unit) { if (!page.searched) runCatching { focus.requestFocus() } }
+    LaunchedEffect(Unit) {
+        if (!page.searched) runCatching { focus.requestFocus() }
+        // 探している途中で閉じた検索を続きから開いたら、探し直す(足りない結果を全部のように見せない)
+        else if (page.interrupted) { page.interrupted = false; vm.searchFavorites(page) }
+    }
     // 戻るで閉じたら(積み重ねから外れたら)、走っている取得を止める。スレを開いて上に重ねただけなら続ける
     androidx.compose.runtime.DisposableEffect(page) {
-        onDispose { if (vm.stack.none { it === page }) { page.job?.cancel(); page.loading = false } }
+        onDispose { if (vm.stack.none { it === page }) { if (page.loading) page.interrupted = true; page.job?.cancel(); page.loading = false } }
     }
     val sources = ThreadSearch.sourcesOf(vm.prefs.threadSearchSources)
     val sourceNames = ThreadSearch.SOURCES.filter { it.id in sources }.joinToString("・") { it.name }

@@ -75,6 +75,9 @@ object Services {
         val u = java.net.URI(url)
         val t = java.net.URI(service.searchUrl("x", boardUrl))
         if (u.scheme != t.scheme || u.host != t.host || u.port != t.port) return@runCatching false
+        // 検索の URL の形の欄(言葉・板など)が全部あるものだけ(同じサイトの別のページ、過去ログのスレそのものなどは検索のページではない)
+        val keys = t.rawQuery?.split('&')?.map { it.substringBefore('=') }.orEmpty()
+        if (!keys.all { k -> u.rawQuery?.split('&')?.any { it.substringBefore('=') == k } == true }) return@runCatching false
         val board = queryParam(t.rawQuery, "board") ?: return@runCatching true
         queryParam(u.rawQuery, "board") == board
     }.getOrDefault(false)
@@ -95,11 +98,26 @@ object Services {
     /** ff5ch の RSS の URL(サイトが用意している読み取りの口) */
     fun ff5chRssUrl(q: String) = "https://ff5ch.syoboi.jp/?q=" + enc(q) + "&alt=rss"
 
-    private fun unescapeXml(s: String) = s
-        .replace(Regex("<!\\[CDATA\\[([\\s\\S]*?)]]>"), "$1")
-        .replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&apos;", "'")
-        .replace(Regex("&#(\\d+);")) { String(Character.toChars(it.groupValues[1].toInt())) }
-        .replace("&amp;", "&")
+    private val XML_NAMED = mapOf("lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'", "amp" to "&")
+
+    /** 文字参照を 1 回だけ戻す(PC の decodeEntities と同じ)。数の参照が文字の範囲を外れていたら、そのまま残す */
+    private fun decodeEntities(s: String) = Regex("&(lt|gt|quot|apos|amp|#\\d+|#[xX][0-9a-fA-F]+);", RegexOption.IGNORE_CASE).replace(s) { m ->
+        val e = m.groupValues[1]
+        if (e[0] != '#') return@replace XML_NAMED[e.lowercase()] ?: m.value
+        val n = if (e.length > 1 && (e[1] == 'x' || e[1] == 'X')) e.substring(2).toLongOrNull(16) else e.substring(1).toLongOrNull()
+        if (n != null && n in 0..0x10FFFF) String(Character.toChars(n.toInt())) else m.value
+    }
+
+    /** XML の文字を戻す。CDATA の中は書いたまま(文字参照を戻さない) */
+    private fun unescapeXml(s: String): String {
+        val out = StringBuilder()
+        var i = 0
+        for (m in Regex("<!\\[CDATA\\[([\\s\\S]*?)]]>").findAll(s)) {
+            out.append(decodeEntities(s.substring(i, m.range.first))).append(m.groupValues[1])
+            i = m.range.last + 1
+        }
+        return out.append(decodeEntities(s.substring(i))).toString()
+    }
 
     /** ff5ch の RSS を読む(PC 版の parseFf5chRss と同じ)。スレの URL は https に */
     fun parseFf5chRss(xml: String): List<Ff5chHit> = Regex("<item>([\\s\\S]*?)</item>").findAll(xml).mapNotNull { m ->

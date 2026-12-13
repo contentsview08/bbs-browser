@@ -69,7 +69,6 @@ object ThreadSearch {
         return byKey.values.toList()
     }
 
-    /** 並べる: new は立った時刻の新しい順、posts はレス数の多い順 */
     /** 勢い(1 日あたりのレス数。スレ一覧の momentum と同じ)。レス数か時刻が分からなければ -1(後ろ) */
     fun momentum(h: Hit, now: Long): Double {
         val n = h.postCount ?: return -1.0
@@ -77,6 +76,7 @@ object ThreadSearch {
         return n / (maxOf(now - c, 60_000L) / 86_400_000.0)
     }
 
+    /** 並べる: new・old は立った時刻の新しい順・古い順、posts はレス数の多い順、speed は勢い順。分からないものは後ろ */
     fun sort(list: List<Hit>, by: String, now: Long = System.currentTimeMillis()): List<Hit> = when (by) {
         "posts" -> list.sortedByDescending { it.postCount ?: 0 }
         "speed" -> list.sortedByDescending { momentum(it, now) }
@@ -85,8 +85,11 @@ object ThreadSearch {
         else -> list.sortedByDescending { it.createdAt ?: 0 }
     }
 
-    /** 板を見分ける鍵(絞り込みに使う。サイト + 板の名前。PC の hitBoardKey と同じ) */
-    fun boardKey(h: Hit): String = "${h.site}\t${h.boardName ?: ""}"
+    /**
+     * 板を見分ける鍵(絞り込みに使う。PC の hitBoardKey と同じ)。スレの鍵の「サイトのドメイン/板」の部分。
+     * 板の名前で見分けると、お気に入り板の別名と 5ch 全板の板名が違うとき、同じ板が 2 つに分かれる。鍵が形どおりでなければサイト + 板の名前
+     */
+    fun boardKey(h: Hit): String = h.key.lastIndexOf('/').takeIf { it > 0 }?.let { h.key.substring(0, it) } ?: "${h.site}\t${h.boardName ?: ""}"
 
     data class BoardCount(val key: String, val site: String, val name: String, val count: Int)
 

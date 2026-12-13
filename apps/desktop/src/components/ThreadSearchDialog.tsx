@@ -58,7 +58,8 @@ export default function ThreadSearchDialog(props: {
     [],
   )
   useEffect(() => {
-    if (props.initialQuery?.trim()) void search()
+    // 言葉を渡されたとき・前の検索が途中で閉じられていたとき(足りない結果を全部のように見せない)は、探し直す
+    if (props.initialQuery?.trim() || restored?.partial) void search()
     // 開いたときだけ
   }, [])
 
@@ -68,6 +69,7 @@ export default function ThreadSearchDialog(props: {
     const my = ++gen.current
     setTerms(t)
     setHits([])
+    setCursor(-1)
     // 探し直したら板の絞り込みは外す(言葉が変われば出てくる板も変わる)。レス数の下限は残す
     setFilter((f) => ({ ...f, board: '' }))
     setErrors([])
@@ -153,9 +155,9 @@ export default function ThreadSearchDialog(props: {
   }
 
   // ↑↓ で選ぶ行(-1 は選んでいない)。マウスを乗せただけでは選ばない(Enter が探し直しでなく、その行を開くことになるので)。
-  // 結果・絞り込み・並べ方が変わったら外す
+  // 探し直したとき(search)・絞り込み・並べ方が変わったときに外す。結果が届くたびには外さない(選んだ行で Enter を押したら開くように)
   const [cursor, setCursor] = useState(-1)
-  useEffect(() => setCursor(-1), [hits, sort, filter])
+  useEffect(() => setCursor(-1), [sort, filter])
   const listRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (cursor >= 0) listRef.current?.querySelector(`[data-row="${cursor}"]`)?.scrollIntoView({ block: 'nearest' })
@@ -164,7 +166,7 @@ export default function ThreadSearchDialog(props: {
 
   // 閉じるとき(スレを開いて閉じたときも)、結果をとっておく。次に開いたら続きから
   const snap = useRef<LastSearch>(undefined)
-  snap.current = hits ? { query, hits, sort, filter, terms, errors, scrollTop: listRef.current?.scrollTop ?? 0 } : undefined
+  snap.current = hits ? { query, hits, sort, filter, terms, errors, scrollTop: listRef.current?.scrollTop ?? 0, partial: progress !== undefined } : undefined
   useEffect(() => {
     if (restored?.scrollTop && listRef.current) listRef.current.scrollTop = restored.scrollTop
     return () => {
@@ -376,6 +378,8 @@ interface LastSearch {
   terms: string[]
   errors: string[]
   scrollTop: number
+  /** 探している途中で閉じた(結果が足りない)。続きから開いたら、同じ言葉で探し直す */
+  partial: boolean
 }
 let lastSearch: LastSearch | undefined
 

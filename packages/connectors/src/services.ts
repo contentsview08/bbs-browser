@@ -103,8 +103,22 @@ export const SEARCH_SERVICES: SearchService[] = [ff5chSearch, kakologSearch, edg
 
 /**
  * 覚えておいた URL が、この検索先の、この板の検索のページか(最後に見ていた検索のページを開き直してよいか)。
- * 同じサイト(origin)で、検索の URL の形が板を持つなら(kakolog.info の board)、同じ板のもの。サイトのドメインが変わっていたら使わない
+ * 同じサイト(origin)で、検索の URL の形の欄(言葉・板など)が全部あるもの。板を持つ形なら(kakolog.info の board)同じ板のもの。
+ * 同じサイトの別のページ(過去ログのスレそのものなど)は検索のページではない。サイトのドメインが変わっていたら使わない
  */
+export function isSearchPageOf(service: SearchService, url: string, boardUrl: string): boolean {
+  try {
+    const u = new URL(url)
+    const t = new URL(service.searchUrl('x', boardUrl))
+    if (u.origin !== t.origin) return false
+    if (![...t.searchParams.keys()].every((k) => u.searchParams.has(k))) return false
+    const board = t.searchParams.get('board')
+    return board === null || u.searchParams.get('board') === board
+  } catch {
+    return false
+  }
+}
+
 /**
  * 覚えておいた URL が、同じ言葉で探したときのページか(検索の URL の形に入る言葉・板の値が全部同じ。ページ送りやサイトの絞り込みは足されていてよい)。
  * 同じ言葉で探し直したときは、前に見ていたページ(ページ送り・絞り込みの続き)をそのまま開く
@@ -115,18 +129,6 @@ export function isSameSearch(service: SearchService, url: string, query: string,
     const u = new URL(url)
     const t = new URL(service.searchUrl(query, boardUrl))
     return [...t.searchParams].every(([k, v]) => u.searchParams.get(k)?.trim() === v.trim())
-  } catch {
-    return false
-  }
-}
-
-export function isSearchPageOf(service: SearchService, url: string, boardUrl: string): boolean {
-  try {
-    const u = new URL(url)
-    const t = new URL(service.searchUrl('x', boardUrl))
-    if (u.origin !== t.origin) return false
-    const board = t.searchParams.get('board')
-    return board === null || u.searchParams.get('board') === board
   } catch {
     return false
   }
@@ -158,15 +160,22 @@ export interface Ff5chHit {
 /** ff5ch の RSS の URL(サイトが用意している読み取りの口) */
 export const ff5chRssUrl = (q: string) => `https://ff5ch.syoboi.jp/?q=${encodeURIComponent(q.trim())}&alt=rss`
 
+const XML_NAMED: Record<string, string> = { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' }
+
+/** 文字参照を 1 回だけ戻す(&amp;lt; を < にしない)。数の参照が文字の範囲を外れていたら、そのまま残す(1 件のせいで全部が読めなくならないように) */
+const decodeEntities = (s: string) =>
+  s.replace(/&(lt|gt|quot|apos|amp|#\d+|#x[0-9a-f]+);/gi, (all, e: string) => {
+    if (e[0] !== '#') return XML_NAMED[e.toLowerCase()] ?? all
+    const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1))
+    return Number.isInteger(n) && n >= 0 && n <= 0x10ffff ? String.fromCodePoint(n) : all
+  })
+
+/** XML の文字を戻す。CDATA の中は書いたまま(文字参照を戻さない) */
 const unescapeXml = (s: string) =>
   s
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)))
-    .replace(/&amp;/g, '&')
+    .split(/(<!\[CDATA\[[\s\S]*?\]\]>)/)
+    .map((part) => (part.startsWith('<![CDATA[') ? part.slice(9, -3) : decodeEntities(part)))
+    .join('')
 
 /** ff5ch の RSS を読む(スマホ版の Services.parseFf5chRss と同じ)。スレの URL は https に */
 export function parseFf5chRss(xml: string): Ff5chHit[] {

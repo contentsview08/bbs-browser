@@ -529,8 +529,13 @@ export default function ThreadListPanel(props: Props) {
     // threads は snapshotKey を渡さないときのきっかけとして入っている
   }, [unreadOnly, snapshotKey])
   /** 手での更新。読み終えたスレはここで一覧から外す(控えを今の未読で作り直す) */
+  // 手で更新した回(取りに行かないクールダウン中でも、未読を上にまとめる顔ぶれを今の未読で作り直す)
+  const [refreshTick, setRefreshTick] = useState(0)
   const refreshList = () => {
     if (unreadOnly) setUnreadSnapshot(new Set(unreadIdsNow()))
+    setRefreshTick((n) => n + 1)
+    // 決まった位置(一番上)へ戻す。クールダウン中で取りに行かなくても、読み終えた所から始め直せるように
+    scrollRef.current?.scrollTo({ top: 0 })
     return props.onRefresh?.()
   }
   // 読むたびに行が動かないよう、未読の顔ぶれは一覧を取り直す・並びを選び直すまで変えない。
@@ -540,7 +545,7 @@ export default function ThreadListPanel(props: Props) {
     const of = stateOfRef.current
     return new Set(threads.filter((t) => threadUnread(of(t), t.postCount) > 0).map(threadId))
     // threads は snapshotKey を渡さないときのきっかけとして入っている
-  }, [props.unreadFirst, unreadOnly, snapshotKey, filter, sort?.mode, sort?.dir])
+  }, [props.unreadFirst, unreadOnly, snapshotKey, filter, sort?.mode, sort?.dir, refreshTick])
 
   // 並べ替え・一覧の入れ替えは、タブの印(どれを選んだか)を先に描き、並べ直したカードの組み立ては後回しにする。
   // カードが多いと組み立てに時間がかかり、押してから印が変わるまで固まったように見えるため

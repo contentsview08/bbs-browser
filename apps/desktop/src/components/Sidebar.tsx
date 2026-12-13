@@ -50,6 +50,8 @@ interface Props {
   /** 未読(履歴の画面の未読のタブ)を開く */
   onOpenUnread?: () => void
   unreadActive?: boolean
+  /** 未読のあるスレ(開くと中に並ぶ。未読になった順) */
+  unreadThreads?: { id: string; thread: ThreadSummary; unread: number }[]
   /** スマホ: URL を入れて開く(PC は URL 欄の帯があるので出さない) */
   onOpenUrl?: () => void
   /** 設定画面の板一覧を開く(板を足したいとき) */
@@ -292,6 +294,7 @@ export default function Sidebar(props: Props) {
   }
   const [favoritesOpen, setFavoritesOpen] = useState(true)
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [unreadOpen, setUnreadOpen] = useState(false)
   // 閉じているフォルダ(端末ごとに覚える。同期しない)
   const [closedFolders, setClosedFolders] = useState<string[]>(() => {
     try {
@@ -330,7 +333,7 @@ export default function Sidebar(props: Props) {
     updateMore()
     return () => observer.disconnect()
     // 中の行が入れ替わるときだけ見直す。高さの変化は observer が知らせる
-  }, [favoritesOpen, historyOpen, !!props.onOpenUrl, !!props.onOpenUploads, props.folders.length, closedFolders.length])
+  }, [favoritesOpen, historyOpen, unreadOpen, !!props.onOpenUrl, !!props.onOpenUploads, props.folders.length, closedFolders.length])
   // しまっているときに、マウスを乗せて一時的に開いているか。開いている間は画面の上に重ねる(ほかを押しのけない)
   const [peek, setPeek] = useState(false)
   const peekTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -494,8 +497,46 @@ export default function Sidebar(props: Props) {
         return props.onOpenUrl ? <Row icon="link" label="URL を開く" onClick={props.onOpenUrl} /> : null
       case 'uploads':
         return props.onOpenUploads ? <Row icon="photo_library" label="上げた画像" onClick={props.onOpenUploads} /> : null
-      case 'unread':
-        return props.onOpenUnread ? <Row icon="mark_email_unread" label="未読" active={props.unreadActive} filled={props.unreadActive} onClick={props.onOpenUnread} /> : null
+      case 'unread': {
+        if (!props.onOpenUnread) return null
+        const list = props.unreadThreads ?? []
+        return (
+          <>
+          <Row
+            icon="mark_email_unread"
+            label="未読"
+            active={props.unreadActive}
+            filled={props.unreadActive || unreadOpen}
+            // 開いていないときも、未読のあるスレの数が分かるように
+            badge={unreadOpen ? undefined : list.length}
+            onClick={() => setUnreadOpen((v) => !v)}
+            trailing={<Chevron open={unreadOpen} />}
+          />
+          {unreadOpen && (
+            <div className="menu-reveal pb-1">
+              {/* 多いときは決まった高さの中でスクロール(ほかの項目を押し出さない) */}
+              <div className="max-h-64 overflow-y-auto custom-scrollbar">
+                {list.map((x) => (
+                  <SmallRow
+                    key={x.id}
+                    icon={<BoardIcon boardUrl={x.thread.boardUrl} override={props.boardMeta[x.thread.boardUrl]?.icon} size={20} />}
+                    label={x.thread.title}
+                    onClick={(e) => props.onOpenThread(x.thread, e.ctrlKey || e.metaKey)}
+                    trailing={!collapsed && <span className="flex-shrink-0 text-[11px] font-bold tabular-nums text-c-unread">{x.unread > 999 ? '999+' : x.unread}</span>}
+                  />
+                ))}
+              </div>
+              <SmallRow
+                icon={<span className="material-symbols-outlined text-xl text-c-text-muted group-hover:text-c-accent">list</span>}
+                label={list.length === 0 ? '未読はありません(一覧を開く)' : 'すべて見る'}
+                muted
+                onClick={props.onOpenUnread}
+              />
+            </div>
+          )}
+          </>
+        )
+      }
       case 'search':
         return props.onOpenFavSearch ? <Row icon="manage_search" label="スレ検索" onClick={props.onOpenFavSearch} /> : null
     }

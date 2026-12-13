@@ -375,8 +375,15 @@ export default function App() {
   const loadHistory = async (s: LogStore) => {
     const list = (await s.history(HISTORY_SHOWN)).filter((h) => findConnector(h.thread.connectorId))
     historyCache.current = list
+    setHistoryEntries(list)
     return list
   }
+  /** 閲覧履歴の全部(既読の位置つき。左のメニューの未読に使う) */
+  const [historyEntries, setHistoryEntries] = useState<HistoryEntry[]>([])
+  /** 左のメニューの未読の並び(未読になった順。読み終えたら外す) */
+  const unreadOrder = useRef<string[]>([])
+  /** タブで読んだ一番先の位置(スレの id ごと。左のメニューの未読に使う) */
+  const tabReadNo = useRef(new Map<string, number>())
   /** サイドバーの最近のスレ(10 件)。閲覧履歴の全部を読んで控えにし、その先頭を使う(「履歴」を開くときの先読みを兼ねる) */
   const reloadRecent = async (s: LogStore) => setRecentHistory(recentOf(await loadHistory(s)))
   /** 画像のアップロード履歴(開いているときだけ中身を持つ) */
@@ -3169,6 +3176,30 @@ export default function App() {
       }),
     [favThreads, favCounts, historyCounts],
   )
+  /**
+   * 左のメニューの未読: 閲覧履歴のうち未読のあるスレ(NG は出さない)。開いているタブで読み進めたら、その場で外れる。
+   * 数は一覧の行と同じ元(手元のレス数・掲示板で分かった数・タブのレス数の多い方)。並びは未読になった順(前からあるものは閲覧履歴の順)
+   */
+  const sidebarUnread = useMemo(() => {
+    const tabOf = new Map(tabs.map((t) => [t.id, t]))
+    // タブで読んだ位置を覚える(読み終えてタブを閉じたあと、履歴の控えが読み直されるまでの間に、未読へ戻って見えないように)
+    for (const t of tabs) tabReadNo.current.set(t.id, Math.max(tabReadNo.current.get(t.id) ?? 0, t.readNo))
+    const now = historyEntries.flatMap((e) => {
+      if (isNgThread(e.thread)) return []
+      const id = threadId(e.thread)
+      const tab = tabOf.get(id)
+      const n = unreadCount(Math.max(e.readNo, tabReadNo.current.get(id) ?? 0), e.postCount, knownCount(id), tab?.log?.postCount ?? 0)
+      return n > 0 ? [{ id, thread: e.thread, unread: n }] : []
+    })
+    const ids = new Set(now.map((x) => x.id))
+    const order = unreadOrder.current.filter((id) => ids.has(id))
+    const known = new Set(order)
+    for (const x of now) if (!known.has(x.id)) order.push(x.id)
+    unreadOrder.current = order
+    const byId = new Map(now.map((x) => [x.id, x]))
+    return order.map((id) => byId.get(id)!)
+    // knownCount は favCounts・historyCounts から数える
+  }, [historyEntries, tabs, favCounts, historyCounts, isNgThread])
   /** サイドバーに出す、お気に入りのスレの新着の合計。一覧の行と同じ数の元(knownCount)で数え、NG のスレは一覧に出ないので数えない */
   const favNewTotal = favThreads.reduce((sum, f) => {
     return isNgThread(f.thread) ? sum : sum + favUnread(f, knownCount(threadId(f.thread)))
@@ -3395,6 +3426,7 @@ export default function App() {
         favThreadsNew={favNewTotal}
         onOpenFavThreads={() => void openFavThreads()}
         onOpenUnread={() => void openHistory(true, 'unread')}
+        unreadThreads={sidebarUnread}
         unreadActive={pastView && pastFilter === 'unread'}
         onOpenSettings={() => openSettings('display')}
         notificationsUnread={notifUnread}

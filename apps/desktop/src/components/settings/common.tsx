@@ -248,38 +248,44 @@ export function withBoardMeta(all: AppSettings['boardMeta'], url: string, m: Boa
   return next
 }
 
-/** 板 1 つぶんの設定の欄(見せ方・書き込みの既定・名無しの扱い)。打ち終わると反映・保存し、空にすれば全体の設定に戻る */
+/**
+ * 板 1 つぶんの設定の欄(見せ方・書き込みの既定・名無しの扱い)。ほかの設定と同じく、左に名前・右に入れる所の行で並べる
+ * (入れる所は細く、1 つを選ぶものはドロップダウン)。打ち終わると反映・保存し、空にすれば全体の設定に戻る
+ */
 export function BoardMetaEditor({ board, meta, onChange }: { board: Board; meta: BoardMeta; onChange: (m: BoardMeta) => void }) {
-  const field = (key: 'alias' | 'icon' | 'defaultName' | 'defaultMail', label: string, placeholder: string, note?: string) => (
-    <label className="block">
-      <span className="block text-xs text-c-text-muted mb-1">{label}</span>
-      <TextSetting value={meta[key] ?? ''} placeholder={placeholder} onChange={(v) => onChange({ ...meta, [key]: v || undefined })} className="w-full" />
-      {note && <span className="block text-[10px] text-c-text-muted mt-0.5">{note}</span>}
-    </label>
+  const row = (label: string, control: ReactNode, note?: string) => (
+    <div className="flex items-center gap-4 min-h-9">
+      <span className="flex-1 min-w-0 text-sm text-c-text-strong">
+        {label}
+        {note && <span className="block text-[11px] text-c-text-muted">{note}</span>}
+      </span>
+      <div className="w-64 flex-shrink-0">{control}</div>
+    </div>
   )
+  const field = (key: 'alias' | 'icon' | 'defaultName' | 'defaultMail', label: string, placeholder: string, note?: string) =>
+    row(label, <TextSetting value={meta[key] ?? ''} placeholder={placeholder} onChange={(v) => onChange({ ...meta, [key]: v || undefined })} className="w-full !py-1 text-sm" />, note)
+  const head = (t: string) => <p className="pt-2 text-[11px] font-bold text-c-accent">{t}</p>
   return (
-    <div className="px-3 pb-3 pt-2 bg-c-surface2 space-y-3">
-      <p className="text-[11px] font-bold text-c-text-muted">見せ方</p>
-      <div className="grid grid-cols-2 gap-3">
-        {field('alias', '別名(板名の代わりに出す名前)', board.name)}
-        {field('icon', 'ファビコン(画像の URL)', '自動(板のページから探す)')}
-      </div>
-      <p className="text-[11px] font-bold text-c-text-muted">書き込み</p>
-      <div className="grid grid-cols-2 gap-3">
-        {field('defaultName', '名前欄の既定値', 'ふだんの名前のまま')}
-        {field('defaultMail', 'メール欄の既定値', 'ふだんのメールのまま', 'sage にしておきたい板など')}
-      </div>
-      <p className="text-[11px] font-bold text-c-text-muted">名無しの扱い</p>
-      <Choice
-        value={meta.omitNoname === undefined ? 'global' : meta.omitNoname ? 'omit' : 'keep'}
-        options={[
-          { key: 'global' as const, name: '全体の設定に合わせる' },
-          { key: 'omit' as const, name: '名無しの名前を省く' },
-          { key: 'keep' as const, name: '省かない' },
-        ]}
-        onChange={(v) => onChange({ ...meta, omitNoname: v === 'global' ? undefined : v === 'omit' })}
-      />
-      <p className="text-[11px] font-bold text-c-text-muted">背景画像</p>
+    <div className="px-4 pb-4 pt-1 bg-c-surface2 space-y-1.5">
+      {head('見せ方')}
+      {field('alias', '別名', board.name, '板名の代わりに出す名前')}
+      {field('icon', 'ファビコン', '自動(板のページから探す)', '画像の URL')}
+      {head('書き込み')}
+      {field('defaultName', '名前欄の既定値', 'ふだんの名前のまま')}
+      {field('defaultMail', 'メール欄の既定値', 'ふだんのメールのまま', 'sage にしておきたい板など')}
+      {row(
+        '名無しの名前',
+        <select
+          value={meta.omitNoname === undefined ? 'global' : meta.omitNoname ? 'omit' : 'keep'}
+          onChange={(e) => onChange({ ...meta, omitNoname: e.target.value === 'global' ? undefined : e.target.value === 'omit' })}
+          className={`${INPUT} w-full !py-1 text-sm`}
+        >
+          <option value="global">全体の設定に合わせる</option>
+          <option value="omit">省く</option>
+          <option value="keep">省かない</option>
+        </select>,
+      )}
+      {head('背景画像')}
       <div className="flex items-center gap-3">
         <div
           className="w-16 h-12 flex-shrink-0 rounded border border-c-border bg-c-surface bg-cover bg-center"
@@ -305,7 +311,8 @@ export function BoardMetaEditor({ board, meta, onChange }: { board: Board; meta:
         </div>
       </div>
       <div>
-        <span className="block text-xs text-c-text-muted mb-1">板の既定の名前のほかに、名無しとみなす名前(名前を変えた名無し・ワッチョイの頭など)</span>
+        {head('名無しとみなす名前')}
+        <span className="block text-[11px] text-c-text-muted mb-1">板の既定の名前のほかに(名前を変えた名無し・ワッチョイの頭など)</span>
         <ListEditor noun="名無しとみなす名前" items={meta.nonames ?? []} onChange={(v) => onChange({ ...meta, nonames: v.length ? v : undefined })} placeholder="例: 風吹けば名無し" />
       </div>
     </div>

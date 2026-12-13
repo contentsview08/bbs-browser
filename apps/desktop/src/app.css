@@ -1085,6 +1085,10 @@ html[data-platform='mobile'] .frosted-glass {
 .list-zoom {
   zoom: var(--list-zoom, 1);
 }
+/* スレの札の操作の帯は札の上の辺にはみ出して出す(スレタイに重ならないように)。一番上の札だけは、はみ出すとヘッダーの裏に隠れるので内側に */
+.list-zoom > :first-child .thread-hover-bar {
+  top: 0.125rem;
+}
 /* 一覧の中の字と余白は rem で書く(基本の文字を変えても --list-zoom で打ち消される)。px で大きさを決める画像・アイコンは別に打ち消す */
 .list-zoom :is(img, svg, canvas) {
   zoom: var(--list-unzoom, 1);

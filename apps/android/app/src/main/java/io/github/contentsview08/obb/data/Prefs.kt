@@ -34,6 +34,9 @@ val DRAWER_ITEMS = listOf(
     "uploads" to "上げた画像", "search" to "スレ検索", "url" to "URL を開く",
 )
 
+/** 左のメニューの既定の並び(下に固定する 未読・スレ検索・URL を開く は、この順で下に並ぶ) */
+val DRAWER_DEFAULT_ORDER = listOf("favboards", "fav", "history", "posts", "uploads", "unread", "search", "url")
+
 /** 保存した並びに、知っている項目を全部そろえたもの(保存にない項目は後ろに足す。知らない項目は落とす) */
 fun drawerKeys(saved: String, folderIds: List<String> = emptyList()): List<String> {
     val fixed = DRAWER_ITEMS.map { it.first }
@@ -354,10 +357,23 @@ class Prefs(context: Context) {
     /** 履歴の画面に出すタブと並び(カンマ区切り。PAST_TABS のキー) */
     var pastTabs by wordsPref("pastTabs", PAST_TABS.map { it.first }, ",")
     /** 左のメニューの項目の並び(カンマ区切り。DRAWER_ITEMS のキー)。隠す項目と、下(設定の上)に固定する項目は別に持つ */
-    var drawerOrder by wordsPref("drawerOrder", DRAWER_ITEMS.map { it.first }, ",")
-    // 既定で隠すもの: 上げた画像と、お気に入り板からスレ検索(版を上げたとき急にボタンが増えないように。使う人が設定で出す)
-    var drawerHidden by wordsPref("drawerHidden", listOf("uploads", "search"), ",")
-    var drawerPinned by wordsPref("drawerPinned", emptyList(), ",")
+    var drawerOrder by wordsPref("drawerOrder", DRAWER_DEFAULT_ORDER, ",")
+    // 既定で隠すもの: 上げた画像(使う人が設定で出す)
+    var drawerHidden by wordsPref("drawerHidden", listOf("uploads"), ",")
+    // 既定で下(設定の上)に固定するもの: 未読・スレ検索・URL を開く(2026-12-13 本人の方針。いつも同じ所にあって届く)
+    var drawerPinned by wordsPref("drawerPinned", listOf("unread", "search", "url"), ",")
+    init {
+        // 前の既定(隠す: 上げた画像・スレ検索 / 固定: なし / 並び: DRAWER_ITEMS の順)から改めた。左のメニューを一度でも変えた人には、
+        // 保存していない分を前の既定で書き留め、見え方を変えない。変えていない人だけ新しい既定になる
+        if (!sp.getBoolean("drawerDefaultsV2", false)) {
+            if (listOf("drawerOrder", "drawerHidden", "drawerPinned").any { sp.contains(it) }) {
+                if (!sp.contains("drawerOrder")) drawerOrder = DRAWER_ITEMS.joinToString(",") { it.first }
+                if (!sp.contains("drawerHidden")) drawerHidden = "uploads,search"
+                if (!sp.contains("drawerPinned")) drawerPinned = ""
+            }
+            sp.edit().putBoolean("drawerDefaultsV2", true).apply()
+        }
+    }
     /** 左のメニューで閉じている板のフォルダ(フォルダの id を , でつなぐ。端末ごと。同期しない) */
     var closedFolders by wordsPref("closedFolders", emptyList(), ",")
     /** ☆ で入れる先(前に選んだフォルダの id。お気に入りは "fav"。端末ごと) */

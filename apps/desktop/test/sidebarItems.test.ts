@@ -5,13 +5,13 @@ import { matchesTerms, searchTerms } from '../src/utils/searchTerms'
 
 describe('左のメニューの項目', () => {
   it('保存した並びを先に、新しい項目は後ろに。知らない鍵は外す', () => {
-    expect(sidebarKeys(['history', 'nanika', 'fav'])).toEqual(['history', 'fav', 'favboards', 'uploads', 'search', 'url'])
+    expect(sidebarKeys(['history', 'nanika', 'fav'])).toEqual(['history', 'fav', 'favboards', 'uploads', 'unread', 'search', 'url'])
     expect(sidebarKeys(undefined)).toEqual(SIDEBAR_ITEMS.map((i) => i.key))
   })
-  it('既定: 全部の並びで、スレ検索だけ出さない(版を上げて急にボタンが増えないように)', () => {
+  it('既定: 全部の並びで、URL を開くは出さず(上にアドレス欄がある)、未読とスレ検索を下に固定', () => {
     expect(DEFAULT_SETTINGS.sidebarOrder).toEqual(SIDEBAR_ITEMS.map((i) => i.key))
-    expect(DEFAULT_SETTINGS.sidebarHidden).toEqual(['search'])
-    expect(DEFAULT_SETTINGS.sidebarPinned).toEqual([])
+    expect(DEFAULT_SETTINGS.sidebarHidden).toEqual(['url'])
+    expect(DEFAULT_SETTINGS.sidebarPinned).toEqual(['unread', 'search'])
   })
 })
 

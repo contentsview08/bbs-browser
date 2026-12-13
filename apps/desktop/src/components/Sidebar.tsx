@@ -47,6 +47,9 @@ interface Props {
   onOpenNotifications: () => void
   /** 画像のアップロード履歴を開く。アップロードを使っていなければ undefined(行を出さない) */
   onOpenUploads?: () => void
+  /** 未読(履歴の画面の未読のタブ)を開く */
+  onOpenUnread?: () => void
+  unreadActive?: boolean
   /** スマホ: URL を入れて開く(PC は URL 欄の帯があるので出さない) */
   onOpenUrl?: () => void
   /** 設定画面の板一覧を開く(板を足したいとき) */
@@ -355,7 +358,7 @@ export default function Sidebar(props: Props) {
         : { label: 'お気に入りから外す', icon: 'star', onClick: () => props.onToggleFavorite(b) },
     ])
   // 項目の並び・出さないもの・下に固定するもの(設定)。使えない項目(URL を開く・上げた画像・スレ検索の口がないとき)は出さない
-  const available = (k: SidebarKey) => (folderIdOf(k) !== undefined ? props.folders.some((f) => folderKey(f.id) === k) : k === 'url' ? !!props.onOpenUrl : k === 'uploads' ? !!props.onOpenUploads : k === 'search' ? !!props.onOpenFavSearch : true)
+  const available = (k: SidebarKey) => (folderIdOf(k) !== undefined ? props.folders.some((f) => folderKey(f.id) === k) : k === 'url' ? !!props.onOpenUrl : k === 'uploads' ? !!props.onOpenUploads : k === 'search' ? !!props.onOpenFavSearch : k === 'unread' ? !!props.onOpenUnread : true)
   const shownKeys = props.items.order.filter((k) => available(k) && !props.items.hidden.includes(k) && !props.items.pinned.includes(k))
   const pinnedKeys = props.items.pinned.filter((k) => available(k) && !props.items.hidden.includes(k))
   /** 自分で作ったフォルダ 1 つ(左のメニューの項目 1 つ。並べ替え・固定・隠すは設定 → ボタンの配置 → 左のメニュー) */
@@ -491,6 +494,8 @@ export default function Sidebar(props: Props) {
         return props.onOpenUrl ? <Row icon="link" label="URL を開く" onClick={props.onOpenUrl} /> : null
       case 'uploads':
         return props.onOpenUploads ? <Row icon="photo_library" label="上げた画像" onClick={props.onOpenUploads} /> : null
+      case 'unread':
+        return props.onOpenUnread ? <Row icon="mark_email_unread" label="未読" active={props.unreadActive} filled={props.unreadActive} onClick={props.onOpenUnread} /> : null
       case 'search':
         return props.onOpenFavSearch ? <Row icon="manage_search" label="スレ検索" onClick={props.onOpenFavSearch} /> : null
     }

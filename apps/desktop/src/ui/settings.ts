@@ -276,6 +276,7 @@ export interface BoardMeta {
   bgListAlpha?: number
   bgOnList?: boolean
   /** 板の既定の名前のほかに、名無しとみなす名前(「風吹けば名無し」など、名前を変えた名無し) */
+  /** 名無しとみなす名前(2026-12-13 に外した。スレで一番多い名前で足りる。前の版・同期の値を落とさないよう形だけ残す) */
   nonames?: string[]
 }
 

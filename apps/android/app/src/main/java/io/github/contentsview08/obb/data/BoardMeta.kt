@@ -16,6 +16,7 @@ data class BoardMeta(
     /** 名無しの名前を省くか。null なら全体の設定(名無しの名前を省く) */
     val omitNoname: Boolean? = null,
     /** 板の既定の名前のほかに、名無しとみなす名前 */
+    /** 名無しとみなす名前(2026-12-13 に外した。スレで一番多い名前で足りる。前の版・同期の値を落とさないよう形だけ残す) */
     val nonames: List<String> = emptyList(),
     /** ファビコンの上書き(画像の URL) */
     val icon: String? = null,

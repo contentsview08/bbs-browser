@@ -234,11 +234,6 @@ fun BoardMetaSheet(vm: AppViewModel, url: String, name: String, onDismiss: () ->
                 listAlpha = m.bgListAlpha, onListAlpha = { v -> set(cur().copy(bgListAlpha = v)) },
                 boardUrl = url,
             )
-            Head("名無しとみなす名前(板の既定の名前のほかに)")
-            // 部品は行を縦に並べて出す(中に余白もある)。Box で包むと行が重なるので、そのまま置く
-            EditableWordList(m.nonames.joinToString("\n"), "名無しとみなす名前", "例: 風吹けば名無し", "ありません") { v ->
-                set(cur().copy(nonames = v.lines().map { it.trim() }.filter { it.isNotEmpty() }))
-            }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = onDismiss) { Text("閉じる", color = Palette.accent) }

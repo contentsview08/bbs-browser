@@ -174,7 +174,6 @@ export function AccountsTab(
       m?.defaultName && `名前「${m.defaultName}」`,
       m?.defaultMail && `メール「${m.defaultMail}」`,
       m?.omitNoname !== undefined && (m.omitNoname ? '名無しを省く' : '名無しを省かない'),
-      m?.nonames?.length && `名無し扱い ${m.nonames.length} 件`,
     ]
       .filter(Boolean)
       .join('・')

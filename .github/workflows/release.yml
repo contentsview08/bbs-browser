@@ -1,4 +1,4 @@
-# 版の印(タグ v0.2.0 など)を push すると、Windows(setup.exe・ZIP)と Linux(.deb・AppImage)をビルドして、自動更新の latest.json と署名と一緒に
+# 版の印(タグ v0.2.0 など)を push すると、Windows(64bit・32bit の setup.exe・ZIP)と Linux(.deb・AppImage)をビルドして、自動更新の latest.json と署名と一緒に
 # GitHub の Releases に「下書き」として置く。中身を確かめてから、Releases の画面で公開する。
 # Actions の画面から手で走らせることもできる(workflow_dispatch。そのときは Releases には置かず、成果物だけ残す)
 name: release
@@ -58,6 +58,40 @@ jobs:
             apps/desktop/src-tauri/target/release/bundle/nsis/*.exe.sig
             apps/desktop/src-tauri/target/release/bundle/zip/*.zip
 
+  # 32bit の Windows(古い PC 向け)。64bit の実行機で 32bit の対象を指定して作る。WebView2 は 32bit にもある
+  windows32:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: rustup show
+      - run: rustup target add i686-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+          key: i686
+      - run: npm ci
+      - run: npm run build -- --target i686-pc-windows-msvc --bundles nsis
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+          OBB_GOOGLE_CLIENT_ID: ${{ secrets.OBB_GOOGLE_CLIENT_ID }}
+          OBB_GOOGLE_CLIENT_SECRET: ${{ secrets.OBB_GOOGLE_CLIENT_SECRET }}
+      - run: npm run package:zip -- -Target i686-pc-windows-msvc
+      # 成果物の中は bundle からの形(nsis/・zip/)。release のジョブで 64bit の分と同じ所に重ねる(名前は x86 で分かれる)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OBB-windows32
+          if-no-files-found: error
+          path: |
+            apps/desktop/src-tauri/target/i686-pc-windows-msvc/release/bundle/nsis/*.exe
+            apps/desktop/src-tauri/target/i686-pc-windows-msvc/release/bundle/nsis/*.exe.sig
+            apps/desktop/src-tauri/target/i686-pc-windows-msvc/release/bundle/zip/*.zip
+
   linux:
     needs: test
     # 22.04 は WebKitGTK の更新が止まっているので、24.04 で作る(Ubuntu 24.04 以降・同じ世代の Linux で動く)
@@ -101,10 +135,10 @@ jobs:
             apps/desktop/src-tauri/target/release/bundle/appimage/*.AppImage.sig
             apps/desktop/src-tauri/target/release/bundle/deb/*.deb
 
-  # 両方のビルドが通ったときだけ、まとめて下書きに置く
+  # 全部のビルドが通ったときだけ、まとめて下書きに置く
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, linux]
+    needs: [windows, windows32, linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write

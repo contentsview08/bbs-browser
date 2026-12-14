@@ -1,5 +1,5 @@
 // 自動更新が読む latest.json を作る。npm run build(署名の鍵を渡したもの)のあとに実行する。
-// Linux の AppImage の署名があれば Linux も載せる(release.yml は両方の成果物を集めてから実行する)。
+// Linux の AppImage・32bit の Windows の署名があれば、それも載せる(release.yml は全部の成果物を集めてから実行する)。
 // 中身は版・インストーラーの URL・署名。リリースに置くと、インストール済みのアプリが
 // releases/latest/download/latest.json から読む(tauri.conf.json の plugins.updater)
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
@@ -26,6 +26,15 @@ const latest = {
   platforms: {
     'windows-x86_64': { signature: signatureOf(join(bundle, 'nsis', installer)), url: `${base}/${installer}` },
   },
+}
+// 32bit の Windows(release.yml の windows32 が作ったもの。i686 の bundle に置かれる)
+const installer32 = `OBB_${version}_x86-setup.exe`
+const nsis32 = join(root, 'apps/desktop/src-tauri/target/i686-pc-windows-msvc/release/bundle/nsis')
+for (const dir of [join(bundle, 'nsis'), nsis32]) {
+  if (existsSync(join(dir, `${installer32}.sig`))) {
+    latest.platforms['windows-i686'] = { signature: signatureOf(join(dir, installer32)), url: `${base}/${installer32}` }
+    break
+  }
 }
 const appImage = `OBB_${version}_amd64.AppImage`
 if (existsSync(join(bundle, 'appimage', `${appImage}.sig`))) {

@@ -151,6 +151,10 @@ function DisplayCheck() {
                   <td className="py-1 pr-3 text-c-text-muted">基準の文字・拡大率・窓</td>
                   <td className="py-1 font-mono">{main.root}・{main.dpr}・{main.size}</td>
                 </tr>
+                <tr className="border-b border-c-border">
+                  <td className="py-1 pr-3 text-c-text-muted">アプリが入れた値・基本の文字の設定・既定の大きさ</td>
+                  <td className="py-1 font-mono">{main.inline}・{main.fontPx ?? '-'}・{main.medium}</td>
+                </tr>
                 {main.rows.map((r) => (
                   <tr key={r.label} className="border-b border-c-border align-top">
                     <td className="py-1 pr-3 text-c-text-muted whitespace-nowrap">{r.label}</td>

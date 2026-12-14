@@ -2839,7 +2839,7 @@ export default function App() {
   // 表示の確かめ(設定の窓から頼まれる)。この窓の実際の字の大きさを測って返す
   useEffect(() => {
     if (!canOpenToolWindow) return
-    const off = onBroadcast(PROBE_REQUEST, () => void broadcast(PROBE_RESULT, measureMainWindow()))
+    const off = onBroadcast(PROBE_REQUEST, () => void broadcast(PROBE_RESULT, measureMainWindow(settingsRef.current.fontPx)))
     return () => void off.then((f) => f())
   }, [])
   // 開いているスレ・名前・アカウントが変わったら、ポップアップに取り直させる

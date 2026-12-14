@@ -35,8 +35,18 @@ function probe(label: string, selector: string): ProbeRow {
 }
 
 /** メインの窓の値を測る */
-export function measureMainWindow(): { root: string; dpr: number; size: string; rows: ProbeRow[] } {
+export function measureMainWindow(fontPx?: number): { root: string; dpr: number; size: string; rows: ProbeRow[]; inline: string; fontPx?: number; medium: string } {
+  // 何も指定しないときの既定の文字の大きさ(WebView の既定。Linux の WebKitGTK はシステムの書体の大きさを使うことがある)
+  const sample = document.createElement('span')
+  sample.style.cssText = 'position:absolute;visibility:hidden;font-size:medium'
+  document.body.appendChild(sample)
+  const medium = getComputedStyle(sample).fontSize
+  sample.remove()
   return {
+    /** アプリが <html> に入れた基準の文字(ui/settings.ts の apply) */
+    inline: document.documentElement.style.fontSize || '(入っていない)',
+    fontPx,
+    medium,
     root: getComputedStyle(document.documentElement).fontSize,
     dpr: window.devicePixelRatio,
     size: `${window.innerWidth} × ${window.innerHeight}`,

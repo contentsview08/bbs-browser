@@ -47,8 +47,14 @@ pub(crate) fn portable_dir() -> Option<PathBuf> {
     }
 }
 
-/// 旧 identifier(この名前のフォルダが旧版の置き場)
-const OLD_IDENTIFIER: &str = "io.github.contentsview08.bbs-browser";
+/// 旧版の置き場(`io.github.<名前>.bbs-browser`)のうち、file が入っているもの。parent は今の置き場の親
+fn find_old_data_dir(parent: &Path, file: &str) -> Option<PathBuf> {
+    std::fs::read_dir(parent).ok()?.flatten().find_map(|e| {
+        let name = e.file_name();
+        let name = name.to_str()?;
+        (name.starts_with("io.github.") && name.ends_with(".bbs-browser") && e.path().join(file).is_file()).then(|| e.path())
+    })
+}
 
 /// 旧 identifier の置き場に DB があり新しい置き場になければ、フォルダごと写す。
 /// 旧版を使い続けられるよう移動はしない
@@ -61,10 +67,7 @@ fn migrate_old_data_dir(app: &tauri::AppHandle) {
         return;
     }
     let Some(parent) = new_dir.parent() else { return };
-    let old_dir = parent.join(OLD_IDENTIFIER);
-    if !old_dir.join(DB_FILE).exists() {
-        return;
-    }
+    let Some(old_dir) = find_old_data_dir(parent, DB_FILE) else { return };
     let _ = copy_dir_all(&old_dir, &new_dir);
 }
 
@@ -459,7 +462,7 @@ fn current_background_image(app: tauri::AppHandle, saved: String) -> Result<Stri
     let dir = data_dir(&app)?;
     let dest = dir.join(name);
     if !dest.is_file() && portable_dir().is_none() {
-        if let Some(old) = dir.parent().map(|p| p.join(OLD_IDENTIFIER).join(name)).filter(|p| p.is_file()) {
+        if let Some(old) = dir.parent().and_then(|p| find_old_data_dir(p, name)).map(|p| p.join(name)) {
             std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
             std::fs::copy(&old, &dest).map_err(|e| e.to_string())?;
         }

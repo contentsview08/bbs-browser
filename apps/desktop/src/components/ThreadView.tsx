@@ -13,7 +13,7 @@ import { isMobile } from '../utils/platform'
 import { useHideOnScroll } from '../hooks/useHideOnScroll'
 import { useTouchPull } from '../hooks/useTouchPull'
 import { judgeAutoNg, type AutoNgReason, type TrollMarks } from '../utils/autoNg'
-import { activeRules, judgeAiNg, setOverride, trainRules, threadContextOf } from '../utils/aiNg'
+import { activeRules, judgeAiNg, setOverride, threadContextOf } from '../utils/aiNg'
 import { scoreOf as aiScoreOf, useAiNgScores } from '../hooks/useAiNg'
 import type { Judgement } from '../utils/trollModel'
 import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react'
@@ -665,11 +665,10 @@ export default function ThreadView(props: Props) {
     aiRules.map((r) => (r.withContext ? aiContext : undefined)),
   )
   // 手の印から学んだ判定(印が変わったときだけ学び直す)
-  const aiLearned = useMemo(() => trainRules(aiRules, settings.aiNgOverrides), [aiRules, settings.aiNgOverrides])
   const aiNg = useMemo(
-    () => judgeAiNg(log.posts, aiRules, aiScoreOf, settings.aiNgOverrides, aiLearned, aiContext),
+    () => judgeAiNg(log.posts, aiRules, aiScoreOf, settings.aiNgOverrides, new Map(), aiContext),
     // aiVersion: 当たり具合が届いたら判定し直す
-    [log.posts, aiRules, settings.aiNgOverrides, aiLearned, aiVersion, aiContext],
+    [log.posts, aiRules, settings.aiNgOverrides, aiVersion, aiContext],
   )
   const autoNg = useMemo(() => {
     if (aiNg.size === 0) return autoNgBase

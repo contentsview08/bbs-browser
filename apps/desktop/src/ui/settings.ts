@@ -526,8 +526,6 @@ export interface AppSettings {
   autoNg: boolean
   /** AI NG。オンのときだけモデルを取って動かす */
   aiNgEnabled: boolean
-  /** AI NG の判定に使うもの: local この端末の判定モデル(ゼロショット分類)/ llm AI の接続(設定 → AI) */
-  aiNgEngine: 'local' | 'llm'
   aiNgRules: AiNgRule[]
   /** 手で付けた「当たる・当たらない」(条件の id → 本文の鍵) */
   aiNgOverrides: Record<string, AiNgOverride>
@@ -818,7 +816,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   ngMode: 'aborn',
   autoNg: true,
   aiNgEnabled: false,
-  aiNgEngine: 'local',
   aiNgRules: AI_NG_SAMPLES.map((r, i) => ({ ...r, id: `sample-${i}` })),
   aiNgOverrides: {},
   // Web(hono-bbs)のスマホ表示に合わせた割り当て

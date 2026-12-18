@@ -133,7 +133,7 @@ import LinkPanelFrame from './components/LinkPanelFrame'
 import { setSavePlaceLookup } from './host/saveImage'
 import { EMPTY_MARKS, bodyKey, type TrollMarks } from './utils/autoNg'
 import { useTrollModel } from './hooks/useTrollModel'
-import { aiModelStatus, configureAiNgEngine, deleteAiModelFiles, startAiModel, stopAiModel, testScore } from './hooks/useAiNg'
+import { aiModelStatus, configureAiNgEngine, removeOldModelFiles, startAiModel, stopAiModel, testScore } from './hooks/useAiNg'
 import { aiTargetOf } from './host/ai'
 
 /** 閉じたタブを覚えておく数(Shift+X で開き直す) */
@@ -1011,18 +1011,18 @@ export default function App() {
   const trollJudge = useTrollModel(store, settings.autoNg, markRecords)
   // AI NG のモデルは、使う設定で、効く条件が 1 つ以上あるときだけ動かす(取ってあれば通信しない)。条件がないのに 355MB を読み込まない
   const aiNgWanted = settings.aiNgEnabled && settings.aiNgRules.some((r) => r.enabled && r.prompt.trim() !== '')
-  // 判定に使うもの(この端末の判定モデルか、AI の接続の LLM か)。LLM は接続先・条件・印が変わったら入れ直す
-  const aiNgLlm = settings.aiNgEngine === 'llm'
+  // AI NG は AI の接続(設定 → AI の LLM)で判定する。接続先・条件・印が変わったら入れ直す
   const aiNgTarget = aiTargetOf(settings)
   useEffect(() => {
-    configureAiNgEngine(aiNgLlm ? { target: aiNgTarget, rules: settings.aiNgRules, overrides: settings.aiNgOverrides } : undefined)
+    configureAiNgEngine({ target: aiNgTarget, rules: settings.aiNgRules, overrides: settings.aiNgOverrides })
     // 接続先は中身で見る(aiTargetOf は描くたびに新しい)
-  }, [aiNgLlm, aiNgTarget.provider.id, aiNgTarget.baseUrl, aiNgTarget.model, settings.aiNgRules, settings.aiNgOverrides])
+  }, [aiNgTarget.provider.id, aiNgTarget.baseUrl, aiNgTarget.model, settings.aiNgRules, settings.aiNgOverrides])
   useEffect(() => {
-    // 判定に使うものを替えたら、いったん止めてから動かし直す(LLM なら判定モデルは取らない)
-    stopAiModel()
     if (aiNgWanted) startAiModel()
-  }, [aiNgWanted, aiNgLlm])
+    else stopAiModel()
+  }, [aiNgWanted])
+  // 前の判定モデル(約 355MB)のファイルを一度だけ消す
+  useEffect(() => removeOldModelFiles(), [])
   /** 一覧・お気に入りスレ・履歴の取り直しで分かったレス数のうち、一番新しいもの(多いもの) */
   const knownCount = (id: string) => Math.max(favCounts.get(id) ?? 0, historyCounts.get(id) ?? 0)
   const favCountsRef = useRef(favCounts)
@@ -2889,7 +2889,6 @@ export default function App() {
         replySaveDraft: ({ thread, body }: { thread: ThreadSummary; body: string }) => rpcRef.current.replySaveDraft(thread, body),
         aiModelStatus: () => aiModelStatus(),
         aiTestScore: ({ text, prompt }: { text: string; prompt: string }) => testScore(text, prompt),
-        aiDeleteModel: () => deleteAiModelFiles(),
         ...syncRpc,
       }),
       onBroadcast('favorites-changed', () => void reloadFavorites(store)),

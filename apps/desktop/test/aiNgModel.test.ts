@@ -1,4 +1,4 @@
-// モデルを動かす所(hooks/useAiNg.ts)の流れ。Worker と通信とウィンドウ間のやりとりは偽物に差し替える
+// AI NG の判定(hooks/useAiNg.ts)の流れ。AI への問い合わせとウィンドウ間のやりとりは偽物に差し替える
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const cross = vi.hoisted(() => ({
@@ -16,134 +16,81 @@ vi.mock('../src/host/crossWindow', () => ({
     return () => {}
   },
 }))
-const net = vi.hoisted(() => ({ fetchModelFile: vi.fn() }))
-vi.mock('../src/host/modelFetch', () => ({ fetchModelFile: net.fetchModelFile }))
-
-type Msg = { type: string; id?: number; items?: { key: string }[]; hypotheses?: string[] }
-class FakeWorker {
-  static all: FakeWorker[] = []
-  onmessage?: (e: { data: unknown }) => void
-  sent: Msg[] = []
-  terminated = false
-  /** judge が来たらすぐ返すか */
-  answer = true
-  constructor() {
-    FakeWorker.all.push(this)
-  }
-  postMessage(m: Msg) {
-    this.sent.push(m)
-    if (m.type === 'judge' && this.answer) {
-      const keys = m.items!.map((i) => i.key)
-      this.onmessage?.({ data: { type: 'scores', id: m.id, keys, scores: keys.map(() => m.hypotheses!.map(() => 0.75)) } })
-    }
-  }
-  terminate() {
-    this.terminated = true
-  }
-}
+const ai = vi.hoisted(() => ({ aiChat: vi.fn(), sent: [] as string[] }))
+vi.mock('../src/host/ai', () => ({ aiChat: ai.aiChat }))
 
 async function load() {
   vi.resetModules()
   return import('../src/hooks/useAiNg')
 }
 
+const rule = { id: 'r', name: '煽り', prompt: '他人を煽っている', threshold: 0.9, show: 'fold' as const, enabled: true }
+const config = { target: { provider: { id: 'ollama' }, baseUrl: 'http://localhost:11434/v1', model: 'm' } as never, rules: [rule], overrides: {} }
+
 beforeEach(() => {
-  vi.useFakeTimers()
-  vi.stubGlobal('Worker', FakeWorker)
-  FakeWorker.all = []
   cross.toolKind = undefined
   cross.broadcast.mockClear()
   cross.callMain.mockReset()
   cross.listeners.clear()
-  net.fetchModelFile.mockReset()
+  ai.sent = []
+  // 1 件目は当たり、ほかは当たらない
+  ai.aiChat.mockReset().mockImplementation(async (_t: unknown, o: { messages: { content: string }[] }) => {
+    ai.sent.push(o.messages[0].content)
+    return '{"results":[{"id":1,"hits":[1]}]}'
+  })
 })
 afterEach(() => {
   vi.useRealTimers()
-  vi.unstubAllGlobals()
 })
-
-const ready = () => FakeWorker.all.at(-1)!.onmessage!({ data: { type: 'ready' } })
 
 describe('試す(testScore)', () => {
-  it('文脈なしで頼んでも判定され、答えが返る', async () => {
-    const ai = await load()
-    ai.startAiModel()
-    ready()
-    const p = ai.testScore('試しの文', '他人を煽っている')
-    await vi.advanceTimersByTimeAsync(300)
-    await expect(p).resolves.toBe(0.75)
+  it('条件と例を添えて聞き、当たりは 0.99 で返る', async () => {
+    const m = await load()
+    m.configureAiNgEngine({ ...config, overrides: { r: { hit: [], miss: [], examples: [{ text: 'ざまあｗ', hit: true }] } } })
+    m.startAiModel()
+    await expect(m.testScore('お前ほんと情弱だな', rule.prompt)).resolves.toBe(0.99)
+    expect(ai.sent[0]).toContain('1. 煽り: 他人を煽っている(厳しさ: はっきり当たるものだけ)')
+    expect(ai.sent[0]).toContain('当たる例: 「ざまあｗ」')
+    expect(ai.sent[0]).toContain('<書き込み id="1">お前ほんと情弱だな</書き込み>')
   })
   it('アンカーと URL だけの文は、待たせずに断る', async () => {
-    const ai = await load()
-    ai.startAiModel()
-    ready()
-    await expect(ai.testScore('>>1\nhttps://example.com/a', '他人を煽っている')).rejects.toThrow('判定できる文')
-    expect(FakeWorker.all[0].sent.some((m) => m.type === 'judge')).toBe(false)
+    const m = await load()
+    m.configureAiNgEngine(config)
+    m.startAiModel()
+    await expect(m.testScore('>>1 https://example.com/', rule.prompt)).rejects.toThrow('判定できる文がありません')
+    expect(ai.aiChat).not.toHaveBeenCalled()
   })
-  it('待っている間にモデルを止めたら、断る', async () => {
-    const ai = await load()
-    ai.startAiModel()
-    ready()
-    FakeWorker.all[0].answer = false
-    const p = ai.testScore('試しの文', '他人を煽っている')
-    ai.stopAiModel()
-    await expect(p).rejects.toThrow('止まりました')
+  it('止まっているときは断る', async () => {
+    const m = await load()
+    m.configureAiNgEngine(config)
+    await expect(m.testScore('ばか', rule.prompt)).rejects.toThrow('AI NG がオフ')
   })
-})
-
-describe('取っている途中で止める', () => {
-  it('取るのを取り消し、遅れて来た進み具合で loading に戻らず、また始められる', async () => {
-    let onProgress: (loaded: number, total: number) => void = () => {}
-    let signal: AbortSignal | undefined
-    net.fetchModelFile.mockImplementation((_url: string, cb: typeof onProgress, s: AbortSignal) => {
-      onProgress = cb
-      signal = s
-      return new Promise(() => {})
-    })
-    const ai = await load()
-    ai.startAiModel()
-    const first = FakeWorker.all[0]
-    void first.onmessage!({ data: { type: 'fetch', reqId: 1, url: 'https://example.com/model' } })
-    ai.stopAiModel()
-    expect(signal?.aborted).toBe(true)
-
-    vi.advanceTimersByTime(1000)
-    onProgress(10, 100)
-    expect(ai.aiModelStatus()).toEqual({ kind: 'off' })
-
-    ai.startAiModel()
-    expect(FakeWorker.all).toHaveLength(2)
-    expect(FakeWorker.all[1].sent).toEqual([{ type: 'load' }])
-    expect(ai.aiModelStatus().kind).toBe('loading')
+  it('問い合わせに失敗したら止まり、接続先を入れ直すと動き直す', async () => {
+    const m = await load()
+    ai.aiChat.mockRejectedValueOnce(new Error('つながりません'))
+    m.configureAiNgEngine(config)
+    m.startAiModel()
+    await expect(m.testScore('ばか', rule.prompt)).rejects.toThrow('つながりません')
+    expect(m.aiModelStatus()).toEqual({ kind: 'error', message: 'つながりません' })
+    m.configureAiNgEngine(config)
+    expect(m.aiModelStatus().kind).toBe('ready')
+    await expect(m.testScore('ばか', rule.prompt)).resolves.toBe(0.99)
   })
 })
 
 describe('設定ウィンドウ', () => {
   it('メインは状態を知らせる', async () => {
-    const ai = await load()
-    ai.startAiModel()
-    expect(cross.broadcast).toHaveBeenCalledWith('ai-model-status', { kind: 'loading', loaded: 0, total: 0 })
+    const m = await load()
+    m.configureAiNgEngine(config)
+    m.startAiModel()
+    expect(cross.broadcast).toHaveBeenCalledWith('ai-model-status', { kind: 'ready' })
   })
-  it('開いた時点の状態をもらい、その後の知らせも写す', async () => {
+  it('試すはメインに頼み、自分では問い合わせない', async () => {
     cross.toolKind = 'settings'
-    cross.callMain.mockResolvedValue({ kind: 'ready' })
-    const ai = await load()
-    await ai.mirrorAiModelStatus()
-    await vi.advanceTimersByTimeAsync(0)
-    expect(cross.callMain).toHaveBeenCalledWith('aiModelStatus')
-    expect(ai.aiModelStatus()).toEqual({ kind: 'ready' })
-    cross.listeners.get('ai-model-status')!({ kind: 'off' })
-    expect(ai.aiModelStatus()).toEqual({ kind: 'off' })
-    expect(cross.broadcast).not.toHaveBeenCalled()
-  })
-  it('試す・消すはメインに頼み、自分でモデルを動かさない', async () => {
-    cross.toolKind = 'settings'
-    cross.callMain.mockResolvedValue(0.5)
-    const ai = await load()
-    await expect(ai.testScore('文', '条件')).resolves.toBe(0.5)
-    expect(cross.callMain).toHaveBeenCalledWith('aiTestScore', { text: '文', prompt: '条件' })
-    await ai.deleteAiModelFiles()
-    expect(cross.callMain).toHaveBeenCalledWith('aiDeleteModel')
-    expect(FakeWorker.all).toHaveLength(0)
+    cross.callMain.mockResolvedValue(0.01)
+    const m = await load()
+    await expect(m.testScore('こんにちは', rule.prompt)).resolves.toBe(0.01)
+    expect(cross.callMain).toHaveBeenCalledWith('aiTestScore', { text: 'こんにちは', prompt: rule.prompt })
+    expect(ai.aiChat).not.toHaveBeenCalled()
   })
 })

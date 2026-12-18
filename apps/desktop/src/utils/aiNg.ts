@@ -1,4 +1,5 @@
-// AI NG: 利用者が書いた条件(「他人を煽っている」など)に、レスが当たるかを端末の中の小さな判定モデルで調べる。
+// AI NG: 利用者が書いた条件(「他人を煽っている」など)に、レスが当たるかを AI の接続(設定 → AI の LLM。hooks/useAiNg)に聞く。
+// 2026-12-19 に、端末の中の判定モデル(下の説明のゼロショット分類)から LLM に替えた。印は LLM に例として渡すので、印から学んだ判定とは混ぜない。
 // 判定(条件ごとの当たり具合 0〜1)と見せ方(隠す・畳む・印だけ)を分けて持つ。
 // 手で付けた「当たる・当たらない」はモデルの判定より優先する。従来の NG(ワード・ID)とは別に持ち、どちらで消えたかを出す。
 // モデルは多言語の zero-shot 分類(NLI)。レスを前提、条件の文をそのまま仮説にして「含意」の確からしさを当たり具合にする。
@@ -9,15 +10,6 @@
 import type { Post } from '@bbs-browser/connectors'
 import { LEADING_ANCHORS, bodyKey } from './autoNg'
 import { ngramFeatures, sigmoid } from './ngram'
-
-/** 使うモデル(Hugging Face の置き場の名前と、取る形)。int8 で約 339MB + 字の切り方の表 16MB */
-export const AI_MODEL = {
-  id: 'MoritzLaurer/mDeBERTa-v3-base-mnli-xnli',
-  dtype: 'q8' as const,
-  size: '約 355MB',
-  license: 'MIT',
-  page: 'https://huggingface.co/MoritzLaurer/mDeBERTa-v3-base-mnli-xnli',
-}
 
 /** 既定の境目 */
 export const DEFAULT_THRESHOLD = 0.8
@@ -205,7 +197,7 @@ export function setOverride(
 
 /** 画面に出す理由(「AI NG・煽り 87%」) */
 export function aiHitLabel(h: AiNgHit): string {
-  return `AI NG・${h.rule.name || h.rule.prompt}${h.manual ? '(手で)' : h.sameId ? '(同じ ID の続き)' : h.p !== undefined ? ` ${Math.round(h.p * 100)}%` : ''}`
+  return `AI NG・${h.rule.name || h.rule.prompt}${h.manual ? '(手で)' : h.sameId ? '(同じ ID の続き)' : ''}`
 }
 
 // ── 印から学ぶ判定(条件ごと)。文字の 1〜3 文字の並びを数え、ロジスティック回帰で学ぶ(utils/trollModel.ts と同じ作り) ──

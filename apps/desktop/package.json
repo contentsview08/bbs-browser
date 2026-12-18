@@ -14,7 +14,6 @@
     "@bbs-browser/connectors": "*",
     "@bbs-browser/logstore": "*",
     "@bbs-browser/sync": "*",
-    "@huggingface/transformers": "4.3.1",
     "@tauri-apps/api": "^2",
     "@tauri-apps/plugin-dialog": "^2",
     "@tauri-apps/plugin-http": "^2",

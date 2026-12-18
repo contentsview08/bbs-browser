@@ -55,6 +55,8 @@ class PostIndex(
     /** そのレスに返信したレスの番号 */
     val replies: Map<Int, List<Int>>,
     val idCount: Map<String, Int>,
+    /** レスごとの、その ID の何回目の書き込みか(レス番号 → 1 から)。ID の後ろに (2/3) と出す(PC の idOrdinals と同じ) */
+    val idNth: Map<Int, Int> = emptyMap(),
     private val grossWords: List<String> = listOf("グロ"),
     /** 作ったときの設定(build で前の結果を使い回してよいかの判断に使う) */
     private val collapse: Boolean = true,
@@ -149,6 +151,7 @@ class PostIndex(
             val heatSeen = HashMap<Int, HashSet<String>>()
             val replies = HashMap<Int, MutableList<Int>>()
             val idCount = HashMap<String, Int>()
+            val idNth = HashMap<Int, Int>()
             val reuse = previous?.takeIf { it.collapse == collapse }
             val oldPosts = reuse?.posts?.associateBy { it.no }
             val byNo = posts.associateBy { it.no }
@@ -167,9 +170,9 @@ class PostIndex(
                     if (heatSeen.getOrPut(n) { HashSet() }.add(who ?: "#${p.no}")) heatCount[n] = (heatCount[n] ?: 0) + 1
                 }
                 info[p.no] = i
-                p.id?.let { idCount[it] = (idCount[it] ?: 0) + 1 }
+                p.id?.let { idCount[it] = (idCount[it] ?: 0) + 1; idNth[p.no] = idCount[it]!! }
             }
-            return PostIndex(posts, info, replyCount, heatCount, replies, idCount, grossWords, collapse)
+            return PostIndex(posts, info, replyCount, heatCount, replies, idCount, idNth, grossWords, collapse)
         }
     }
 }

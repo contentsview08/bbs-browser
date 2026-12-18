@@ -211,6 +211,7 @@ fun renderPosts(index: PostIndex, links: PostLinks, o: RenderOptions = RenderOpt
         // 人気の色は、同じ人を 1 と数え本人を除いた数で決める(見せる数は replies)
         val heat = index.heatCount[p.no] ?: 0
         val idCount = p.id?.let { index.idCount[it] } ?: 0
+        val idNth = index.idNth[p.no]
         // 組み立ての入力がすべて前回と同じレスは、前の結果をそのまま使う
         if (reuse != null && oldPosts?.get(p.no) == p && reuse.index.info[p.no] === index.info[p.no] &&
             (reuse.index.replyCount[p.no] ?: 0) == replies && (reuse.index.heatCount[p.no] ?: 0) == heat && (p.id?.let { reuse.index.idCount[it] } ?: 0) == idCount
@@ -221,7 +222,7 @@ fun renderPosts(index: PostIndex, links: PostLinks, o: RenderOptions = RenderOpt
         val replyHeat = Palette.heat(heat)
         val name = displayName(p.name, nonames).let { if (o.watchoiShort) shortWatchoi(it) else it }
         val isOp = o.highlightOp && opId != null && p.id == opId
-        val header = if (isChatStyle(o.style)) compactHeader(p, name, replies, idCount, isOp, o, links) else buildAnnotatedString {
+        val header = if (isChatStyle(o.style)) compactHeader(p, name, replies, idCount, isOp, o, links, idNth = idNth) else buildAnnotatedString {
             // 番号(返信の数): 返信が多いほど暖色。返信があれば押すと返信を出す
             val noStyle = SpanStyle(color = replyHeat ?: mutedC(o), fontWeight = FontWeight.Bold, fontSize = HEAD_NO)
             val noText = if (replies > 0) "${p.no} ($replies)" else "${p.no}"
@@ -244,7 +245,7 @@ fun renderPosts(index: PostIndex, links: PostLinks, o: RenderOptions = RenderOpt
                 withLink(LinkAnnotation.Clickable("i:${p.id}", plain, links)) {
                     withStyle(SpanStyle(color = idC(p.id, idCount, o), fontFamily = FontFamily.Monospace, fontWeight = if (idCount >= 5) FontWeight.Bold else FontWeight.Normal)) {
                         append(displayId(p.id, o.idShort))
-                        if (idCount >= 2) append("($idCount)")
+                        if (idCount >= 2) append(idCountText(idCount, idNth))
                     }
                 }
             }
@@ -314,7 +315,7 @@ fun renderPosts(index: PostIndex, links: PostLinks, o: RenderOptions = RenderOpt
         if (o.style == "line") {
             rp.bodyOwnLazy = lazy { buildBody(true, own = true) }
             if (rp.bodyExpandedLazy != null) rp.bodyOwnExpandedLazy = lazy { buildBody(false, own = true) }
-            rp.headerOwnLazy = lazy { compactHeader(p, name, replies, idCount, isOp, o, links, showName = false, showReplies = false) }
+            rp.headerOwnLazy = lazy { compactHeader(p, name, replies, idCount, isOp, o, links, showName = false, showReplies = false, idNth = idNth) }
             if (replies > 0) rp.sideReplies = buildAnnotatedString { appendReplies(p, replies, o, links) }
             rp.sideTime = LINE_TIME.find(p.date)?.groupValues?.get(1) ?: p.date
             rp.sideNo = buildAnnotatedString {
@@ -328,7 +329,7 @@ fun renderPosts(index: PostIndex, links: PostLinks, o: RenderOptions = RenderOpt
             withLink(LinkAnnotation.Clickable("i:${p.id}", plain, links)) {
                 withStyle(SpanStyle(color = idC(p.id, idCount, o), fontFamily = FontFamily.Monospace, fontSize = HEAD_SMALL, fontWeight = if (idCount >= 5) FontWeight.Bold else FontWeight.Normal)) {
                     append(displayId(p.id, o.idShort))
-                    if (idCount >= 2) append("($idCount)")
+                    if (idCount >= 2) append(idCountText(idCount, idNth))
                 }
             }
         }
@@ -346,10 +347,13 @@ fun shortUrl(url: String, max: Int = 36): String {
     return if (s.length > max) s.take(max - 1) + "…" else s
 }
 
+/** ID の後ろの数: その ID の何回目か / 全部の数(何回目か分からなければ全部の数だけ。PC と同じ) */
+private fun idCountText(count: Int, nth: Int?): String = if (nth != null) "($nth/$count)" else "($count)"
+
 /**
  * Discord 風・LINE 風の頭(PC 版の discord の headerBlock と同じ並び): 名前を大きめに、主・#番号・短い日付・ID・返信の数を小さく横に
  */
-private fun compactHeader(p: io.github.contentsview08.obb.bbs.Post, name: String, replies: Int, idCount: Int, isOp: Boolean, o: RenderOptions, links: PostLinks, showName: Boolean = true, showReplies: Boolean = true): AnnotatedString =
+private fun compactHeader(p: io.github.contentsview08.obb.bbs.Post, name: String, replies: Int, idCount: Int, isOp: Boolean, o: RenderOptions, links: PostLinks, showName: Boolean = true, showReplies: Boolean = true, idNth: Int? = null): AnnotatedString =
     buildAnnotatedString {
         val small = SpanStyle(color = mutedC(o), fontSize = HEAD_SMALL)
         // 返信の数は頭の一番左に。吹き出しも数と同じ色に。印と数の間では折り返さない
@@ -377,7 +381,7 @@ private fun compactHeader(p: io.github.contentsview08.obb.bbs.Post, name: String
             withLink(LinkAnnotation.Clickable("i:${p.id}", plain, links)) {
                 withStyle(SpanStyle(color = idC(p.id, idCount, o), fontSize = HEAD_SMALL, fontFamily = FontFamily.Monospace)) {
                     append(displayId(p.id, o.idShort))
-                    if (idCount >= 2) append("($idCount)")
+                    if (idCount >= 2) append(idCountText(idCount, idNth))
                 }
             }
         }

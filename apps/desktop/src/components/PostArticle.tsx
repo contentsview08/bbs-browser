@@ -135,6 +135,8 @@ interface Props {
   /** 人気の判定に使う被アンカー数(同じ人は 1、本人からは数えない)。見せる数は anchorCount */
   heatCount: number
   idCount: number
+  /** その ID の何回目の書き込みか(1 から)。あれば ID の後ろに (2/3) と出す */
+  idNth?: number
   /** アイコンの右下の数字(設定でワッチョイを使うなら、ワッチョイごとの書き込み数) */
   iconCount?: number
   showTopDivider: boolean
@@ -740,7 +742,7 @@ function PostArticle(props: Props) {
         <span title={`ID:${post.id}`}>{displayId(post.id, !!handlers.idShort)}</span>
         {/* 書き込み数。Discord 風・LINE 風は、色はアイコンの右下の数で付けるので、ここは色を付けない */}
         {idCount >= 2 && (
-          <span className={`text-xs ${variant === 'discord' || variant === 'line' ? 'text-c-text-muted font-normal' : ''}`}>({idCount})</span>
+          <span className={`text-xs ${variant === 'discord' || variant === 'line' ? 'text-c-text-muted font-normal' : ''}`}>({props.idNth ? `${props.idNth}/${idCount}` : idCount})</span>
         )}
       </button>
     )

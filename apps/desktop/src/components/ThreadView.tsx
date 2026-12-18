@@ -66,6 +66,7 @@ import {
   quotedText,
   targetsOfPost,
   countIds,
+  idOrdinals,
   hasLink,
   hasVideo,
   imageUrlsIn,
@@ -420,6 +421,8 @@ interface FrameShared {
   /** 人気の判定に使う数(同じ人は 1、本人からは数えない。utils/postBody の countHeat) */
   heatCounts: Map<number, number>
   idCounts: Map<string, number>
+  /** レスごとの、その ID の何回目か(レス番号 → 1 から) */
+  idNths: Map<number, number>
   iconCounts: Map<string, number>
   iconFromWatchoi: boolean
   variant: PostVariant
@@ -454,6 +457,7 @@ function postArticleProps(p: Post, s: FrameShared) {
     anchorCount: s.anchorCounts.get(p.no) ?? 0,
     heatCount: s.heatCounts.get(p.no) ?? 0,
     idCount: p.id ? (s.idCounts.get(p.id) ?? 1) : 0,
+    idNth: s.idNths.get(p.no),
     iconCount: s.iconCounts.get(iconKeyOf(p, s.iconFromWatchoi) ?? '') ?? 0,
     variant: s.variant,
     ng: s.isNg(p),
@@ -1020,6 +1024,7 @@ export default function ThreadView(props: Props) {
     return set
   }, [log.posts, ownNos, resolveAnchor, quoteLinks])
   const idCounts = useMemo(() => countIds(log.posts), [log.posts])
+  const idNths = useMemo(() => idOrdinals(log.posts), [log.posts])
   // アイコンの右下の数字(設定でワッチョイを使うなら、ワッチョイごとに数える)
   const iconCounts = useMemo(() => countIconKeys(log.posts, settings.iconFromWatchoi), [log.posts, settings.iconFromWatchoi])
   /**
@@ -2465,6 +2470,7 @@ export default function ThreadView(props: Props) {
       anchorCounts,
       heatCounts,
       idCounts,
+      idNths,
       iconCounts,
       iconFromWatchoi: settings.iconFromWatchoi,
       variant,
@@ -2486,7 +2492,7 @@ export default function ThreadView(props: Props) {
       replyToOwn,
       reactions: props.reactions,
     }),
-    [mainHandlers, searchTerms, pressPost, toggleRun, byNo, quotesOf, grossNos, anchorCounts, heatCounts, idCounts, iconCounts, settings.iconFromWatchoi, variant, replyPreviewOf, continuedFrom, styleOpts.groupRuns, isNg, autoNg, aiMarkOf, settings.ngMode, settings.thumbLoad, settings.idStyle, settings.showLinkPreview, settings.postToolbar2, settings.quickPhrases, display, opId, ownNos, replyToOwn, props.reactions],
+    [mainHandlers, searchTerms, pressPost, toggleRun, byNo, quotesOf, grossNos, anchorCounts, heatCounts, idCounts, idNths, iconCounts, settings.iconFromWatchoi, variant, replyPreviewOf, continuedFrom, styleOpts.groupRuns, isNg, autoNg, aiMarkOf, settings.ngMode, settings.thumbLoad, settings.idStyle, settings.showLinkPreview, settings.postToolbar2, settings.quickPhrases, display, opId, ownNos, replyToOwn, props.reactions],
   )
   const galleryItems = useMemo(() => (galleryOpen ? collectMedia(log.posts.filter((p) => !isNg(p))) : []), [galleryOpen, log.posts, isNg])
   /**

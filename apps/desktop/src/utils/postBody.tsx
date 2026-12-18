@@ -218,6 +218,19 @@ export function countIds(posts: Post[]): Map<string, number> {
   return counts
 }
 
+/** レスごとの、その ID の何回目の書き込みか(レス番号 → 1 から)。ID の後ろに (2/3) と出す */
+export function idOrdinals(posts: Post[]): Map<number, number> {
+  const seen = new Map<string, number>()
+  const out = new Map<number, number>()
+  for (const p of posts) {
+    if (!p.id) continue
+    const n = (seen.get(p.id) ?? 0) + 1
+    seen.set(p.id, n)
+    out.set(p.no, n)
+  }
+  return out
+}
+
 /** 半角スペース・タブ・全角スペースが 5 つ以上続いていれば AA とみなす */
 export function looksLikeAA(text: string): boolean {
   return /[ \t　]{5,}/.test(text)

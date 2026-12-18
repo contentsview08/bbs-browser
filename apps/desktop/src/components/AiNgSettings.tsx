@@ -43,6 +43,29 @@ export default function AiNgSettings({ settings: s, update }: { settings: AppSet
         note={`はじめてオンにしたとき、判定モデル(${AI_MODEL.size}・${AI_MODEL.license} ライセンス)を一度だけ取ります。判定はこの端末の中だけで行い、レスをどこにも送りません。判定が済んだものから畳みます`}
       />
       {s.aiNgEnabled && (
+        <label className="block">
+          <span className="block text-xs text-c-text-muted mb-1">判定に使うもの</span>
+          <select value={s.aiNgEngine} onChange={(e) => update('aiNgEngine', e.target.value as AppSettings['aiNgEngine'])} className={`${INPUT} w-full max-w-md`}>
+            <option value="local">この端末の判定モデル({AI_MODEL.size}。外に何も送らない)</option>
+            <option value="llm">AI の接続(設定 → AI で選んだ LLM。試し)</option>
+          </select>
+          {s.aiNgEngine === 'llm' && (
+            <span className="block mt-1 text-[11px] text-c-text-muted">
+              レスを 10 件ずつ、条件と一緒に聞きます。条件の文と、付けた「当たる・当たらない」の印を例として渡すので、印を付けるほど自分の感覚に寄ります。
+              外部のサービスを選んでいるときは、見ているスレのレスがそのサービスに送られます
+            </span>
+          )}
+        </label>
+      )}
+      {s.aiNgEnabled && s.aiNgEngine === 'llm' && (
+        <div className="px-3 py-2 rounded-lg border border-c-border bg-c-surface2 text-xs text-c-text-body flex items-center gap-2">
+          <span className="material-symbols-outlined text-base text-c-accent">smart_toy</span>
+          <span className="flex-1">
+            {status.kind === 'error' ? `AI に聞けませんでした: ${status.message}(設定 → AI を直すと動き直します)` : 'AI の接続で判定します'}
+          </span>
+        </div>
+      )}
+      {s.aiNgEnabled && s.aiNgEngine !== 'llm' && (
         <div className="px-3 py-2 rounded-lg border border-c-border bg-c-surface2 text-xs text-c-text-body flex items-center gap-2">
           <span className="material-symbols-outlined text-base text-c-accent">psychology</span>
           <span className="flex-1">

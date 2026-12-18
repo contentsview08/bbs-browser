@@ -8,6 +8,7 @@ import { customLineBg, customVars, isCustomDark, onColor, parseCustom } from './
 import type { LookTheme } from './lookTheme'
 import type { DateStyle } from '../utils/displayDate'
 import { isMobile } from '../utils/platform'
+import { DEFAULT_AI_PROMPTS, type AiPrompt } from '../utils/aiPrompts'
 import { ensureFont, onFontSwitch, ensureUserFont } from '../host/fonts'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { applyNgDiff, isEmptyNgDiff, ngDiff, UserOps, type LogStore, type NgDiff } from '@bbs-browser/logstore'
@@ -365,6 +366,8 @@ export interface AppSettings {
   aiModels: Record<string, string>
   /** 「そのほか(OpenAI 互換)」の送り先 */
   aiCustomUrl: string
+  /** 「AI に聞く」のひな形(utils/aiPrompts) */
+  aiPrompts: AiPrompt[]
   /** 左のサイドバーの項目(スマホの左のメニューと同じ考え方): 並び・出さないもの・下に固定するもの(通知・設定のすぐ上。お気に入り板が増えても隠れない) */
   sidebarOrder: SidebarKey[]
   sidebarHidden: SidebarKey[]
@@ -736,6 +739,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   aiProvider: 'ollama',
   aiModels: {},
   aiCustomUrl: '',
+  aiPrompts: DEFAULT_AI_PROMPTS,
   // 未読とスレ検索は下(通知・設定の上)に固定(2026-12-13 本人の方針。スマホの左のメニューと同じ)
   sidebarPinned: isMobile ? ['unread', 'search', 'url'] : ['unread', 'search'],
   threadHeaderHeight: 0,

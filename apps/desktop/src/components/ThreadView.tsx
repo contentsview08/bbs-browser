@@ -39,7 +39,7 @@ import { ActionButtons, MOBILE_HEAD_BTN, MOBILE_HEAD_ICON, MoreMenu, useBarConte
 import { inBar, mobileMenuActions, orderBy, resolvePlacements } from '../utils/toolbar'
 import ActionSheet, { type SheetItem } from './ActionSheet'
 import { onWifi } from '../utils/network'
-import { StyleDialog, type StyleTab } from './StyleMenu'
+import { OPEN_SETTINGS_EVENT, StyleDialog, type StyleTab } from './StyleMenu'
 import { BaseFontSlider, PostFontSliders } from './FontSizeSlider'
 import { REFRESH_COOLDOWN_MS } from '../utils/cooldown'
 import type { NextThreadCandidate } from '../utils/nextThread'
@@ -79,6 +79,9 @@ import type { NgRule, NgTarget } from '../utils/ng'
 import { ngHitsOf } from '../utils/ng'
 import { isCustomDark, parseCustom } from '../ui/customScheme'
 import { useOsDark } from '../hooks/useOsDark'
+import AiAnswerPanel from './AiAnswerPanel'
+import { aiTargetOf } from '../host/ai'
+import { fillPrompt, type AiPrompt } from '../utils/aiPrompts'
 import { effectivePostStyle, effectiveScheme, isDarkScheme, baseVariant, styleOptionsOf, type AppSettings, type ReplyLayout, type UpdateSetting, type FieldHistory, addClip } from '../ui/settings'
 import { ClearButton, CLEAR_PAD } from './ClearButton'
 
@@ -720,6 +723,8 @@ export default function ThreadView(props: Props) {
   const [popups, setPopups] = useState<PopupEntry[]>([])
   const [popupFrame, setPopupFrame] = useState<{ rect: DOMRect; headerBottom: number }>()
   const [lightbox, setLightbox] = useState<{ urls: string[]; index: number; post?: Post; posts?: Post[] }>()
+  /** 「AI に聞く」で開いている答えの窓(ひな形と選んだレス) */
+  const [aiAsk, setAiAsk] = useState<{ prompt: AiPrompt; post: Post }>()
   /** 画像一覧を開いているか */
   const [galleryOpen, setGalleryOpen] = useState(false)
   const popupSeq = useRef(0)
@@ -2131,6 +2136,13 @@ export default function ThreadView(props: Props) {
         onNgDraft: props.onNgDraft,
         onMarkTroll: props.onMarkTroll,
         onMarkAi: aiRules.length > 0 && props.onUpdateSetting ? onMarkAi : undefined,
+        aiPrompts: settings.aiPrompts.map((p) => ({ id: p.id, name: p.name })),
+        onAskAi: (post, id) => {
+          setPopups([])
+          const prompt = settings.aiPrompts.find((p) => p.id === id)
+          if (prompt) setAiAsk({ prompt, post })
+        },
+        onEditAiPrompts: () => window.dispatchEvent(new CustomEvent(OPEN_SETTINGS_EVENT, { detail: 'ai' })),
         aiRules: aiRules.map((r) => ({ id: r.id, name: r.name || r.prompt })),
         onReply: canReply
           ? (no) => {
@@ -2210,7 +2222,7 @@ export default function ThreadView(props: Props) {
     // ポップアップの中身は renderRef で最新の値で描くので、NG の判定や自分のレスなど描くための値はここに入れない
     // 設定は、ここで使うものだけを見る(設定全体を見ると、配色を変えただけで、すべてのレスを描き直して重い)
     // レスのデータ(byNo・replies・posts・anchorCounts など)は dataRef で読むので、ここには入れない
-    [schemeDark, settings.anchorPopup, settings.idStyle, settings.heatStyle, settings.ownStyle, settings.doubleTapReply, settings.postDoubleClick, settings.dateStyle, settings.idShort, settings.idPosition, settings.iconFromWatchoi, settings.nameSubtle, settings.scheme, settings.darkScheme, settings.lightScheme, settings.followOsTheme, settings.postStyle, thumbAuto, settings.urlShorten, canReply, props.onUrl, props.onAddNg, props.onRemoveNg, props.onEditNg, props.onNgDraft, props.textQuotes, props.onMarkTroll, onMarkAi, aiRules, props.onReact, props.reactionDefs, props.onPostAction, props.postActions, props.onDeletePost, props.onMarkOwn],
+    [schemeDark, settings.anchorPopup, settings.idStyle, settings.heatStyle, settings.ownStyle, settings.doubleTapReply, settings.postDoubleClick, settings.dateStyle, settings.idShort, settings.idPosition, settings.iconFromWatchoi, settings.nameSubtle, settings.aiPrompts, settings.scheme, settings.darkScheme, settings.lightScheme, settings.followOsTheme, settings.postStyle, thumbAuto, settings.urlShorten, canReply, props.onUrl, props.onAddNg, props.onRemoveNg, props.onEditNg, props.onNgDraft, props.textQuotes, props.onMarkTroll, onMarkAi, aiRules, props.onReact, props.reactionDefs, props.onPostAction, props.postActions, props.onDeletePost, props.onMarkOwn],
   )
 
   /** アンカーツリーを描く(ポップアップの中身) */
@@ -2960,6 +2972,19 @@ export default function ThreadView(props: Props) {
             { label: 'ブラウザで開く', icon: 'open_in_new', onClick: props.onOpenInBrowser },
             { label: 'ログを削除して閉じる', icon: 'delete', danger: true, onClick: props.onDeleteLog },
           ] satisfies SheetItem[]}
+        />
+      )}
+      {aiAsk && (
+        <AiAnswerPanel
+          name={aiAsk.prompt.name}
+          prompt={fillPrompt(aiAsk.prompt.prompt, { posts: log.posts, target: aiAsk.post, title: log.title, board: props.boardUrl ?? '' })}
+          target={aiTargetOf(settings)}
+          onClose={() => setAiAsk(undefined)}
+          onInsert={aiAsk.prompt.toReply && canReply ? (text) => withReplyRef.current((h) => h.insert(`${replyText(aiAsk.post.no)}${text}`)) : undefined}
+          onOpenSettings={() => {
+            setAiAsk(undefined)
+            window.dispatchEvent(new CustomEvent(OPEN_SETTINGS_EVENT, { detail: 'ai' }))
+          }}
         />
       )}
       {lightbox && (

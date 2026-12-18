@@ -359,6 +359,12 @@ export interface AppSettings {
   sidebarWidth: number
   /** スレ検索の範囲(検索先の id。utils/threadSearch の SEARCH_SOURCES)。既定はお気に入り板だけ */
   threadSearchSources: string[]
+  /** AI の接続先(utils/aiProviders の id。既定はこのパソコンの Ollama) */
+  aiProvider: string
+  /** 接続先ごとに選んだモデル(接続先の id → モデルの名前) */
+  aiModels: Record<string, string>
+  /** 「そのほか(OpenAI 互換)」の送り先 */
+  aiCustomUrl: string
   /** 左のサイドバーの項目(スマホの左のメニューと同じ考え方): 並び・出さないもの・下に固定するもの(通知・設定のすぐ上。お気に入り板が増えても隠れない) */
   sidebarOrder: SidebarKey[]
   sidebarHidden: SidebarKey[]
@@ -727,6 +733,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   // スマホの幅(Web のスマホ表示など)はアドレス欄がないので、スマホのアプリと同じく下に固定して出す
   sidebarHidden: isMobile ? [] : ['url'],
   threadSearchSources: ['favorites'],
+  aiProvider: 'ollama',
+  aiModels: {},
+  aiCustomUrl: '',
   // 未読とスレ検索は下(通知・設定の上)に固定(2026-12-13 本人の方針。スマホの左のメニューと同じ)
   sidebarPinned: isMobile ? ['unread', 'search', 'url'] : ['unread', 'search'],
   threadHeaderHeight: 0,

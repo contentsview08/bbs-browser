@@ -6,6 +6,7 @@ use tauri::Manager;
 
 use tauri_plugin_sql::{Migration, MigrationKind};
 
+mod ai;
 mod chmate;
 mod chosen_paths;
 mod fonts;
@@ -854,6 +855,11 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             can_self_update,
+            ai::ai_chat,
+            ai::ai_models,
+            ai::ai_key_save,
+            ai::ai_key_clear,
+            ai::ai_key_exists,
             data_paths,
             list_system_fonts,
             fonts::font_status,

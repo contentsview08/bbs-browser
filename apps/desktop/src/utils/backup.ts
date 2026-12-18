@@ -154,6 +154,7 @@ const ARRAY_ITEM_CHECKS: Partial<Record<keyof AppSettings, (v: unknown) => boole
 /** 既定が空のオブジェクトの設定の、値の見本(キー操作は「操作 → キーの並び」) */
 const OBJECT_VALUE_SAMPLES: Partial<Record<keyof AppSettings, unknown>> = {
   keymap: ['G'],
+  aiModels: 'model',
 }
 
 /** 選択肢から選ぶ文字の設定。知らない値は読まない(既定のまま) */

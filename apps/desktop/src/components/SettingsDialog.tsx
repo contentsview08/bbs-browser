@@ -15,6 +15,7 @@ import { BoardsTab } from './settings/BoardsTab'
 import { DisplayTab } from './settings/DisplayTab'
 import { KeysTab } from './settings/KeysTab'
 import { NgTab } from './settings/NgTab'
+import { AiTab } from './settings/AiTab'
 import { NotifyTab } from './settings/NotifyTab'
 import { PostsTab } from './settings/PostsTab'
 import { RefreshTab } from './settings/RefreshTab'
@@ -41,6 +42,7 @@ const TABS: { key: Tab; name: string; icon: string }[] = [
   { key: 'keys', name: 'キー操作', icon: 'keyboard' },
   { key: 'toolbars', name: 'ボタンの配置', icon: 'toolbar' },
   { key: 'ng', name: 'NG', icon: 'block' },
+  { key: 'ai', name: 'AI', icon: 'smart_toy' },
   { key: 'boardlist', name: '板一覧', icon: 'list_alt' },
   // お気に入り板と、自分で作った板のフォルダ
   { key: 'boards', name: '板の登録', icon: 'folder' },
@@ -119,6 +121,8 @@ export default function SettingsDialog(props: SettingsProps) {
         return <ToolbarsTab {...props} />
       case 'ng':
         return <NgTab {...props} />
+      case 'ai':
+        return <AiTab settings={props.settings} update={props.update} />
       case 'boardlist':
         return (
           <BoardListTab

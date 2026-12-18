@@ -79,7 +79,7 @@ fn place(window: &tauri::Window) -> Result<(std::path::PathBuf, bool), String> {
     Ok((crate::db_dir(window.app_handle())?, crate::portable_dir().is_some()))
 }
 
-fn load(service: &str, user: &str) -> Result<Option<String>, String> {
+pub(crate) fn load(service: &str, user: &str) -> Result<Option<String>, String> {
     match entry(service, user)?.get_password() {
         Ok(v) => Ok(Some(v)),
         Err(Error::NoEntry) => Ok(None),
@@ -87,14 +87,14 @@ fn load(service: &str, user: &str) -> Result<Option<String>, String> {
     }
 }
 
-fn save(service: &str, user: &str, value: &str) -> Result<(), String> {
+pub(crate) fn save(service: &str, user: &str, value: &str) -> Result<(), String> {
     if value.len() > VALUE_MAX {
         return Err("too_large".into());
     }
     entry(service, user)?.set_password(value).map_err(|_| UNAVAILABLE.to_string())
 }
 
-fn clear(service: &str, user: &str) -> Result<(), String> {
+pub(crate) fn clear(service: &str, user: &str) -> Result<(), String> {
     match entry(service, user)?.delete_credential() {
         Ok(()) | Err(Error::NoEntry) => Ok(()),
         Err(_) => Err(UNAVAILABLE.into()),
@@ -102,7 +102,7 @@ fn clear(service: &str, user: &str) -> Result<(), String> {
 }
 
 /// Secret Service の呼び出しは待つことがあるので、画面の処理を止めない
-async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
+pub(crate) async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
     tauri::async_runtime::spawn_blocking(f).await.map_err(|_| UNAVAILABLE.to_string())?
 }
 

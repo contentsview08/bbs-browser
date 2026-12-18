@@ -26,14 +26,29 @@ jobs:
           workspaces: apps/desktop/src-tauri
       - run: npm ci
       # 自動更新の入れ物(.app.tar.gz)も作るので、署名の鍵を渡す(Windows・Linux と同じ鍵)
-      - run: npm run build -- --target universal-apple-darwin --bundles dmg
+      # APPLE_SIGNING_IDENTITY "-": ad-hoc 署名(Apple の登録なしで付けられる署名)。Apple Silicon の Mac は署名のない実行ファイルを動かさない
+      # (macOS 27・A18 の Mac で「permission denied」で起動しなかった報告。2026-12-19)
+      - run: npm run build -- --target universal-apple-darwin --bundles app,dmg
         env:
+          APPLE_SIGNING_IDENTITY: '-'
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
           OBB_GOOGLE_CLIENT_ID: ${{ secrets.OBB_GOOGLE_CLIENT_ID }}
           OBB_GOOGLE_CLIENT_SECRET: ${{ secrets.OBB_GOOGLE_CLIENT_SECRET }}
+      # 入れ物を確かめる: 実行ファイルに実行の印があるか・両方の CPU の分が入っているか・署名が通るか(ログに残す)
+      - name: 入れ物を確かめる
+        run: |
+          APP=$(ls -d apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app | head -1)
+          ls -l "$APP/Contents/MacOS/"
+          lipo -info "$APP/Contents/MacOS/"*
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          codesign -dv --verbose=2 "$APP" 2>&1 | head -20
+          # dmg を使えない人のために、.app を属性ごと ZIP にしたものも残す(ditto は実行の印と署名を保つ)
+          ditto -c -k --keepParent "$APP" "apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/OBB-macos-app.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: OBB-macos
           if-no-files-found: error
-          path: apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          path: |
+            apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+            apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.zip

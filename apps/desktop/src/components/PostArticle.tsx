@@ -50,6 +50,8 @@ export interface PostHandlers extends BodyHandlers {
   doubleTapReply?: boolean
   /** PC: ダブルクリックの操作(設定 postDoubleClick)。none か未指定なら、1 回の押しですぐツリー */
   doubleClick?: PostDoubleClick
+  /** PC: 1 回押したときにアンカーツリーを出すか(設定 postClick)。false ならダブルクリックの操作でだけ出す */
+  clickTree?: boolean
   /** 頭の日時の出し方・ID を短く出すか(設定 dateStyle・idShort) */
   dateStyle?: DateStyle
   idShort?: boolean
@@ -980,6 +982,8 @@ function PostArticle(props: Props) {
     if ((e.target as HTMLElement).closest('button, a, [role="button"], video, input, label')) return
     if (window.getSelection()?.toString().trim()) return
     const el = e.currentTarget
+    // PC で「1 回押したときは何もしない」にしていれば、ツリーはダブルクリックの操作でだけ出す(スマホはいつも出す)
+    const clickTree = isMobile || handlers.clickTree !== false
     /** 2 回目が来るまで少し待ち、来たら second、来なければツリー */
     const waitSecond = (second: () => void) => {
       if (tapTimer.current !== undefined) {
@@ -990,7 +994,7 @@ function PostArticle(props: Props) {
       }
       tapTimer.current = setTimeout(() => {
         tapTimer.current = undefined
-        if (hasConnections) handlers.onBody(post.no, el)
+        if (hasConnections && clickTree) handlers.onBody(post.no, el)
       }, DOUBLE_TAP_MS)
     }
     // PC: ダブルクリックの操作(設定)
@@ -1006,7 +1010,7 @@ function PostArticle(props: Props) {
     // ダブルタップで返信(設定。スマホのアプリと同じ)
     const onReply = handlers.onReply
     if (handlers.doubleTapReply && onReply && isMobile) return waitSecond(() => onReply(post.no))
-    if (hasConnections) handlers.onBody(post.no, el)
+    if (hasConnections && clickTree) handlers.onBody(post.no, el)
   }
 
   const bodyBlock = (

@@ -164,7 +164,18 @@ export default function PostPopup(props: Props) {
       style={{ zIndex: 9000 }}
       // 一番上の外を押したら閉じる。ただし、中で押し始めて外で離した・文字を選んでいるときは閉じない。
       // 下の段のポップアップの上を押したときは、その段より上をまとめて閉じる(その段が一番上になる)。
-      onMouseDown={(e) => (down.current = e.target === e.currentTarget)}
+      onMouseDown={(e) => {
+        down.current = e.target === e.currentTarget
+        // 中ボタン(ホイールの押し込み)で閉じるので、押したときに出る自動スクロールを止める
+        if (e.button === 1) e.preventDefault()
+      }}
+      // ホイールの押し込みで、一番上のポップアップを 1 段閉じる(画像のビューアーと同じ。ポップアップの上でも外でも)
+      onAuxClick={(e) => {
+        if (e.button !== 1) return
+        e.preventDefault()
+        e.stopPropagation()
+        props.onCloseTop()
+      }}
       onClick={(e) => {
         const wasDown = down.current
         down.current = false

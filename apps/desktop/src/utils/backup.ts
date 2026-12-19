@@ -161,6 +161,7 @@ const OBJECT_VALUE_SAMPLES: Partial<Record<keyof AppSettings, unknown>> = {
 /** 選択肢から選ぶ文字の設定。知らない値は読まない(既定のまま) */
 const ENUM_VALUES: Partial<Record<keyof AppSettings, readonly string[]>> = {
   threadSort: ['subject', 'momentum', 'newest', 'count'],
+  postClick: ['tree', 'none'],
 }
 
 /**

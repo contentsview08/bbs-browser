@@ -619,6 +619,8 @@ export interface AppSettings {
   doubleTapReply: boolean
   /** PC: レスをダブルクリックしたときの操作(none なら何もしない。1 回の押しはアンカーツリー) */
   postDoubleClick: PostDoubleClick
+  /** PC: レスを 1 回押したとき。tree はアンカーツリーを出す(今まで)、none は何もしない(ダブルクリックの操作で出す。うっかり押しでツリーが出ないように) */
+  postClick: 'tree' | 'none'
   /** 振動で知らせる(ジェスチャー・引っぱって更新が決まったとき、長押しのメニュー。スマホ) */
   haptics: boolean
   /** 自分の配色(地・面・字・強調・未読・自分の 6 色。CustomScheme の JSON)。空なら作っていない */
@@ -867,6 +869,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   listShape: 'normal',
   doubleTapReply: false,
   postDoubleClick: 'none',
+  postClick: 'tree',
   haptics: true,
   customScheme: '',
   lookThemes: [],

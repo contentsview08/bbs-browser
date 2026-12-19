@@ -119,7 +119,20 @@ export function PostsTab({ settings: s, update }: Pick<SettingsProps, 'settings'
           onChange={(v) => update('anchorPopup', v)}
         />
       </Section>
-      <Section desktopOnly title="レスをダブルクリックしたとき" note="1 回押したときは、今までどおりアンカーツリー(ダブルクリックに操作を割り当てると、1 回の押しは少し遅れます)">
+      <Section desktopOnly title="レスを 1 回押したとき" note="「何もしない」にすると、うっかり押してもアンカーツリーが出ません。ツリーはダブルクリックで出します(下の「ダブルクリックしたとき」がなしなら、アンカーツリーにします)">
+        <Choice
+          value={s.postClick}
+          options={[
+            { key: 'tree' as const, name: 'アンカーツリーを出す' },
+            { key: 'none' as const, name: '何もしない(ダブルクリックで出す)' },
+          ]}
+          onChange={(v) => {
+            update('postClick', v)
+            if (v === 'none' && s.postDoubleClick === 'none') update('postDoubleClick', 'tree')
+          }}
+        />
+      </Section>
+      <Section desktopOnly title="レスをダブルクリックしたとき" note="ダブルクリックに操作を割り当てると、1 回押したときのアンカーツリーは少し遅れて出ます(2 回目を待つため)">
         <Choice value={s.postDoubleClick} options={POST_DOUBLE_CLICKS} onChange={(v) => update('postDoubleClick', v)} />
       </Section>
       <Section title="文字の大きさ・余白" note="スレ表示の ︙ の「文字の大きさ・余白」でも、見ながら変えられます。基本の文字の大きさは「表示」にあります">

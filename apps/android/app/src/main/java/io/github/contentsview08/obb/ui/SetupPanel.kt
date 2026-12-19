@@ -62,11 +62,7 @@ fun SetupPanel(vm: AppViewModel) {
     OverlayPanel(visible = vm.setupOpen, onClose = { vm.finishSetup() }) {
         val p = vm.prefs
         var step by remember { mutableIntStateOf(0) }
-        val context = androidx.compose.ui.platform.LocalContext.current
-        // AI の接続が使える形なら、最初に「おまかせ」(言葉で頼むと AI が見た目を決める。ui/AiStyleSetup.kt)
-        val withAi = remember(vm.setupOpen) { aiReady(context, p) }
-        val aiSession = remember(vm.setupOpen) { AiStyleSession(p) }
-        val steps = (if (withAi) listOf("おまかせ") else emptyList()) + listOf("配色", "レスの見た目", "細かい表示", "ボタンの配置")
+        val steps = listOf("配色", "レスの見た目", "細かい表示", "ボタンの配置")
         // 開き直したら最初の段から
         LaunchedEffect(vm.setupOpen) { if (vm.setupOpen) step = 0 }
         Column(Modifier.fillMaxSize().background(Palette.base)) {
@@ -108,16 +104,15 @@ fun SetupPanel(vm: AppViewModel) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     // どの段も、一番上はスレッド表示画面の見本(選ぶたびに変わる)
                     ScreenSample(vm)
-                    when (steps[st]) {
-                        "おまかせ" -> AiStyleStep(vm, aiSession)
-                        "配色" -> {
+                    when (st) {
+                        0 -> {
                             Lead("配色を選んでください。あとから「設定 → スキンと配色」で、スキンも含めて変えられます")
                             Group {
                                 SwitchRow("スマホのダーク・ライトに合わせる", p.followOsTheme, desc = "オンにすると、スマホの設定で配色が切り替わります") { p.followOsTheme = it }
                             }
                             Group("配色") { SchemeRow(p) }
                         }
-                        "レスの見た目" -> {
+                        1 -> {
                             Lead("レスの見た目を選んでください。細かい設定は、あとから各画面の「表示スタイル」で")
                             Group("レスの見た目") {
                                 for ((key, label) in pickablePostStyles(p.postStyle)) {
@@ -125,7 +120,7 @@ fun SetupPanel(vm: AppViewModel) {
                                 }
                             }
                         }
-                        "細かい表示" -> {
+                        2 -> {
                             Lead("細かい表示です。名前・ID・日時の出し方、人気のレスと自分の書き込みの帯などを選んでください。あとからでも「表示スタイル」で変えられます")
                             Group("レスの頭と本文") { PostDisplayTab(p) }
                         }

@@ -57,14 +57,13 @@ private const val KEY_ALIAS = "obb_sync_wrap"
 private const val GCM_IV = 12
 private const val GCM_TAG_BITS = 128
 
-/** Android Keystore の鍵で包む。alias は鍵の名前(同期の鍵と AI の鍵で分ける。data/Ai.kt) */
-internal class AndroidKeystoreWrap(private val alias: String = KEY_ALIAS) : KeyWrap {
+private class AndroidKeystoreWrap : KeyWrap {
     private fun key(): SecretKey {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (ks.getKey(alias, null) as? SecretKey)?.let { return it }
+        (ks.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
         val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
         gen.init(
-            KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            KeyGenParameterSpec.Builder(KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                 .setKeySize(256)

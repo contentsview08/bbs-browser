@@ -118,6 +118,7 @@ import io.github.contentsview08.obb.data.parseLicenses
 import io.github.contentsview08.obb.data.spdxLinks
 
 private val TITLES = mapOf(
+    "ai" to "AI",
     "theme" to "スキンと配色", "text" to "文字", "list" to "スレ一覧", "thread" to "スレ表示", "media" to "画像と動画",
     "write" to "書き込み", "gestures" to "ジェスチャー", "bars" to "ボタンの配置", "bars_thread" to "スレッド表示画面", "bars_list" to "スレッド一覧画面", "drawer" to "左のメニュー", "bars_history" to "履歴画面", "behavior" to "スクロールと更新", "notify" to "通知", "ng" to "NG", "nglist" to "NG の一覧", "kwlist" to "キーワードの一覧",
     "sites" to "板の登録", "menus" to "BBS メニュー", "accounts" to "掲示板ごとの設定", "history" to "履歴", "backup" to "バックアップ", "about" to "このアプリについて", "custom" to "配色を編集", "skin" to "スキンを編集", "licenses" to "使っているソフトウェア", "sync" to io.github.contentsview08.obb.sync.SyncText.LABELS.getValue("section"),
@@ -237,6 +238,7 @@ fun SettingsScreen(vm: AppViewModel, start: String? = null) {
                 "behavior" -> BehaviorPage(vm)
                 "notify" -> NotifyPage(vm)
                 "ng" -> NgPage(vm) { sub = it }
+                "ai" -> AiPage(vm)
                 "sites" -> SitesPage(vm, menus = false)
                 "menus" -> SitesPage(vm, menus = true)
                 "accounts" -> AccountsPage(vm) { sub = it }
@@ -326,6 +328,9 @@ private fun SettingsTop(vm: AppViewModel, openFromSearch: (String) -> Unit, open
     }
     Group("NG") {
         NavRow(Icons.Filled.Block, Color(0xFFEF4444), "NG", value = "${p.ngRules.size} 件") { open("ng") }
+    }
+    Group("AI") {
+        NavRow(Icons.Filled.AutoAwesome, Color(0xFF8B5CF6), "AI", value = io.github.contentsview08.obb.data.Ai.providerOf(p.aiProvider).name) { open("ai") }
     }
     Group("板") {
         NavRow(Icons.Filled.Folder, Color(0xFF14B8A6), "板の登録", value = "${vm.favorites.size} 板" + (if (vm.folders.isNotEmpty()) "・${vm.folders.size} フォルダ" else "")) { open("sites") }

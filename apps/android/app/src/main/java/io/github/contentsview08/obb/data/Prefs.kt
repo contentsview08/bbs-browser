@@ -380,6 +380,20 @@ class Prefs(context: Context) {
     var defaultBoardFolder by pref("defaultBoardFolder", "fav")
     /** スレ検索の範囲(検索先の id を , でつなぐ。data/ThreadSearch.SOURCES。既定はお気に入り板だけ。PC 版の threadSearchSources と同じ) */
     var threadSearchSources by wordsPref("threadSearchSources", listOf("favorites"), ",")
+    // ── AI の接続(data/Ai.kt。PC 版の aiProvider・aiModels・aiCustomUrl と同じ考え方。鍵は別の所) ──
+    /** 接続先(Ai.PROVIDERS の id) */
+    var aiProvider by pref("aiProvider", Ai.DEFAULT_PROVIDER)
+    /** 接続先ごとに選んだモデル(JSON。接続先の id → モデルの名前) */
+    private var aiModelsJson by pref("aiModels", "{}")
+    fun aiModel(provider: String): String = runCatching { JSONObject(aiModelsJson).optString(provider) }.getOrDefault("")
+    fun setAiModel(provider: String, model: String) {
+        val o = runCatching { JSONObject(aiModelsJson) }.getOrElse { JSONObject() }
+        aiModelsJson = o.put(provider, model).toString()
+    }
+    /** PC の Ollama の送り先(例: http://192.168.0.10:11434/v1) */
+    var aiOllamaUrl by pref("aiOllamaUrl", "")
+    /** 「そのほか(OpenAI 互換)」の送り先 */
+    var aiCustomUrl by pref("aiCustomUrl", "")
     /** 新しい版の確かめ: 最後に確かめた時刻・そのときの最新のリリース(AppUpdate.encode)・設定の一番上の知らせを × で消した版 */
     var updateCheckedAt by pref("updateCheckedAt", 0L)
     var updateLatest by pref("updateLatest", "")

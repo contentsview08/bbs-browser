@@ -110,11 +110,6 @@ export interface PostHandlers extends BodyHandlers {
   onPostAction?: (post: Post, actionId: string) => void
   /** レスへの操作の種類(コネクタの postActions)。「その他」のメニューに並べる */
   postActions?: PostActionDef[]
-  /** 「AI に聞く」のひな形(名前)。押すと onAskAi */
-  aiPrompts?: { id: string; name: string }[]
-  onAskAi?: (post: Post, promptId: string) => void
-  /** 設定 → AI を開く(ひな形を直す) */
-  onEditAiPrompts?: () => void
   /** NG の画面を、元の文字を入れた状態で開く */
   onNgDraft?: (
     target: 'content' | 'posterName' | 'posterId' | 'threadTitle',
@@ -563,20 +558,6 @@ function PostArticle(props: Props) {
                   : { id: 'markOwnId', label: '同じ ID のレスすべてに印を付ける', icon: 'group', onClick: () => handlers.onMarkOwn!(post, true, true) },
               ]
             : []),
-        ]
-      : []),
-    // AI に聞く: ひな形を小項目に並べる(設定 → AI で足す・直す)
-    ...(handlers.onAskAi && handlers.aiPrompts && handlers.aiPrompts.length > 0
-      ? [
-          {
-            id: 'ai',
-            label: 'AI に聞く',
-            icon: 'smart_toy',
-            children: [
-              ...handlers.aiPrompts.map((p) => ({ label: p.name, icon: 'smart_toy', onClick: () => handlers.onAskAi!(post, p.id) })),
-              ...(handlers.onEditAiPrompts ? [{ label: 'ひな形を直す…', icon: 'edit_note', onClick: handlers.onEditAiPrompts }] : []),
-            ],
-          },
         ]
       : []),
     // NG は 1 つの枠にまとめ、押すと小項目を広げる

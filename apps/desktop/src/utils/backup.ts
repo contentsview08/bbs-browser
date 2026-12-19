@@ -149,7 +149,6 @@ const ARRAY_ITEM_CHECKS: Partial<Record<keyof AppSettings, (v: unknown) => boole
   quickPhrases: isString,
   postToolbar2: isString,
   threadSearchSources: isString,
-  aiPrompts: (v) => !!v && typeof v === 'object' && ['id', 'name', 'prompt'].every((k) => typeof (v as Record<string, unknown>)[k] === 'string'),
 }
 
 /** 既定が空のオブジェクトの設定の、値の見本(キー操作は「操作 → キーの並び」) */

@@ -1327,7 +1327,10 @@ export default function App() {
         if (changed && boardRef.current?.url === t.boardUrl && !deletedIds.current.has(id))
           setStates((m) => {
             const cur = m.get(t.key)
-            return new Map(m).set(t.key, { postCount: saved.postCount, readNo: cur?.readNo ?? saved.readNo, status: saved.status })
+            // 既読は、一覧の値・取った時点の値・開いているタブの値の大きい方(1 画面に収まるスレは開いてすぐ全部既読になり、
+            // 取得より先に既読を書くので、取った時点の値だけだと未読が残って見えた)
+            const tabRead = tabsRef.current.find((x) => x.id === id)?.readNo ?? 0
+            return new Map(m).set(t.key, { postCount: saved.postCount, readNo: Math.max(cur?.readNo ?? saved.readNo, tabRead), status: saved.status })
           })
         return saved
       } catch (e) {
@@ -2503,7 +2506,9 @@ export default function App() {
     if (boardRef.current?.url === t.boardUrl)
       setStates((m) => {
         const cur = m.get(t.key)
-        if (!cur || no <= cur.readNo) return m
+        // 一覧がまだこのスレの状態を持っていなくても入れる(開いてすぐ既読になったスレの未読が、一覧に残らないように)
+        if (!cur) return new Map(m).set(t.key, { postCount: no, readNo: no, status: 'active' })
+        if (no <= cur.readNo) return m
         return new Map(m).set(t.key, { ...cur, readNo: no })
       })
     patchFav(t, (f) => (no > f.readNo ? { ...f, readNo: no } : f))

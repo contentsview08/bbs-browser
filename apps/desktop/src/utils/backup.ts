@@ -149,6 +149,7 @@ const isString = (v: unknown) => typeof v === 'string'
 /** 配列の設定の、要素の確かめ方。合わない要素は読み込まない(手で書き換えた値で描画が落ちないように) */
 const ARRAY_ITEM_CHECKS: Partial<Record<keyof AppSettings, (v: unknown) => boolean>> = {
   ngRules: isNgRule,
+  // AI NG は消したが、保存した値の互換のために確かめ方は残す
   aiNgRules: (v) => !!v && typeof v === 'object' && ['id', 'name', 'prompt'].every((k) => typeof (v as Record<string, unknown>)[k] === 'string'),
   // 知らないタブ(Android にだけあるタブ・古い名前)は捨てる。残すとスレ一覧が落ちた
   listTabs: (v) => typeof v === 'string' && [...LIST_TABS, ...HISTORY_TABS].some((t) => t.key === v),
@@ -166,7 +167,6 @@ const ARRAY_ITEM_CHECKS: Partial<Record<keyof AppSettings, (v: unknown) => boole
 /** 既定が空のオブジェクトの設定の、値の見本(キー操作は「操作 → キーの並び」) */
 const OBJECT_VALUE_SAMPLES: Partial<Record<keyof AppSettings, unknown>> = {
   keymap: ['G'],
-  aiModels: 'model',
 }
 
 /** 選択肢から選ぶ文字の設定。知らない値は読まない(既定のまま) */

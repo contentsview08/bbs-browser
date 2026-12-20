@@ -77,7 +77,6 @@ export type SettingsTab =
   | 'keys'
   | 'toolbars'
   | 'ng'
-  | 'ai'
   | 'boardlist'
   | 'boards'
   | 'menus'

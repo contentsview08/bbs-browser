@@ -133,8 +133,6 @@ import LinkPanelFrame from './components/LinkPanelFrame'
 import { setSavePlaceLookup } from './host/saveImage'
 import { EMPTY_MARKS, bodyKey, type TrollMarks } from './utils/autoNg'
 import { useTrollModel } from './hooks/useTrollModel'
-import { aiModelStatus, configureAiNgEngine, removeOldModelFiles, startAiModel, stopAiModel, testScore } from './hooks/useAiNg'
-import { aiTargetOf } from './host/ai'
 
 /** 閉じたタブを覚えておく数(Shift+X で開き直す) */
 const CLOSED_TABS_MAX = 20
@@ -1009,20 +1007,16 @@ export default function App() {
   }
   // 印から育つ判定(utils/trollModel.ts)。ログの数え上げと学習は画面の外(workers/trollWorker.ts)で行う
   const trollJudge = useTrollModel(store, settings.autoNg, markRecords)
-  // AI NG のモデルは、使う設定で、効く条件が 1 つ以上あるときだけ動かす(取ってあれば通信しない)。条件がないのに 355MB を読み込まない
-  const aiNgWanted = settings.aiNgEnabled && settings.aiNgRules.some((r) => r.enabled && r.prompt.trim() !== '')
-  // AI NG は AI の接続(設定 → AI の LLM)で判定する。接続先・条件・印が変わったら入れ直す
-  const aiNgTarget = aiTargetOf(settings)
+  // 前の AI NG(2026-12-20 に消した)の判定モデルのファイル(Cache Storage の transformers-cache・約 355MB)を一度だけ消す
   useEffect(() => {
-    configureAiNgEngine({ target: aiNgTarget, rules: settings.aiNgRules, overrides: settings.aiNgOverrides })
-    // 接続先は中身で見る(aiTargetOf は描くたびに新しい)
-  }, [aiNgTarget.provider.id, aiNgTarget.baseUrl, aiNgTarget.model, settings.aiNgRules, settings.aiNgOverrides])
-  useEffect(() => {
-    if (aiNgWanted) startAiModel()
-    else stopAiModel()
-  }, [aiNgWanted])
-  // 前の判定モデル(約 355MB)のファイルを一度だけ消す
-  useEffect(() => removeOldModelFiles(), [])
+    try {
+      if (localStorage.getItem('obb-old-ai-model-removed')) return
+      localStorage.setItem('obb-old-ai-model-removed', '1')
+    } catch {
+      return
+    }
+    if (typeof caches !== 'undefined') void caches.delete('transformers-cache').catch(() => undefined)
+  }, [])
   /** 一覧・お気に入りスレ・履歴の取り直しで分かったレス数のうち、一番新しいもの(多いもの) */
   const knownCount = (id: string) => Math.max(favCounts.get(id) ?? 0, historyCounts.get(id) ?? 0)
   const favCountsRef = useRef(favCounts)
@@ -2920,8 +2914,6 @@ export default function App() {
         replyOpenAccountSettings: () => rpcRef.current.replyOpenAccountSettings(),
         replyLoadDraft: (t: ThreadSummary) => rpcRef.current.replyLoadDraft(t),
         replySaveDraft: ({ thread, body }: { thread: ThreadSummary; body: string }) => rpcRef.current.replySaveDraft(thread, body),
-        aiModelStatus: () => aiModelStatus(),
-        aiTestScore: ({ text, prompt }: { text: string; prompt: string }) => testScore(text, prompt),
         ...syncRpc,
       }),
       onBroadcast('favorites-changed', () => void reloadFavorites(store)),

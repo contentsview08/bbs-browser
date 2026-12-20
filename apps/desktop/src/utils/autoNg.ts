@@ -7,7 +7,6 @@
 
 import type { Post } from '@bbs-browser/connectors'
 import { AXIS_LABEL, type Judgement } from './trollModel'
-import { aiHitLabel, type AiNgHit } from './aiNg'
 import { cyrb53 } from './identicon'
 
 export type AutoNgReason =
@@ -19,8 +18,6 @@ export type AutoNgReason =
   | { kind: 'marked' }
   /** 印から学んだ判定(utils/trollModel.ts)。p は確からしさ */
   | { kind: 'learned'; p: number; axis?: Judgement['axis'] }
-  /** AI NG */
-  | { kind: 'ai'; hit: AiNgHit }
 
 /** ユーザーが付けた印。どちらも本文の鍵(bodyKey)の集まり */
 export interface TrollMarks {
@@ -97,7 +94,5 @@ export function reasonLabel(r: AutoNgReason): string {
       return '荒らしの印を付けた本文'
     case 'learned':
       return `学んだ判定 ${Math.round(r.p * 100)}%(${r.axis ? AXIS_LABEL[r.axis] : '文字の並びの癖'})`
-    case 'ai':
-      return aiHitLabel(r.hit)
   }
 }

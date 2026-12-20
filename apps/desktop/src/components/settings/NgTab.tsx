@@ -1,11 +1,10 @@
 import NgManager from '../NgManager'
-import AiNgSettings from '../AiNgSettings'
 import { isMobile } from '../../utils/platform'
 import { ManagerRow, Toggle } from '../SettingParts'
 import { canOpenToolWindow, openToolWindow } from '../../host/crossWindow'
 import { type SettingsProps, Section, Choice } from './common'
 
-/** NG の設定: 出し方・自動 NG・AI NG・NG の一覧 */
+/** NG の設定: 出し方・自動 NG・NG の一覧 */
 export function NgTab({ settings: s, update }: Pick<SettingsProps, 'settings' | 'update'>) {
   const rules = s.ngRules
 
@@ -43,14 +42,6 @@ export function NgTab({ settings: s, update }: Pick<SettingsProps, 'settings' | 
           note="同じ長い本文の連投・同じ文字の繰り返しばかりのレスを、理由を付けて畳みます。レスのメニューの「荒らしとして NG」「荒らしじゃない」の印が 3 件以上たまると、印から学んで似た荒らしも畳みます"
         />
       </Section>
-
-      <Section
-        title="AI NG(条件で見つける)"
-        note="「他人を煽っている」のように、当てたい書き込みを文で書くと、端末の中の判定モデルがレスごとに当たり具合を出します。条件ごとに、隠す・畳む・印だけを選べます"
-      >
-        <AiNgSettings settings={s} update={update} />
-      </Section>
-
     </>
   )
 }

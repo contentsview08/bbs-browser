@@ -2,7 +2,6 @@
 // 見た目の設定は <html> の data-scheme / data-pattern / data-density 属性と .dark クラスに反映し、
 // 実際の色や余白は theme/theme.css・theme/patterns.css が CSS 変数で切り替える。
 import type { TabGroup } from '../utils/tabs'
-import { AI_NG_SAMPLES, type AiNgOverride, type AiNgRule } from '../utils/aiNg'
 import { setHaptics } from '../utils/haptics'
 import { customLineBg, customVars, isCustomDark, onColor, parseCustom } from './customScheme'
 import type { LookTheme } from './lookTheme'
@@ -308,6 +307,27 @@ export interface StoredNotification {
 /** 通知センターに溜める数 */
 export const NOTIFICATION_LOG_MAX = 200
 
+/** AI NG の条件(2026-12-20 に機能ごと消した。保存した値の形を残すためだけの型) */
+export interface AiNgRule {
+  id: string
+  name: string
+  prompt: string
+  threshold: number
+  show: 'hide' | 'fold' | 'mark'
+  enabled: boolean
+  boardUrl?: string
+  boardName?: string
+  withContext?: boolean
+  sameId?: boolean
+}
+
+/** AI NG の手の印(同じく互換のためだけ) */
+export interface AiNgOverride {
+  hit: string[]
+  miss: string[]
+  examples?: { text: string; hit: boolean }[]
+}
+
 export interface AppSettings {
   // 表示
   scheme: ColorScheme
@@ -359,12 +379,6 @@ export interface AppSettings {
   sidebarWidth: number
   /** スレ検索の範囲(検索先の id。utils/threadSearch の SEARCH_SOURCES)。既定はお気に入り板だけ */
   threadSearchSources: string[]
-  /** AI の接続先(utils/aiProviders の id。既定はこのパソコンの Ollama) */
-  aiProvider: string
-  /** 接続先ごとに選んだモデル(接続先の id → モデルの名前) */
-  aiModels: Record<string, string>
-  /** 「そのほか(OpenAI 互換)」の送り先 */
-  aiCustomUrl: string
   /** 左のサイドバーの項目(スマホの左のメニューと同じ考え方): 並び・出さないもの・下に固定するもの(通知・設定のすぐ上。お気に入り板が増えても隠れない) */
   sidebarOrder: SidebarKey[]
   sidebarHidden: SidebarKey[]
@@ -521,10 +535,9 @@ export interface AppSettings {
   ngMode: NgMode
   /** 自動 NG(同じ本文の連投・繰り返しばかりの文を荒らしとして畳む。utils/autoNg.ts) */
   autoNg: boolean
-  /** AI NG。オンのときだけモデルを取って動かす */
+  /** AI NG は 2026-12-20 に機能ごと消した。保存した値・同期・バックアップとの互換のためだけに項目を残している(どこからも使わない) */
   aiNgEnabled: boolean
   aiNgRules: AiNgRule[]
-  /** 手で付けた「当たる・当たらない」(条件の id → 本文の鍵) */
   aiNgOverrides: Record<string, AiNgOverride>
   /**
    * スマホ: 画面ごとの、スワイプの向きの並び(「right」「right,up」)→ 操作。
@@ -735,9 +748,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   // スマホの幅(Web のスマホ表示など)はアドレス欄がないので、スマホのアプリと同じく下に固定して出す
   sidebarHidden: isMobile ? [] : ['url'],
   threadSearchSources: ['favorites'],
-  aiProvider: 'ollama',
-  aiModels: {},
-  aiCustomUrl: '',
   // 未読とスレ検索は下(通知・設定の上)に固定(2026-12-13 本人の方針。スマホの左のメニューと同じ)
   sidebarPinned: isMobile ? ['unread', 'search', 'url'] : ['unread', 'search'],
   threadHeaderHeight: 0,
@@ -813,8 +823,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   ngRules: [],
   ngMode: 'aborn',
   autoNg: true,
+  // AI NG(2026-12-20 に消した。互換のためだけの項目)
   aiNgEnabled: false,
-  aiNgRules: AI_NG_SAMPLES.map((r, i) => ({ ...r, id: `sample-${i}` })),
+  aiNgRules: [],
   aiNgOverrides: {},
   // Web(hono-bbs)のスマホ表示に合わせた割り当て
   swipeGestures: {

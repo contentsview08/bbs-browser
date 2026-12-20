@@ -13,8 +13,6 @@ import { isMobile } from '../utils/platform'
 import { useHideOnScroll } from '../hooks/useHideOnScroll'
 import { useTouchPull } from '../hooks/useTouchPull'
 import { judgeAutoNg, type AutoNgReason, type TrollMarks } from '../utils/autoNg'
-import { activeRules, judgeAiNg, setOverride, threadContextOf } from '../utils/aiNg'
-import { scoreOf as aiScoreOf, useAiNgScores } from '../hooks/useAiNg'
 import type { Judgement } from '../utils/trollModel'
 import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react'
 import type { AttachmentRules, Post, PostActionDef, ReactionDef, PostConfirm, PostInput, PostLimits, PostResult, ThreadSummary } from '@bbs-browser/connectors'
@@ -218,7 +216,7 @@ interface Props {
   jumpTo?: { no: number; seq: number; flash?: boolean }
   /** 板の既定の名前(名無しの省略に使う) */
   nonameName?: string
-  /** スレの板(AI NG の「この板だけ」の条件に使う) */
+  /** スレの板(NG の「この板だけ」に使う) */
   boardUrl?: string
   /** 画像の保存先の書き方に入れるスレ */
   saveThread?: SaveThread
@@ -374,15 +372,15 @@ type ArticleProps = ComponentProps<typeof PostArticle>
 
 /** 続けて並んだあぼーんをまとめた 1 行。押すと広げる・まとめ直す */
 function NgRunRow(props: {
-  run: { nos: number[]; auto: number; ai: number; rule: number }
+  run: { nos: number[]; auto: number; rule: number }
   first: number
   last?: Post
   open: boolean
   onToggle: () => void
 }) {
   const { run } = props
-  const count = run.auto + run.ai + run.rule
-  const parts = [run.auto > 0 && `自動 NG ${run.auto}`, run.ai > 0 && `AI NG ${run.ai}`, run.rule > 0 && `NG ${run.rule}`].filter(Boolean).join('・')
+  const count = run.auto + run.rule
+  const parts = [run.auto > 0 && `自動 NG ${run.auto}`, run.rule > 0 && `NG ${run.rule}`].filter(Boolean).join('・')
   return (
     <article data-no={run.nos[0]} style={{ paddingLeft: 'var(--post-padding-x)', paddingRight: 'var(--post-padding-x)', paddingTop: 6, paddingBottom: 6 }}>
       <button
@@ -429,7 +427,6 @@ interface FrameShared {
   groupRuns: boolean
   isNg: (p: Post) => boolean
   autoNg: Map<number, AutoNgReason>
-  aiMarkOf: (no: number) => ArticleProps['aiMark']
   ngMode: ArticleProps['ngMode']
   showThumbnails: boolean
   showIdenticon: boolean
@@ -459,7 +456,6 @@ function postArticleProps(p: Post, s: FrameShared) {
     variant: s.variant,
     ng: s.isNg(p),
     autoNg: s.autoNg.get(p.no),
-    aiMark: s.aiMarkOf(p.no),
     showThumbnails: s.showThumbnails,
     showIdenticon: s.showIdenticon,
     showLinkPreview: s.showLinkPreview,
@@ -513,7 +509,7 @@ const PostFrame = memo(function PostFrame(props: {
   /** 中身を出すか */
   showArticle: boolean
   /** あぼーんのまとまりの先頭なら、そのまとまり */
-  runHead?: { nos: number[]; auto: number; ai: number; rule: number }
+  runHead?: { nos: number[]; auto: number; rule: number }
   runOpen: boolean
   /** ツリー表示の字下げの段(ツリーでなければ undefined) */
   depth?: number
@@ -650,43 +646,9 @@ export default function ThreadView(props: Props) {
   if (props.active) trollJudgeRef.current = props.trollJudge
   const trollJudge = trollJudgeRef.current
   /** 自動 NG(荒らしの判定)で畳むレスと、その理由 */
-  const autoNgBase = useMemo(
+  const autoNg = useMemo(
     () => (settings.autoNg ? judgeAutoNg(log.posts, props.trollMarks, trollJudge) : new Map<number, AutoNgReason>()),
     [settings.autoNg, log.posts, props.trollMarks, trollJudge],
-  )
-  // AI NG: 利用者の条件に当たったレス。畳む・隠すものは自動 NG と同じ並びに入れ、印だけのものは別に持つ
-  const aiRules = useMemo(() => (settings.aiNgEnabled ? activeRules(settings.aiNgRules, props.boardUrl) : []), [settings.aiNgEnabled, settings.aiNgRules, props.boardUrl])
-  // スレの話題(スレタイと 1 レス目の頭)。文脈つきの条件に添える
-  const aiContext = useMemo(() => threadContextOf(log.title, log.posts[0]?.body), [log.title, log.posts[0]?.body])
-  const aiVersion = useAiNgScores(
-    log.posts,
-    aiRules.map((r) => r.prompt),
-    aiRules.length > 0,
-    props.active,
-    aiRules.map((r) => (r.withContext ? aiContext : undefined)),
-  )
-  // 手の印から学んだ判定(印が変わったときだけ学び直す)
-  const aiNg = useMemo(
-    () => judgeAiNg(log.posts, aiRules, aiScoreOf, settings.aiNgOverrides, new Map(), aiContext),
-    // aiVersion: 当たり具合が届いたら判定し直す
-    [log.posts, aiRules, settings.aiNgOverrides, aiVersion, aiContext],
-  )
-  const autoNg = useMemo(() => {
-    if (aiNg.size === 0) return autoNgBase
-    const m = new Map(autoNgBase)
-    for (const [no, hit] of aiNg) if (hit.rule.show !== 'mark' && !m.has(no)) m.set(no, { kind: 'ai', hit })
-    return m
-  }, [autoNgBase, aiNg])
-  const aiMarkOf = useCallback(
-    (no: number) => {
-      const h = aiNg.get(no)
-      return h?.rule.show === 'mark' ? h : undefined
-    },
-    [aiNg],
-  )
-  const onMarkAi = useCallback(
-    (p: Post, ruleId: string, mark: 'hit' | 'miss' | null) => props.onUpdateSetting?.('aiNgOverrides', setOverride(settings.aiNgOverrides, ruleId, p.body, mark)),
-    [props.onUpdateSetting, settings.aiNgOverrides],
   )
   const isNgRule = props.isNg
   // レスのメニューが読む NG の一覧(変わるたびに全部のレスを描き直さないよう、控えを読む)
@@ -1200,22 +1162,16 @@ export default function ThreadView(props: Props) {
    * 透明あぼーんの設定では、ユーザーの NG(描かない)は数えずに飛ばし、自動 NG だけをまとめる
    */
   const ngRuns = useMemo(() => {
-    const runs = new Map<number, { nos: number[]; auto: number; ai: number; rule: number }>()
+    const runs = new Map<number, { nos: number[]; auto: number; rule: number }>()
     const firstOf = new Map<number, number>()
     // ツリーでは番号の続きが画面の続きにならないので、まとめない
     if (!settings.groupNg || visibleNos || tree) return { runs, firstOf }
     let cur: number[] = []
     const close = () => {
-      // AI NG の「隠す」は数えない(何も出さないので)
-      const aiHidden = (no: number) => {
-        const r = autoNg.get(no)
-        return r?.kind === 'ai' && r.hit.rule.show === 'hide' && !isNgRule(byNo.get(no)!)
-      }
-      const shown = cur.filter((no) => (settings.ngMode !== 'hide' || autoNg.has(no)) && !aiHidden(no))
+      const shown = cur.filter((no) => settings.ngMode !== 'hide' || autoNg.has(no))
       if (shown.length >= 2) {
-        const machine = shown.filter((no) => autoNg.has(no) && !isNgRule(byNo.get(no)!))
-        const ai = machine.filter((no) => autoNg.get(no)?.kind === 'ai').length
-        runs.set(cur[0], { nos: cur, auto: machine.length - ai, ai, rule: shown.length - machine.length })
+        const auto = shown.filter((no) => autoNg.has(no) && !isNgRule(byNo.get(no)!)).length
+        runs.set(cur[0], { nos: cur, auto, rule: shown.length - auto })
         for (const no of cur) firstOf.set(no, cur[0])
       }
       cur = []
@@ -2135,8 +2091,6 @@ export default function ThreadView(props: Props) {
         onEditNg: props.onEditNg,
         onNgDraft: props.onNgDraft,
         onMarkTroll: props.onMarkTroll,
-        onMarkAi: aiRules.length > 0 && props.onUpdateSetting ? onMarkAi : undefined,
-        aiRules: aiRules.map((r) => ({ id: r.id, name: r.name || r.prompt })),
         onReply: canReply
           ? (no) => {
               setPopups([])
@@ -2216,7 +2170,7 @@ export default function ThreadView(props: Props) {
     // ポップアップの中身は renderRef で最新の値で描くので、NG の判定や自分のレスなど描くための値はここに入れない
     // 設定は、ここで使うものだけを見る(設定全体を見ると、配色を変えただけで、すべてのレスを描き直して重い)
     // レスのデータ(byNo・replies・posts・anchorCounts など)は dataRef で読むので、ここには入れない
-    [schemeDark, settings.anchorPopup, settings.idStyle, settings.heatStyle, settings.ownStyle, settings.doubleTapReply, settings.postDoubleClick, settings.postClick, settings.dateStyle, settings.idShort, settings.idPosition, settings.iconFromWatchoi, settings.nameSubtle, settings.scheme, settings.darkScheme, settings.lightScheme, settings.followOsTheme, settings.postStyle, thumbAuto, settings.urlShorten, canReply, props.onUrl, props.onAddNg, props.onRemoveNg, props.onEditNg, props.onNgDraft, props.textQuotes, props.onMarkTroll, onMarkAi, aiRules, props.onReact, props.reactionDefs, props.onPostAction, props.postActions, props.onDeletePost, props.onMarkOwn],
+    [schemeDark, settings.anchorPopup, settings.idStyle, settings.heatStyle, settings.ownStyle, settings.doubleTapReply, settings.postDoubleClick, settings.postClick, settings.dateStyle, settings.idShort, settings.idPosition, settings.iconFromWatchoi, settings.nameSubtle, settings.scheme, settings.darkScheme, settings.lightScheme, settings.followOsTheme, settings.postStyle, thumbAuto, settings.urlShorten, canReply, props.onUrl, props.onAddNg, props.onRemoveNg, props.onEditNg, props.onNgDraft, props.textQuotes, props.onMarkTroll, props.onReact, props.reactionDefs, props.onPostAction, props.postActions, props.onDeletePost, props.onMarkOwn],
   )
 
   /** アンカーツリーを描く(ポップアップの中身) */
@@ -2469,7 +2423,6 @@ export default function ThreadView(props: Props) {
       groupRuns: styleOpts.groupRuns,
       isNg,
       autoNg,
-      aiMarkOf,
       ngMode: settings.ngMode,
       showThumbnails: settings.thumbLoad !== 'never',
       showIdenticon: settings.idStyle === 'icon',
@@ -2482,7 +2435,7 @@ export default function ThreadView(props: Props) {
       replyToOwn,
       reactions: props.reactions,
     }),
-    [mainHandlers, searchTerms, pressPost, toggleRun, byNo, quotesOf, grossNos, anchorCounts, heatCounts, idCounts, idNths, iconCounts, settings.iconFromWatchoi, variant, replyPreviewOf, continuedFrom, styleOpts.groupRuns, isNg, autoNg, aiMarkOf, settings.ngMode, settings.thumbLoad, settings.idStyle, settings.showLinkPreview, settings.postToolbar2, settings.quickPhrases, display, opId, ownNos, replyToOwn, props.reactions],
+    [mainHandlers, searchTerms, pressPost, toggleRun, byNo, quotesOf, grossNos, anchorCounts, heatCounts, idCounts, idNths, iconCounts, settings.iconFromWatchoi, variant, replyPreviewOf, continuedFrom, styleOpts.groupRuns, isNg, autoNg, settings.ngMode, settings.thumbLoad, settings.idStyle, settings.showLinkPreview, settings.postToolbar2, settings.quickPhrases, display, opId, ownNos, replyToOwn, props.reactions],
   )
   const galleryItems = useMemo(() => (galleryOpen ? collectMedia(log.posts.filter((p) => !isNg(p))) : []), [galleryOpen, log.posts, isNg])
   /**

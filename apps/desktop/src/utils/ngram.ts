@@ -1,4 +1,4 @@
-// 印から学ぶ判定(utils/aiNg.ts・utils/trollModel.ts)に共通の、文字の並びの特徴量。
+// 印から学ぶ判定(utils/trollModel.ts)の、文字の並びの特徴量。
 // ハッシュの値を変えると、学び直しの結果が変わる
 
 function hash(s: string, dim: number): number {

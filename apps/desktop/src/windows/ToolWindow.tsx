@@ -10,7 +10,6 @@ import { sidebarKeys, useSettings } from '../ui/settings'
 import { broadcast, callMain, onBroadcast, onToolOpen, toolKindOfThisWindow, REPLY_CONTEXT_EVENT, REPLY_INSERT_EVENT, REPLY_POPUP_EVENT, type ReplyContext } from '../host/crossWindow'
 import ReplyForm, { type ReplyFormHandle } from '../components/ReplyForm'
 import type { UploadedFile } from '../host/uploader'
-import { mirrorAiModelStatus } from '../hooks/useAiNg'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import type { BackupExtras } from '../utils/backup'
 import { backupDatabase, restoreDatabase } from '../host/backup'
@@ -179,7 +178,6 @@ function SettingsWindow({ store, settings, update }: { store: LogStore; settings
       onBroadcast(FOLDERS_CHANGED, () => void reloadFolders()),
       onBroadcast('sites-changed', () => void reloadSites()),
       onBroadcast('accounts-changed', () => void reloadAccounts()),
-      mirrorAiModelStatus(),
       onToolOpen((p) => {
         if (p.tab) setRequestedTab({ tab: p.tab as SettingsTab, seq: Date.now() })
       }),

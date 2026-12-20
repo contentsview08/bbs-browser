@@ -102,7 +102,7 @@ export interface SyncControllerDeps {
 
 /**
  * 参加のとき、種まきで相手へ送るものが手元にあるか。閲覧履歴・既読・お気に入り(スレ・板)・書き込み履歴・自分のレスの印・
- * 上げた画像の履歴・サイト・NG を見る(設定は数えない)。最初から入っている掲示板・板は、まっさらな端末にもあるので数えない。
+ * 上げた画像の履歴・サイト・板のフォルダ・NG を見る(設定は数えない)。最初から入っている掲示板・板は、まっさらな端末にもあるので数えない。
  * 既読は履歴から外したスレの分も種まきで送るので、read_at がなくても read_no があれば数える
  */
 export async function hasLocalData(db: SyncSqlDb, adapters: readonly SyncAdapter[], ctx: AdapterContext, presetUrls: readonly string[]): Promise<boolean> {
@@ -115,6 +115,7 @@ export async function hasLocalData(db: SyncSqlDb, adapters: readonly SyncAdapter
   if (await any('FROM uploads')) return true
   if (await any(`FROM favorite_boards${notPreset('url')}`, [...presetUrls])) return true
   if (await any(`FROM sites${notPreset('menu_url')}`, [...presetUrls])) return true
+  if (await any('FROM board_folders')) return true
   const ng = adapters.find((a) => a.kind === NG_KIND)
   return ((await ng?.localLines?.(ctx)) ?? []).length > 0
 }

@@ -73,7 +73,9 @@
       "default": true,
       "kinds": [
         "favorite",
-        "order"
+        "order",
+        "folder",
+        "folder_board"
       ]
     },
     {

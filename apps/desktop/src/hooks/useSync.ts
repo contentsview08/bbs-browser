@@ -1,11 +1,12 @@
 // 同期のきっかけと、設定の窓からの頼みごと。自動の同期は前面にいる間だけ(きっかけの決まりは SyncScheduler)
 import { useEffect, useMemo, useRef } from 'react'
 import type { LogStore } from '@bbs-browser/logstore'
-import { favoriteBoardAdapters, FavoriteThreadAdapter, historyAdapters, ImageAdapter, NgAdapter, OwnPostAdapter, PostAdapter, SecretAdapter, SettingAdapter, SiteAdapter, SyncController, SyncScheduler, type ConfirmChoice, type CycleResult, type DroppedThread, type SyncGroup, type SyncIntervalId } from '@bbs-browser/sync'
+import { favoriteBoardAdapters, FavoriteThreadAdapter, folderAdapters, historyAdapters, ImageAdapter, NgAdapter, OwnPostAdapter, PostAdapter, SecretAdapter, SettingAdapter, SiteAdapter, SyncController, SyncScheduler, type ConfirmChoice, type CycleResult, type DroppedThread, type SyncGroup, type SyncIntervalId } from '@bbs-browser/sync'
 import { broadcast, onBroadcast } from '../host/crossWindow'
 import { cancelGoogleLogin, googleDrive } from '../host/google'
 import { resolveSyncBoard, resolveSyncSite, syncKeyHint, syncKeyStore, syncNgHost, syncSettingsHost } from '../host/sync'
 import { PRESET_URLS } from '../presets'
+import { FOLDERS_CHANGED } from '../utils/folders'
 import { isAppVisible } from '../utils/visibility'
 
 /** 適用で変わった種類ごとに、画面が読み直すもの。NG は設定の流れで写る */
@@ -17,6 +18,8 @@ export interface SyncReloaders {
   posts: (s: LogStore) => void
   /** 自分のレスの印(開いているタブの印を読み直す) */
   ownPosts: (s: LogStore) => void
+  /** 板のフォルダ(設定の窓には folders-changed で知らせる) */
+  folders: (s: LogStore) => void
   /** 閲覧履歴と既読。dropped は他の端末のログの削除が写ったスレ(タブを閉じる) */
   reads: (s: LogStore, dropped: readonly DroppedThread[]) => void
   retentionDays: () => number
@@ -34,6 +37,7 @@ export function useSync(store: LogStore | undefined, reloaders: SyncReloaders) {
       adapters: [
         new FavoriteThreadAdapter(store.db, resolveSyncBoard),
         ...favoriteBoardAdapters(store.db, resolveSyncBoard),
+        ...folderAdapters(store.db, resolveSyncBoard),
         new SiteAdapter(store.db, resolveSyncSite),
         new ImageAdapter(store.db),
         new SecretAdapter(store.db),
@@ -56,6 +60,10 @@ export function useSync(store: LogStore | undefined, reloaders: SyncReloaders) {
         if (r.applied.sites) {
           applied.current.sites(store)
           void broadcast('sites-changed', null)
+        }
+        if (r.applied.folders) {
+          applied.current.folders(store)
+          void broadcast(FOLDERS_CHANGED, null)
         }
         if (r.applied.uploads) applied.current.uploads(store)
         if (r.applied.posts) applied.current.posts(store)
@@ -98,10 +106,10 @@ export function useSync(store: LogStore | undefined, reloaders: SyncReloaders) {
       lastMove = now
       scheduler.activity()
     }
-    // 利用者の操作が送信待ちを積んだら、選んだ間隔を待たずに早めに送る。道具の窓(設定・お気に入り板など)の書き込みは知らせで受ける
+    // 利用者の操作が送信待ちを積んだら、選んだ間隔を待たずに早めに送る。道具の窓(設定・お気に入り板・板のフォルダなど)の書き込みは知らせで受ける
     const offOps = store.onSyncOps(() => scheduler.changed())
     const changed = () => scheduler.changed()
-    const offs = ['favorites-changed', 'sites-changed', 'settings-changed'].map((e) => onBroadcast(e, changed))
+    const offs = ['favorites-changed', FOLDERS_CHANGED, 'sites-changed', 'settings-changed'].map((e) => onBroadcast(e, changed))
     const network = () => scheduler.networkBack()
     if (isAppVisible()) quiet(scheduler.foreground())
     window.addEventListener('focus', focus)

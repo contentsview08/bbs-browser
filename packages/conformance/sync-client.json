@@ -13655,6 +13655,695 @@
   ]
  },
  {
+  "name": "板のフォルダ: 作る・足す・並べ替え・名前を変える・消すが別の端末に届く",
+  "devices": [
+   "pc",
+   "phone"
+  ],
+  "steps": [
+   {
+    "op": "pair_first",
+    "device": "pc"
+   },
+   {
+    "op": "pair_join",
+    "device": "phone",
+    "from": "pc"
+   },
+   {
+    "op": "folder_create",
+    "device": "pc",
+    "id": "f1",
+    "name": "よく見る"
+   },
+   {
+    "op": "folder_board_add",
+    "device": "pc",
+    "id": "f1",
+    "url": "https://eagle.5ch.io/a/",
+    "name": "a板"
+   },
+   {
+    "op": "folder_board_add",
+    "device": "pc",
+    "id": "f1",
+    "url": "https://eagle.5ch.io/b/",
+    "name": "b板"
+   },
+   {
+    "op": "folder_create",
+    "device": "pc",
+    "id": "f2",
+    "name": "実況"
+   },
+   {
+    "op": "folder_board_add",
+    "device": "pc",
+    "id": "f2",
+    "url": "https://eagle.5ch.io/a/",
+    "name": "a板"
+   },
+   {
+    "op": "advance_ms",
+    "ms": 1000
+   },
+   {
+    "op": "sync",
+    "device": "pc"
+   },
+   {
+    "op": "sync",
+    "device": "phone"
+   },
+   {
+    "op": "expect",
+    "expect": {
+     "phone": {
+      "folders": [
+       {
+        "id": "f1",
+        "name": "よく見る",
+        "boards": [
+         "https://eagle.5ch.io/a/",
+         "https://eagle.5ch.io/b/"
+        ]
+       },
+       {
+        "id": "f2",
+        "name": "実況",
+        "boards": [
+         "https://eagle.5ch.io/a/"
+        ]
+       }
+      ],
+      "applied_areas": [
+       "folders"
+      ],
+      "ops": 0
+     }
+    }
+   },
+   {
+    "op": "folder_board_order",
+    "device": "phone",
+    "id": "f1",
+    "urls": [
+     "https://eagle.5ch.io/b/",
+     "https://eagle.5ch.io/a/"
+    ]
+   },
+   {
+    "op": "folder_order",
+    "device": "phone",
+    "ids": [
+     "f2",
+     "f1"
+    ]
+   },
+   {
+    "op": "folder_rename",
+    "device": "phone",
+    "id": "f2",
+    "name": "じっきょう"
+   },
+   {
+    "op": "advance_ms",
+    "ms": 1000
+   },
+   {
+    "op": "sync",
+    "device": "phone"
+   },
+   {
+    "op": "sync",
+    "device": "pc"
+   },
+   {
+    "op": "expect",
+    "expect": {
+     "pc": {
+      "folders": [
+       {
+        "id": "f2",
+        "name": "じっきょう",
+        "boards": [
+         "https://eagle.5ch.io/a/"
+        ]
+       },
+       {
+        "id": "f1",
+        "name": "よく見る",
+        "boards": [
+         "https://eagle.5ch.io/b/",
+         "https://eagle.5ch.io/a/"
+        ]
+       }
+      ]
+     }
+    }
+   },
+   {
+    "op": "folder_remove",
+    "device": "pc",
+    "id": "f1"
+   },
+   {
+    "op": "advance_ms",
+    "ms": 1000
+   },
+   {
+    "op": "sync",
+    "device": "pc"
+   },
+   {
+    "op": "sync",
+    "device": "phone"
+   },
+   {
+    "op": "settle"
+   },
+   {
+    "op": "converged"
+   },
+   {
+    "op": "summary_same"
+   },
+   {
+    "op": "expect",
+    "expect": {
+     "phone": {
+      "folders": [
+       {
+        "id": "f2",
+        "name": "じっきょう",
+        "boards": [
+         "https://eagle.5ch.io/a/"
+        ]
+       }
+      ],
+      "folder_rows": [
+       {
+        "folder_id": "f2",
+        "url": "https://eagle.5ch.io/a/",
+        "connector_id": "2ch-compat",
+        "name": "a板"
+       }
+      ],
+      "pending": 0,
+      "ops": 0,
+      "needs_apply": 0
+     },
+     "pc": {
+      "folders": [
+       {
+        "id": "f2",
+        "name": "じっきょう",
+        "boards": [
+         "https://eagle.5ch.io/a/"
+        ]
+       }
+      ],
+      "kinds": {
+       "folder": 2,
+       "folder_board": 3
+      },
+      "tombstones": 3,
+      "pending": 0,
+      "ops": 0
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "板のフォルダ: 2 台が別々に同じフォルダへ足すと、両方の板が同じ並びで残る",
+  "devices": [
+   "pc",
+   "phone"
+  ],
+  "steps": [
+   {
+    "op": "pair_first",
+    "device": "pc"
+   },
+   {
+    "op": "pair_join",
+    "device": "phone",
+    "from": "pc"
+   },
+   {
+    "op": "folder_create",
+    "device": "pc",
+    "id": "f1",
+    "name": "よく見る"
+   },
+   {
+    "op": "folder_board_add",
+    "device": "pc",
+    "id": "f1",
+    "url": "https://eagle.5ch.io/a/",
+    "name": "a板"
+   },
+   {
+    "op": "sync",
+    "device": "pc"
+   },
+   {
+    "op": "sync",
+    "device": "phone"
+   },
+   {
+    "op": "offline",
+    "device": "pc"
+   },
+   {
+    "op": "offline",
+    "device": "phone"
+   },
+   {
+    "op": "advance_ms",
+    "ms": 1000
+   },
+   {
+    "op": "folder_board_add",
+    "device": "pc",
+    "id": "f1",
+    "url": "https://eagle.5ch.io/b/",
+    "name": "b板"
+   },
+   {
+    "op": "folder_board_add",
+    "device": "phone",
+    "id": "f1",
+    "url": "https://eagle.5ch.io/c/",
+    "name": "c板"
+   },
+   {
+    "op": "folder_rename",
+    "device": "phone",
+    "id": "f1",
+    "name": "スマホでつけた名前"
+   },
+   {
+    "op": "sync",
+    "device": "pc"
+   },
+   {
+    "op": "sync",
+    "device": "phone"
+   },
+   {
+    "op": "online",
+    "device": "pc"
+   },
+   {
+    "op": "online",
+    "device": "phone"
+   },
+   {
+    "op": "settle"
+   },
+   {
+    "op": "converged"
+   },
+   {
+    "op": "summary_same"
+   },
+   {
+    "op": "expect",
+    "expect": {
+     "pc": {
+      "folder_rows": [
+       {
+        "folder_id": "f1",
+        "url": "https://eagle.5ch.io/a/",
+        "connector_id": "2ch-compat",
+        "name": "a板"
+       },
+       {
+        "folder_id": "f1",
+        "url": "https://eagle.5ch.io/b/",
+        "connector_id": "2ch-compat",
+        "name": "b板"
+       },
+       {
+        "folder_id": "f1",
+        "url": "https://eagle.5ch.io/c/",
+        "connector_id": "2ch-compat",
+        "name": "c板"
+       }
+      ],
+      "folders": [
+       {
+        "id": "f1",
+        "name": "スマホでつけた名前",
+        "boards": [
+         "https://eagle.5ch.io/a/",
+         "https://eagle.5ch.io/c/",
+         "https://eagle.5ch.io/b/"
+        ]
+       }
+      ]
+     },
+     "phone": {
+      "folder_rows": [
+       {
+        "folder_id": "f1",
+        "url": "https://eagle.5ch.io/a/",
+        "connector_id": "2ch-compat",
+        "name": "a板"
+       },
+       {
+        "folder_id": "f1",
+        "url": "https://eagle.5ch.io/b/",
+        "connector_id": "2ch-compat",
+        "name": "b板"
+       },
+       {
+        "folder_id": "f1",
+        "url": "https://eagle.5ch.io/c/",
+        "connector_id": "2ch-compat",
+        "name": "c板"
+       }
+      ],
+      "folders": [
+       {
+        "id": "f1",
+        "name": "スマホでつけた名前",
+        "boards": [
+         "https://eagle.5ch.io/a/",
+         "https://eagle.5ch.io/c/",
+         "https://eagle.5ch.io/b/"
+        ]
+       }
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "板のフォルダ: 消したフォルダに別の端末が同時に足しても、どちらの画面にも出ず要約が揃う",
+  "devices": [
+   "pc",
+   "phone"
+  ],
+  "steps": [
+   {
+    "op": "pair_first",
+    "device": "pc"
+   },
+   {
+    "op": "pair_join",
+    "device": "phone",
+    "from": "pc"
+   },
+   {
+    "op": "folder_create",
+    "device": "pc",
+    "id": "f1",
+    "name": "よく見る"
+   },
+   {
+    "op": "folder_board_add",
+    "device": "pc",
+    "id": "f1",
+    "url": "https://eagle.5ch.io/a/",
+    "name": "a板"
+   },
+   {
+    "op": "sync",
+    "device": "pc"
+   },
+   {
+    "op": "sync",
+    "device": "phone"
+   },
+   {
+    "op": "advance_ms",
+    "ms": 1000
+   },
+   {
+    "op": "folder_remove",
+    "device": "pc",
+    "id": "f1"
+   },
+   {
+    "op": "folder_board_add",
+    "device": "phone",
+    "id": "f1",
+    "url": "https://eagle.5ch.io/b/",
+    "name": "b板"
+   },
+   {
+    "op": "sync",
+    "device": "pc"
+   },
+   {
+    "op": "sync",
+    "device": "phone"
+   },
+   {
+    "op": "sync",
+    "device": "pc"
+   },
+   {
+    "op": "settle"
+   },
+   {
+    "op": "converged"
+   },
+   {
+    "op": "summary_same"
+   },
+   {
+    "op": "expect",
+    "expect": {
+     "pc": {
+      "folders": [],
+      "folder_rows": []
+     },
+     "phone": {
+      "folders": [],
+      "folder_rows": []
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "板のフォルダ: 同期より前からあるフォルダは、始めたときと版を上げたあとの最初の周で送る",
+  "devices": [
+   "pc",
+   "phone"
+  ],
+  "seed": {
+   "pc": {
+    "folders": [
+     {
+      "id": "f1",
+      "name": "前から",
+      "boards": [
+       {
+        "url": "https://eagle.5ch.io/b/",
+        "name": "b板"
+       },
+       {
+        "url": "https://eagle.5ch.io/a/",
+        "name": "a板"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "steps": [
+   {
+    "op": "pair_first",
+    "device": "pc"
+   },
+   {
+    "op": "pair_join",
+    "device": "phone",
+    "from": "pc"
+   },
+   {
+    "op": "expect",
+    "expect": {
+     "phone": {
+      "folders": [
+       {
+        "id": "f1",
+        "name": "前から",
+        "boards": [
+         "https://eagle.5ch.io/b/",
+         "https://eagle.5ch.io/a/"
+        ]
+       }
+      ]
+     }
+    }
+   },
+   {
+    "op": "folder_row_raw",
+    "device": "phone",
+    "id": "f2",
+    "name": "版の前",
+    "boards": [
+     {
+      "url": "https://eagle.5ch.io/c/",
+      "name": "c板"
+     }
+    ]
+   },
+   {
+    "op": "restart",
+    "device": "phone"
+   },
+   {
+    "op": "sync",
+    "device": "phone"
+   },
+   {
+    "op": "sync",
+    "device": "pc"
+   },
+   {
+    "op": "settle"
+   },
+   {
+    "op": "converged"
+   },
+   {
+    "op": "summary_same"
+   },
+   {
+    "op": "expect",
+    "expect": {
+     "pc": {
+      "folders": [
+       {
+        "id": "f1",
+        "name": "前から",
+        "boards": [
+         "https://eagle.5ch.io/b/",
+         "https://eagle.5ch.io/a/"
+        ]
+       },
+       {
+        "id": "f2",
+        "name": "版の前",
+        "boards": [
+         "https://eagle.5ch.io/c/"
+        ]
+       }
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "板のフォルダ: お気に入りを切っている間は積まず、戻すと手元のフォルダが揃う",
+  "devices": [
+   "pc",
+   "phone"
+  ],
+  "steps": [
+   {
+    "op": "pair_first",
+    "device": "pc"
+   },
+   {
+    "op": "pair_join",
+    "device": "phone",
+    "from": "pc"
+   },
+   {
+    "op": "set_kind",
+    "device": "pc",
+    "group": "favorites",
+    "on": false
+   },
+   {
+    "op": "folder_create",
+    "device": "pc",
+    "id": "f1",
+    "name": "切っている間"
+   },
+   {
+    "op": "folder_board_add",
+    "device": "pc",
+    "id": "f1",
+    "url": "https://eagle.5ch.io/a/",
+    "name": "a板"
+   },
+   {
+    "op": "expect",
+    "expect": {
+     "pc": {
+      "ops": 0
+     }
+    }
+   },
+   {
+    "op": "sync",
+    "device": "pc"
+   },
+   {
+    "op": "sync",
+    "device": "phone"
+   },
+   {
+    "op": "expect",
+    "expect": {
+     "phone": {
+      "folders": []
+     }
+    }
+   },
+   {
+    "op": "set_kind",
+    "device": "pc",
+    "group": "favorites",
+    "on": true
+   },
+   {
+    "op": "sync",
+    "device": "pc"
+   },
+   {
+    "op": "sync",
+    "device": "phone"
+   },
+   {
+    "op": "settle"
+   },
+   {
+    "op": "converged"
+   },
+   {
+    "op": "summary_same"
+   },
+   {
+    "op": "expect",
+    "expect": {
+     "phone": {
+      "folders": [
+       {
+        "id": "f1",
+        "name": "切っている間",
+        "boards": [
+         "https://eagle.5ch.io/a/"
+        ]
+       }
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
   "name": "スイッチ: history を切って両方で変更し、再びオンで揃う",
   "devices": [
    "pc",

@@ -6,7 +6,7 @@ import { expect } from 'vitest'
 import { LogStore, ngDiff, readNgRules, settingsNgStore, setSettingStatement, UserOps, type NgRuleData, type SqlDb } from '../../logstore/src/index'
 import { ngPatternSyncable } from '../../../apps/desktop/src/utils/ng'
 import type { ThreadSummary } from '../../connectors/src/index'
-import { canonicalJson, deriveKeys, HISTORY_SHOWN, favoriteBoardAdapters, FavoriteThreadAdapter, hasLocalData, historyAdapters, ImageAdapter, NgAdapter, normalizeBoardUrl, OwnPostAdapter, PostAdapter, postIdOf, recordId, restoreThreadRead, SecretAdapter, SettingAdapter, settingOpsOf, settingsTableHost, SiteAdapter, syncMismatches, syncSummary, type SyncAdapter, openRecords, sealPayload, spaceId, SyncEngine, toBase64Url, toHex, utf8, driveRemote, type CycleResult, type SyncEngineState, type SyncKeyMaterial, type SyncKeyStore, type SyncGroup, type SyncRequest, type SyncResponse, type SyncTransport } from '../src/index'
+import { canonicalJson, deriveKeys, HISTORY_SHOWN, favoriteBoardAdapters, FavoriteThreadAdapter, folderAdapters, hasLocalData, historyAdapters, ImageAdapter, NgAdapter, normalizeBoardUrl, OwnPostAdapter, PostAdapter, postIdOf, recordId, restoreThreadRead, SecretAdapter, SettingAdapter, settingOpsOf, settingsTableHost, SiteAdapter, syncMismatches, syncSummary, type SyncAdapter, openRecords, sealPayload, spaceId, SyncEngine, toBase64Url, toHex, utf8, driveRemote, type CycleResult, type SyncEngineState, type SyncKeyMaterial, type SyncKeyStore, type SyncGroup, type SyncRequest, type SyncResponse, type SyncTransport } from '../src/index'
 import presets from '../../presets/sites.json'
 import { driveFail, FakeDrive, FAKE_DRIVE_HOST, FAKE_DRIVE_TOKEN } from './fakeDrive'
 
@@ -23,7 +23,7 @@ export type Step = Record<string, any>
 export interface Scenario {
   name: string
   devices: string[]
-  seed?: Record<string, { favorite_threads?: Step[]; favorite_boards?: Step[]; sites?: Step[]; uploads?: Step[]; ng?: NgRuleData[]; threads?: Step[]; posts?: Step[]; own_posts?: Step[]; settings?: Record<string, unknown> }>
+  seed?: Record<string, { favorite_threads?: Step[]; favorite_boards?: Step[]; folders?: Step[]; sites?: Step[]; uploads?: Step[]; ng?: NgRuleData[]; threads?: Step[]; posts?: Step[]; own_posts?: Step[]; settings?: Record<string, unknown> }>
   /** logRetentionDays。0 は消さない */
   retention_days?: number
   /** 移行の SQL が入れる 5ch とエッヂを残す。ふだんは空から始めて、各シナリオの件数を読みやすくする */
@@ -189,6 +189,7 @@ class Device {
     this.adapters = [
         new FavoriteThreadAdapter(this.sql.db, resolver(this.name)),
         ...favoriteBoardAdapters(this.sql.db, resolver(this.name)),
+        ...folderAdapters(this.sql.db, resolver(this.name)),
         new SiteAdapter(this.sql.db, (url) => (this.name === 'phone' && url.includes('2chan.net') ? null : '2ch-compat')),
         new ImageAdapter(this.sql.db),
         new SecretAdapter(this.sql.db),
@@ -228,6 +229,8 @@ class Device {
   async digest(): Promise<string> {
     const favorites = await this.sql.db.select('SELECT board_url, key, connector_id, title, created_at, sort, added_at FROM favorite_threads ORDER BY board_url, key')
     const boards = await this.sql.db.select('SELECT url, connector_id, name, sort FROM favorite_boards ORDER BY url')
+    const folders = await this.sql.db.select('SELECT id, name, sort FROM board_folders ORDER BY id')
+    const folderBoards = await this.sql.db.select('SELECT folder_id, url, connector_id, name, sort FROM folder_boards ORDER BY folder_id, url')
     const sites = await this.sql.db.select('SELECT menu_url, connector_id, name, sort FROM sites ORDER BY menu_url')
     const uploads = await this.sql.db.select('SELECT url, name, size, uploaded_at, with_account, hash, delete_url FROM uploads ORDER BY url')
     const ng = await settingsNgStore(this.sql.db).read()
@@ -239,7 +242,7 @@ class Device {
     // 端末の要約の文字列も比べる。画面に出す値が PC とスマホで同じ作りになるように
     const m = await this.keys.load()
     const summary = m ? (await syncSummary(this.sql.db, this.adapters, { keys: deriveKeys(m.k), deviceId: m.deviceId, now: this.now() })).text : ''
-    return toHex(sha256(utf8(canonicalJson({ favorites, boards, sites, uploads, ng, threads, posts, own, settings, records, summary }))))
+    return toHex(sha256(utf8(canonicalJson({ favorites, boards, folders, folder_boards: folderBoards, sites, uploads, ng, threads, posts, own, settings, records, summary }))))
   }
   /** 今のデータ(画面が読むもの)だけ。同期の表の version は置き場で意味が違うので入れない */
   async dataDigest(): Promise<string> {
@@ -247,6 +250,8 @@ class Device {
     return toHex(sha256(utf8(canonicalJson({
       favorites: await sel('SELECT board_url, key, connector_id, title, created_at, sort, added_at FROM favorite_threads ORDER BY board_url, key'),
       boards: await sel('SELECT url, connector_id, name, sort FROM favorite_boards ORDER BY url'),
+      folders: await sel('SELECT id, name, sort FROM board_folders ORDER BY id'),
+      folder_boards: await sel('SELECT folder_id, url, connector_id, name, sort FROM folder_boards ORDER BY folder_id, url'),
       sites: await sel('SELECT menu_url, connector_id, name, sort FROM sites ORDER BY menu_url'),
       uploads: await sel('SELECT url, name, size, uploaded_at, with_account, hash, delete_url FROM uploads ORDER BY url'),
       ng: await settingsNgStore(this.sql.db).read(),
@@ -264,6 +269,12 @@ const dateOf = (ms: number) => new Date(ms).toISOString().slice(0, 10)
 const board = (s: Step) => ({ url: s.url, name: s.name ?? '', connectorId: '2ch-compat' })
 const site = (s: Step) => ({ menuUrl: s.url, name: s.name ?? '', connectorId: '2ch-compat' })
 const upload = (s: Step) => ({ url: s.url, name: s.name ?? '', size: s.size ?? 0, withAccount: s.with_account === true, hash: s.hash, deleteUrl: s.delete_url })
+
+/** フォルダと中の板を、操作を通さずに書く。{ id, name, boards: [{ url, name }] } */
+async function seedFolder(d: Device, f: Step): Promise<void> {
+  await d.store.createFolder(f.id, f.name ?? '')
+  for (const b of f.boards ?? []) await d.store.addToFolder(f.id, board(b))
+}
 
 /** 窓が見ている配列から新しい配列を作り、その窓の差分だけを保存する */
 async function windowChange(d: Device, view: NgRuleData[], s: Step): Promise<NgRuleData[]> {
@@ -354,6 +365,31 @@ async function runStep(w: World, s: Step, c: Scenario): Promise<void> {
       break
     case 'favorite_board_order':
       await d.ops.favoriteBoardReorder(s.urls, d.now())
+      break
+    case 'folder_create':
+      await d.ops.folderCreate(s.id, s.name ?? '', d.now())
+      break
+    case 'folder_rename':
+      await d.ops.folderRename(s.id, s.name, d.now())
+      break
+    case 'folder_remove':
+      await d.ops.folderRemove(s.id, d.now())
+      break
+    case 'folder_order':
+      await d.ops.folderReorder(s.ids, d.now())
+      break
+    case 'folder_board_add':
+      await d.ops.folderBoardAdd(s.id, board(s), d.now())
+      break
+    case 'folder_board_remove':
+      await d.ops.folderBoardRemove(s.id, s.url, d.now())
+      break
+    case 'folder_board_order':
+      await d.ops.folderBoardReorder(s.id, s.urls, d.now())
+      break
+    case 'folder_row_raw':
+      // 操作を通らずにある手元のフォルダ(同期の版より前に作ったもの・戻したバックアップ)
+      await seedFolder(d, s)
       break
     case 'site_add':
       await d.ops.siteAdd(site(s), d.now())
@@ -638,6 +674,15 @@ async function check(w: World, want: Record<string, any>, label: string): Promis
     if (e.favorite_board_rows !== undefined) {
       expect(await d.sql.db.select('SELECT url, connector_id, name FROM favorite_boards ORDER BY url'), `${at} のお気に入り板の行`).toEqual(e.favorite_board_rows)
     }
+    if (e.folders !== undefined) {
+      // 画面が読む一覧(あるフォルダだけ。並びのまま)
+      const list = await d.store.listFolders()
+      expect(list.map((f) => ({ id: f.id, name: f.name, boards: f.boards.map((b) => b.url) })), `${at} の板のフォルダ`).toEqual(e.folders)
+    }
+    if (e.folder_rows !== undefined) {
+      // フォルダのない行も入る
+      expect(await d.sql.db.select('SELECT folder_id, url, connector_id, name FROM folder_boards ORDER BY folder_id, url'), `${at} のフォルダの中の板の行`).toEqual(e.folder_rows)
+    }
     if (e.sites !== undefined) {
       const rows = await d.sql.db.select<{ menu_url: string }>('SELECT menu_url FROM sites ORDER BY menu_url')
       expect(rows.map((r) => r.menu_url), `${at} のサイト`).toEqual(e.sites)
@@ -754,6 +799,7 @@ export async function runScenario(c: Scenario): Promise<{ digests: Record<string
     const d = w.devices.get(name) as Device
     for (const f of seed.favorite_threads ?? []) await d.store.addFavoriteThread(thread(f), START - (f.added_ago_ms ?? 0))
     for (const b of seed.favorite_boards ?? []) await d.store.addFavorite(board(b))
+    for (const f of seed.folders ?? []) await seedFolder(d, f)
     for (const x of seed.sites ?? []) await d.store.addSite(site(x))
     for (const u of seed.uploads ?? []) await d.store.addUpload(upload(u), START - (u.ago_ms ?? 0))
     if (seed.ng) await d.store.setSetting('ngRules', seed.ng)

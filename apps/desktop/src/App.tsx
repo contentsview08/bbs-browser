@@ -1043,6 +1043,7 @@ export default function App() {
     uploads: (s) => void s.listUploads().then((list) => setUploads((cur) => (cur ? list : cur))),
     posts: (s) => void s.listPostHistory().then((list) => setPostHistory((cur) => (cur ? list : cur))),
     ownPosts: (s) => void syncedOwnPosts(s),
+    folders: (s) => void s.listFolders().then(setFolders),
     reads: (s, dropped) => void syncedReads(s, dropped),
     retentionDays: () => settingsRef.current.logRetentionDays,
   })
@@ -2774,7 +2775,7 @@ export default function App() {
     for (const f of e.folders ?? []) {
       let target = haveFolders.find((x) => x.id === f.id) ?? haveFolders.find((x) => x.name === f.name)
       if (!target) {
-        await store.createFolder(f.id, f.name)
+        await ops.folderCreate(f.id, f.name)
         target = { id: f.id, name: f.name, boards: [] }
         haveFolders.push(target)
         folderCount++
@@ -2783,7 +2784,7 @@ export default function App() {
       for (const b of f.boards) {
         const r = await resolve(b.url).catch(() => undefined)
         if (!r || inside.has(favoriteKey(r.board.url))) continue
-        await store.addToFolder(target.id, { ...r.board, name: b.name || r.board.name })
+        await ops.folderBoardAdd(target.id, { ...r.board, name: b.name || r.board.name })
         inside.add(favoriteKey(r.board.url))
         folderBoards++
       }

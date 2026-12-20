@@ -2,6 +2,8 @@
 import type { Board, SiteConfig, ThreadSummary } from '@bbs-browser/connectors'
 import {
   addFavoriteBoardStatement,
+  addToFolderStatement,
+  createFolderStatement,
   addOwnPostStatement,
   addPostHistoryStatement,
   deletePostHistoryStatement,
@@ -12,6 +14,11 @@ import {
   addSiteStatement,
   addUploadStatement,
   removeFavoriteBoardStatement,
+  removeFolderStatements,
+  removeFromFolderStatement,
+  renameFolderStatement,
+  reorderFolderStatements,
+  reorderFoldersStatements,
   removeFavoriteThreadStatement,
   removeOwnPostStatement,
   removeSiteStatements,
@@ -126,6 +133,42 @@ export class UserOps {
   async favoriteBoardReorder(urls: string[], now = Date.now()): Promise<void> {
     if (await this.isOn('favorites')) await this.put([...reorderFavoriteStatements(urls), plainOp('favorite_board_order', 'order', { urls }, now)])
     else await this.store.reorderFavorites(urls)
+  }
+
+  // 板のフォルダ。種類のスイッチはお気に入りと同じ。操作の args は手元の id と URL だけで、名前と並びはエンジンが今のデータから読む
+  async folderCreate(id: string, name: string, now = Date.now()): Promise<void> {
+    if (await this.isOn('favorites')) await this.put([createFolderStatement(id, name), plainOp('folder_create', id, { id }, now)])
+    else await this.store.createFolder(id, name)
+  }
+
+  async folderRename(id: string, name: string, now = Date.now()): Promise<void> {
+    if (await this.isOn('favorites')) await this.put([renameFolderStatement(id, name), plainOp('folder_rename', id, { id }, now)])
+    else await this.store.renameFolder(id, name)
+  }
+
+  async folderRemove(id: string, now = Date.now()): Promise<void> {
+    if (await this.isOn('favorites')) await this.put([...removeFolderStatements(id), plainOp('folder_remove', id, { id }, now)])
+    else await this.store.removeFolder(id)
+  }
+
+  async folderReorder(ids: string[], now = Date.now()): Promise<void> {
+    if (await this.isOn('favorites')) await this.put([...reorderFoldersStatements(ids), plainOp('folder_order', 'folders', { ids }, now)])
+    else await this.store.reorderFolders(ids)
+  }
+
+  async folderBoardAdd(id: string, board: Board, now = Date.now()): Promise<void> {
+    if (await this.isOn('favorites')) await this.put([addToFolderStatement(id, board), plainOp('folder_board_add', `${id}\t${board.url}`, { id, url: board.url }, now)])
+    else await this.store.addToFolder(id, board)
+  }
+
+  async folderBoardRemove(id: string, url: string, now = Date.now()): Promise<void> {
+    if (await this.isOn('favorites')) await this.put([removeFromFolderStatement(id, url), plainOp('folder_board_remove', `${id}\t${url}`, { id, url }, now)])
+    else await this.store.removeFromFolder(id, url)
+  }
+
+  async folderBoardReorder(id: string, urls: string[], now = Date.now()): Promise<void> {
+    if (await this.isOn('favorites')) await this.put([...reorderFolderStatements(id, urls), plainOp('folder_board_order', id, { id, urls }, now)])
+    else await this.store.reorderFolder(id, urls)
   }
 
   async siteAdd(site: SiteConfig, now = Date.now()): Promise<void> {

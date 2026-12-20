@@ -1,7 +1,7 @@
 // 板のフォルダの操作(メインの窓・設定の窓のどちらからも同じ形で使う)。
 // 先に画面の一覧を変え(applyFolderOp)、DB に書く(writeFolderOp)。書いたら folders-changed を知らせ、ほかの窓は読み直す
 import type { Board } from '@bbs-browser/connectors'
-import type { BoardFolder, LogStore } from '@bbs-browser/logstore'
+import { UserOps, type BoardFolder, type LogStore } from '@bbs-browser/logstore'
 
 export type FolderOp =
   | { op: 'create'; id: string; name: string; board?: Board }
@@ -41,25 +41,26 @@ export function applyFolderOp(list: BoardFolder[], o: FolderOp): BoardFolder[] {
   }
 }
 
-/** DB に書く */
+/** DB に書く。UserOps を通すので、同期を使っていれば送信待ちも積む */
 export async function writeFolderOp(store: LogStore, o: FolderOp): Promise<void> {
+  const ops = new UserOps(store)
   switch (o.op) {
     case 'create':
-      await store.createFolder(o.id, o.name)
-      if (o.board) await store.addToFolder(o.id, o.board)
+      await ops.folderCreate(o.id, o.name)
+      if (o.board) await ops.folderBoardAdd(o.id, o.board)
       return
     case 'rename':
-      return store.renameFolder(o.id, o.name)
+      return ops.folderRename(o.id, o.name)
     case 'delete':
-      return store.removeFolder(o.id)
+      return ops.folderRemove(o.id)
     case 'reorderFolders':
-      return store.reorderFolders(o.ids)
+      return ops.folderReorder(o.ids)
     case 'add':
-      return store.addToFolder(o.id, o.board)
+      return ops.folderBoardAdd(o.id, o.board)
     case 'remove':
-      return store.removeFromFolder(o.id, o.url)
+      return ops.folderBoardRemove(o.id, o.url)
     case 'reorder':
-      return store.reorderFolder(o.id, o.urls)
+      return ops.folderBoardReorder(o.id, o.urls)
   }
 }
 

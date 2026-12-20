@@ -29,6 +29,7 @@ const SETTING_KEY_MAX = 128 + URL_MAX
 const BOARD: Rule = { t: 'url', req: true }
 const THREAD: Rule = { t: 'str', max: THREAD_MAX, min: 1, req: true }
 const INT: Rule = { t: 'int' }
+const FOLDER_ID: Rule = { t: 'str', max: ID_MAX, min: 1, req: true }
 const BOOL: Rule = { t: 'bool' }
 
 const SCHEMAS: Record<string, Record<string, Rule>> = {
@@ -55,6 +56,9 @@ const SCHEMAS: Record<string, Record<string, Rule>> = {
   setting: { key: STR(SETTING_KEY_MAX, true), value: { t: 'scalar', req: true } },
   site: { menu_url: { t: 'url', req: true }, name: STR(NAME_MAX) },
   secret: { url: { t: 'url', req: true }, value: STR(SCALAR_MAX, true) },
+  // 板のフォルダ。並び順のキーはレコードの中に持つ(order の種類を使わない)
+  folder: { folder_id: FOLDER_ID, name: STR(NAME_MAX), key: { t: 'order' } },
+  folder_board: { folder_id: FOLDER_ID, board_url: BOARD, board_name: STR(NAME_MAX), key: { t: 'order' } },
 }
 
 const MAX_INT = Number.MAX_SAFE_INTEGER

@@ -22,6 +22,11 @@ describe('同期の入口', () => {
     expect(found).toEqual(['presets.ts:addFavorite', 'presets.ts:addSite'])
   })
 
+  it('板のフォルダの変更は UserOps を通す(板名の自動の直し renameFolderBoard は同期しない)', () => {
+    const direct = /\b(?:store|s)\??\.(createFolder|renameFolder|removeFolder|reorderFolders|addToFolder|removeFromFolder|reorderFolder)\(/g
+    expect(files.flatMap((f) => [...f.text.matchAll(direct)].map((m) => `${f.name}:${m[1]}`))).toEqual([])
+  })
+
   it('既読・閲覧履歴・書き込み履歴・自分のレスの印・ログの削除は UserOps を通す。自動整理だけが LogStore の中で消す', () => {
     const direct = /\bstore\??\.(markRead|deleteThread|addPostHistory|deletePostHistory|addOwnPost|removeOwnPost)\(/g
     expect(files.flatMap((f) => [...f.text.matchAll(direct)].map((m) => `${f.name}:${m[1]}`))).toEqual([])

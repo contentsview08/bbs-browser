@@ -40,5 +40,11 @@
   {"name": "ポートの : も逃がす", "input": {"fn": "record_input", "kind": "k", "board": "http://h.example:8080/b/"}, "expected": "k:h.example%3A8080/b/:"},
   {"name": "板が掲示板の URL でなければ拒否", "input": {"fn": "record_input", "kind": "favorite", "board": "javascript:alert(1)"}, "expected": {"error": "bad_id"}},
   {"name": "種類の形が違えば拒否", "input": {"fn": "record_input", "kind": "Fav:x", "board": "https://a.example/b/"}, "expected": {"error": "bad_id"}},
-  {"name": "レコード ID は HMAC-SHA256 の 16 進", "input": {"fn": "record_id", "k_id": "7925d4f77b7c3e4ceb64021d66737f52d3f65f4ce7e4d23ed226726ecb4bbb72", "kind": "favorite", "board": "http://EAGLE.5ch.net/x", "thread": "1700000000"}, "expected": "3444d041cab391c38add381e4076999cc6aee0180f8a3f1df9e96fb234d66ab5"}
+  {"name": "レコード ID は HMAC-SHA256 の 16 進", "input": {"fn": "record_id", "k_id": "7925d4f77b7c3e4ceb64021d66737f52d3f65f4ce7e4d23ed226726ecb4bbb72", "kind": "favorite", "board": "http://EAGLE.5ch.net/x", "thread": "1700000000"}, "expected": "3444d041cab391c38add381e4076999cc6aee0180f8a3f1df9e96fb234d66ab5"},
+  {"name": "板のフォルダは id を細目にする", "input": {"fn": "record_input", "kind": "folder", "board": null, "detail": "3f2a9c1e-7b4d-4e8a-9f00-1c2d3e4f5a6b"}, "expected": "folder:::3f2a9c1e-7b4d-4e8a-9f00-1c2d3e4f5a6b"},
+  {"name": "板のフォルダの id の区切りを逃がす", "input": {"fn": "record_input", "kind": "folder", "board": null, "detail": "a:b%c"}, "expected": "folder:::a%3Ab%25c"},
+  {"name": "フォルダの中の板は板とフォルダの id", "input": {"fn": "record_input", "kind": "folder_board", "board": "http://eagle.5ch.net/x", "detail": "3f2a9c1e-7b4d-4e8a-9f00-1c2d3e4f5a6b"}, "expected": "folder_board:eagle.5ch.io/x/::3f2a9c1e-7b4d-4e8a-9f00-1c2d3e4f5a6b"},
+  {"name": "フォルダの中の板の id の区切りを逃がす", "input": {"fn": "record_input", "kind": "folder_board", "board": "https://h.example:8080/b/", "detail": "a:b"}, "expected": "folder_board:h.example%3A8080/b/::a%3Ab"},
+  {"name": "板のフォルダのレコード ID", "input": {"fn": "record_id", "k_id": "7925d4f77b7c3e4ceb64021d66737f52d3f65f4ce7e4d23ed226726ecb4bbb72", "kind": "folder", "board": null, "detail": "3f2a9c1e-7b4d-4e8a-9f00-1c2d3e4f5a6b"}, "expected": "89cdf6ef70b55b866747a32a34842b0863c0222a57bf847cb428a52a80b19b80"},
+  {"name": "フォルダの中の板のレコード ID", "input": {"fn": "record_id", "k_id": "7925d4f77b7c3e4ceb64021d66737f52d3f65f4ce7e4d23ed226726ecb4bbb72", "kind": "folder_board", "board": "https://eagle.5ch.io/x/", "detail": "3f2a9c1e-7b4d-4e8a-9f00-1c2d3e4f5a6b"}, "expected": "3dcdd9343380c7abaedd97ad623d97a6d3921b84b34a7cfba8dede47ce7407d7"}
 ]

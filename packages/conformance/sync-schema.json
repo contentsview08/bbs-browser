@@ -71,5 +71,18 @@
   {"name": "権限系", "input": {"kind": "secret", "hlc": "000000000001.0000.d0", "device_id": "d0", "body": {"url": "https://a.example/b/", "value": "k"}}, "expected": true},
   {"name": "自分のレスの印", "input": {"kind": "own_post", "hlc": "000000000001.0000.d0", "device_id": "d0", "body": {"board_url": "https://a.example/b/", "thread": "1", "no": 5, "posted_at": 1}}, "expected": true},
   {"name": "自分のレスの印: 時刻は省ける", "input": {"kind": "own_post", "hlc": "000000000001.0000.d0", "device_id": "d0", "body": {"board_url": "https://a.example/b/", "thread": "1", "no": 5}}, "expected": true},
-  {"name": "自分のレスの印: 番号がない", "input": {"kind": "own_post", "hlc": "000000000001.0000.d0", "device_id": "d0", "body": {"board_url": "https://a.example/b/", "thread": "1", "posted_at": 1}}, "expected": false}
+  {"name": "自分のレスの印: 番号がない", "input": {"kind": "own_post", "hlc": "000000000001.0000.d0", "device_id": "d0", "body": {"board_url": "https://a.example/b/", "thread": "1", "posted_at": 1}}, "expected": false},
+  {"name": "板のフォルダ", "input": {"kind": "folder", "hlc": "000000000001.0000.d0", "device_id": "d0", "body": {"folder_id": "3f2a9c1e-7b4d-4e8a-9f00-1c2d3e4f5a6b", "name": "よく見る", "key": "5"}}, "expected": true},
+  {"name": "板のフォルダはキーがなくてもよい", "input": {"kind": "folder", "hlc": "000000000001.0000.d0", "device_id": "d0", "body": {"folder_id": "f1"}}, "expected": true},
+  {"name": "板のフォルダの tombstone は本体がなくてよい", "input": {"kind": "folder", "hlc": "000000000001.0000.d0", "device_id": "d0", "deleted": true}, "expected": true},
+  {"name": "板のフォルダは folder_id が必須", "input": {"kind": "folder", "hlc": "000000000001.0000.d0", "device_id": "d0", "body": {"name": "x", "key": "5"}}, "expected": false},
+  {"name": "板のフォルダの空の folder_id を拒否", "input": {"kind": "folder", "hlc": "000000000001.0000.d0", "device_id": "d0", "body": {"folder_id": "", "name": "x"}}, "expected": false},
+  {"name": "板のフォルダの長すぎる folder_id を拒否", "input": {"kind": "folder", "hlc": "000000000001.0000.d0", "device_id": "d0", "body": {"folder_id": "fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "name": "x"}}, "expected": false},
+  {"name": "板のフォルダの名前は 256 文字まで", "input": {"kind": "folder", "hlc": "000000000001.0000.d0", "device_id": "d0", "body": {"folder_id": "f1", "name": "あああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああ"}}, "expected": false},
+  {"name": "板のフォルダの壊れたキーを拒否", "input": {"kind": "folder", "hlc": "000000000001.0000.d0", "device_id": "d0", "body": {"folder_id": "f1", "name": "x", "key": "50"}}, "expected": false},
+  {"name": "フォルダの中の板", "input": {"kind": "folder_board", "hlc": "000000000001.0000.d0", "device_id": "d0", "body": {"folder_id": "3f2a9c1e-7b4d-4e8a-9f00-1c2d3e4f5a6b", "board_url": "https://eagle.5ch.io/x/", "board_name": "x板", "key": "5"}}, "expected": true},
+  {"name": "フォルダの中の板の tombstone は本体がなくてよい", "input": {"kind": "folder_board", "hlc": "000000000001.0000.d0", "device_id": "d0", "deleted": true}, "expected": true},
+  {"name": "フォルダの中の板は板 URL が必須", "input": {"kind": "folder_board", "hlc": "000000000001.0000.d0", "device_id": "d0", "body": {"folder_id": "f1", "key": "5"}}, "expected": false},
+  {"name": "フォルダの中の板は folder_id が必須", "input": {"kind": "folder_board", "hlc": "000000000001.0000.d0", "device_id": "d0", "body": {"board_url": "https://eagle.5ch.io/x/"}}, "expected": false},
+  {"name": "フォルダの中の板の javascript: を拒否", "input": {"kind": "folder_board", "hlc": "000000000001.0000.d0", "device_id": "d0", "body": {"folder_id": "f1", "board_url": "javascript:alert(1)"}}, "expected": false}
 ]

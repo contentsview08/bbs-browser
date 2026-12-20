@@ -226,6 +226,32 @@ export const removeFavoriteBoardStatement = (url: string): SqlStatement => ({ sq
 
 export const reorderFavoriteStatements = (urls: string[]): SqlStatement[] => urls.map((url, i) => ({ sql: 'UPDATE favorite_boards SET sort = $1 WHERE url = $2', params: [i, url] }))
 
+// 板のフォルダ。UserOps が送信待ちと同じトランザクションで書くので、文を分けて出す
+export const createFolderStatement = (id: string, name: string): SqlStatement => ({
+  sql: 'INSERT OR IGNORE INTO board_folders (id, name, sort) VALUES ($1, $2, (SELECT COALESCE(MAX(sort), 0) + 1 FROM board_folders))',
+  params: [id, name],
+})
+
+export const renameFolderStatement = (id: string, name: string): SqlStatement => ({ sql: 'UPDATE board_folders SET name = $1 WHERE id = $2', params: [name, id] })
+
+export const removeFolderStatements = (id: string): SqlStatement[] => [
+  { sql: 'DELETE FROM folder_boards WHERE folder_id = $1', params: [id] },
+  { sql: 'DELETE FROM board_folders WHERE id = $1', params: [id] },
+]
+
+export const reorderFoldersStatements = (ids: string[]): SqlStatement[] => ids.map((id, i) => ({ sql: 'UPDATE board_folders SET sort = $1 WHERE id = $2', params: [i, id] }))
+
+export const addToFolderStatement = (folderId: string, board: Board): SqlStatement => ({
+  sql: `INSERT OR IGNORE INTO folder_boards (folder_id, url, connector_id, name, sort)
+       VALUES ($1, $2, $3, $4, (SELECT COALESCE(MAX(sort), 0) + 1 FROM folder_boards WHERE folder_id = $1))`,
+  params: [folderId, board.url, board.connectorId, board.name],
+})
+
+export const removeFromFolderStatement = (folderId: string, url: string): SqlStatement => ({ sql: 'DELETE FROM folder_boards WHERE folder_id = $1 AND url = $2', params: [folderId, url] })
+
+export const reorderFolderStatements = (folderId: string, urls: string[]): SqlStatement[] =>
+  urls.map((url, i) => ({ sql: 'UPDATE folder_boards SET sort = $1 WHERE folder_id = $2 AND url = $3', params: [i, folderId, url] }))
+
 export function addSiteStatement(site: SiteConfig): SqlStatement {
   return {
     sql: `INSERT OR IGNORE INTO sites (menu_url, connector_id, name, sort)
@@ -474,47 +500,44 @@ export class LogStore {
     }))
   }
 
-  /** フォルダを作る(いちばん後ろに) */
+  /** フォルダを作る(いちばん後ろに)。利用者の操作は UserOps.folderCreate を通す(同期の送信待ちを積む) */
   async createFolder(id: string, name: string): Promise<void> {
-    await this.db.execute('INSERT OR IGNORE INTO board_folders (id, name, sort) VALUES ($1, $2, (SELECT COALESCE(MAX(sort), 0) + 1 FROM board_folders))', [id, name])
+    const { sql, params } = createFolderStatement(id, name)
+    await this.db.execute(sql, params)
   }
 
   async renameFolder(id: string, name: string): Promise<void> {
-    await this.db.execute('UPDATE board_folders SET name = $1 WHERE id = $2', [name, id])
+    const { sql, params } = renameFolderStatement(id, name)
+    await this.db.execute(sql, params)
   }
 
   /** フォルダを消す(中の板は、ほかのフォルダ・お気に入りからは消えない) */
   async removeFolder(id: string): Promise<void> {
-    await this.db.batch([
-      { sql: 'DELETE FROM folder_boards WHERE folder_id = $1', params: [id] },
-      { sql: 'DELETE FROM board_folders WHERE id = $1', params: [id] },
-    ])
+    await this.db.batch(removeFolderStatements(id))
   }
 
   /** フォルダを、渡した id の並びにする */
   async reorderFolders(ids: string[]): Promise<void> {
-    await this.db.batch(ids.map((id, i) => ({ sql: 'UPDATE board_folders SET sort = $1 WHERE id = $2', params: [i, id] })))
+    await this.db.batch(reorderFoldersStatements(ids))
   }
 
   /** フォルダに板を入れる(いちばん後ろに。入っていれば何もしない) */
   async addToFolder(folderId: string, board: Board): Promise<void> {
-    await this.db.execute(
-      `INSERT OR IGNORE INTO folder_boards (folder_id, url, connector_id, name, sort)
-       VALUES ($1, $2, $3, $4, (SELECT COALESCE(MAX(sort), 0) + 1 FROM folder_boards WHERE folder_id = $1))`,
-      [folderId, board.url, board.connectorId, board.name],
-    )
+    const { sql, params } = addToFolderStatement(folderId, board)
+    await this.db.execute(sql, params)
   }
 
   async removeFromFolder(folderId: string, url: string): Promise<void> {
-    await this.db.execute('DELETE FROM folder_boards WHERE folder_id = $1 AND url = $2', [folderId, url])
+    const { sql, params } = removeFromFolderStatement(folderId, url)
+    await this.db.execute(sql, params)
   }
 
   /** フォルダの中の板を、渡した URL の並びにする */
   async reorderFolder(folderId: string, urls: string[]): Promise<void> {
-    await this.db.batch(urls.map((url, i) => ({ sql: 'UPDATE folder_boards SET sort = $1 WHERE folder_id = $2 AND url = $3', params: [i, folderId, url] })))
+    await this.db.batch(reorderFolderStatements(folderId, urls))
   }
 
-  /** 板名が変わったとき、フォルダの中の名前も直す(お気に入りの renameFavorite と同じ) */
+  /** 板名が変わったとき、フォルダの中の名前も直す(お気に入りの renameFavorite と同じ)。板の情報からの自動の直しなので同期しない */
   async renameFolderBoard(url: string, name: string): Promise<void> {
     await this.db.execute('UPDATE folder_boards SET name = $1 WHERE url = $2', [name, url])
   }

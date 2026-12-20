@@ -154,18 +154,18 @@ CREATE INDEX threads_key ON threads (key);
 - **同期しない:** 利用者の操作でも送らないもの、自動の整理
 - **内部:** 取得のキャッシュや、画面の操作でないもの
 
-件数は関数 66 個(PC 29・スマホの `LogDb` 21・`Prefs` の関数と書き込みの口 15・DB の入れ替え 1)、DB と `Prefs` の関数の呼び出し元 94 か所(PC 43・スマホ 51)。
+件数は関数 74 個(PC 37・スマホの `LogDb` 21・`Prefs` の関数と書き込みの口 15・DB の入れ替え 1)、DB と `Prefs` の関数の呼び出し元 94 か所(PC 43・スマホ 51)。
 
 | 場所 | 同期 | 同期しない | 内部 |
 | --- | --- | --- | --- |
-| PC の `LogStore` | 13 | 10 | 6 |
+| PC の `LogStore` | 20 | 10 | 7 |
 | スマホの `LogDb` | 12 | 6 | 3 |
 | スマホの `Prefs` | 6 | 7 | 2 |
-| 合計 | 31 | 23 | 11 |
+| 合計 | 38 | 23 | 12 |
 
 残りの 1 つは DB の入れ替えで、8 章で扱う。
 
-### PC: `packages/logstore/src/index.ts`(29 個)
+### PC: `packages/logstore/src/index.ts`(37 個)
 
 呼び出し元は `apps/desktop/src`。**太字**は同じ関数が別の性質の経路から呼ばれるもの。
 
@@ -196,6 +196,8 @@ CREATE INDEX threads_key ON threads (key);
 | `backupTo` | `host/backup.ts:28` | 同期しない(下記) |
 | `addPostHistory` | `App`(1728・1783) | 同期 |
 | `deletePostHistory` | `App`(850) | 同期 |
+| `createFolder`・`renameFolder`・`removeFolder`・`reorderFolders`・`addToFolder`・`removeFromFolder`・`reorderFolder` | `UserOps.folder*` から。画面は `utils/folders.ts` の `writeFolderOp`(メインの窓・道具の窓)とバックアップの読み込み | 同期(`folder`・`folder_board`) |
+| `renameFolderBoard` | `App`。板の情報を取ったとき自動(`renameFavorite` と同じ) | 内部 |
 
 別の経路が 1 つある。`schedule_db_restore`(`src-tauri/src/lib.rs:497`)は DB を丸ごと入れ替える。8 章で扱う。
 
@@ -315,6 +317,10 @@ class UserOps {
 | 履歴から外す | `view_remove` | 板 + キー |
 | お気に入りのスレ・板を足す・外す | `favorite_thread_add` など | 板 + キー |
 | お気に入り板を並べ替える | `favorite_board_order`(`args.urls` に新しい並び) | 固定 |
+| 板のフォルダを作る・名前を変える・消す | `folder_create`・`folder_rename`・`folder_remove`(`args.id`) | フォルダの id |
+| 板のフォルダを並べ替える | `folder_order`(`args.ids` に新しい並び) | 固定(`folders`) |
+| フォルダに板を入れる・外す | `folder_board_add`・`folder_board_remove`(`args.id`・`args.url`) | フォルダの id + 板 URL |
+| フォルダの中の板を並べ替える | `folder_board_order`(`args.id`・`args.urls` に新しい並び) | フォルダの id |
 | サイトを足す・外す | `site_add`・`site_remove` | メニューの URL |
 | 書き込みをした・履歴から消す | `post_add`・`post_remove` | seq |
 | 自分のレスの印を付けた・外した | `own_add`・`own_remove` | 板 + キー + 番号 |
@@ -382,7 +388,7 @@ class UserOps {
 
 ### 起動時の照合
 
-取りこぼしの保険。お気に入り板・お気に入りのスレ・NG・許可リストの設定は件数が少ないので、起動して同期の前に比べる。サイトと上げた画像は対象にしない(`reconciles = false`)。プリセットの板が版の更新で増えたときは、積まずにここで低い HLC のレコードになる。順序のレコードは毎回写し直して並びを確かめる。
+取りこぼしの保険。お気に入り板・お気に入りのスレ・板のフォルダ・NG・許可リストの設定は件数が少ないので、起動して同期の前に比べる。サイトと上げた画像は対象にしない(`reconciles = false`)。プリセットの板が版の更新で増えたときは、積まずにここで低い HLC のレコードになる。順序のレコードは毎回写し直して並びを確かめる。
 
 | 状態 | 動き |
 | --- | --- |
@@ -422,6 +428,8 @@ class UserOps {
 | お気に入りのスレ | `favorite` | `favorite:<board>:<key>` | h |
 | お気に入り板 | `favorite` | `favorite:<board>:` | h |
 | 並び順 | `order` | `order:<board>:<key>`(板はキーなし) | h |
+| 板のフォルダ | `folder` | `folder:::<フォルダの id>` | h |
+| フォルダの中の板 | `folder_board` | `folder_board:<board>::<フォルダの id>` | h |
 | 閲覧履歴 | `last_view` | `last_view:<board>:<key>` | h |
 | 既読のリセット | `read_reset` | `read_reset:<board>:<key>` | h |
 | 既読の記録 | `read_dev` | `read_dev:<board>:<key>:<device_id>` | h |
@@ -447,6 +455,8 @@ class UserOps {
 | `last_view` | **`board_url`**・**`thread`**(1〜256)・`title`(1024)・`board_name`(256)・`created_at`・**`last_viewed_at`** |
 | `favorite` | **`board_url`**・`thread`(256。板はなし)・`title`(1024)・`board_name`(256)・`created_at` |
 | `order` | **`board_url`**・`thread`(256。板はなしか空)・**`key`**(1024) |
+| `folder` | **`folder_id`**(1〜64)・`name`(256)・`key`(1024) |
+| `folder_board` | **`folder_id`**(1〜64)・**`board_url`**・`board_name`(256)・`key`(1024) |
 | `post` | **`post_id`**(1〜64)・**`board_url`**・**`thread`**(1〜256)・`title`(1024)・`no`・**`body`**(4096)・**`posted_at`** |
 | `own_post` | **`board_url`**・**`thread`**(1〜256)・**`no`**・`posted_at` |
 | `image` | **`url`**・`file_name`(1024)・`size`・`uploaded_at` |
@@ -517,6 +527,52 @@ class UserOps {
 - `favorite_threads` を並べ替える操作は今ない。足した順のキーだけ作る。段階 1 では順序のレコードを作らず、適用は末尾に足す(端末で並びが違うことがある)
 - 受信で足す行のスレタイが空なら、キーを入れる(`title` は NOT NULL)
 - 受け取る側の検査に落ちる行(長すぎるキーなど)は種まきで送らない。操作なら捨てて `bad_counts.local` に数える。手元の行は残す
+
+### 板のフォルダ
+
+お気に入り(`favorite_boards`)とは別の、自分で作る板のまとめ。スイッチはお気に入りと同じ(`favorites`)。アダプターは `adapters/folder.ts`(`folderAdapters`)。
+
+| 今のデータ | ペイロード | 埋め方 |
+| --- | --- | --- |
+| `board_folders.id` | `folder.body.folder_id` | ID の細目。`detailOf` で `ref_detail` に入る(本文のない tombstone でも手元の行を探せる) |
+| `board_folders.name` | `name` | 256 文字で切る。空でも書く |
+| `board_folders.sort` | `key` | 順序キーの写し。下記 |
+| `folder_boards.folder_id`・`url` | `folder_board.body.folder_id`・`board_url` | ID は板 URL(`normalizeBoardUrl`)とフォルダの id |
+| `folder_boards.name` | `board_name` | 空は省き、受信は手元を残す |
+| `folder_boards.sort` | `key` | 下記 |
+| `folder_boards.connector_id` | 送らない | お気に入り板と同じく解決する。解決できなければ入れない |
+
+操作(`sync_ops`)の `args` は手元の id と URL だけ。名前と並びはエンジンが処理するときに今の行から読む。
+
+| 操作 | 作るレコード |
+| --- | --- |
+| `folder_create`・`folder_rename` | フォルダのレコード(`folder_id`・`name`)。キーのある生きたレコードがなければ、生きたフォルダの最大のキーの次を足す。行がなければ何もしない |
+| `folder_remove` | フォルダのレコードと、`ref_detail` がそのフォルダの生きた `folder_board` を全部 tombstone |
+| `folder_order` | 手元に行のある id だけで `planOrderKeys`。動いた項目のレコードに `key` だけ書く。レコードがなければ今の行から全部作る。tombstone は戻さない |
+| `folder_board_add` | 中の板のレコード(`folder_id`・`board_url`・`board_name`)。キーのある生きたレコードがなければ、そのフォルダの最大のキーの次を足す |
+| `folder_board_remove` | 中の板のレコードを tombstone |
+| `folder_board_order` | そのフォルダで手元に行のある URL だけで `planOrderKeys`。あとは `folder_order` と同じ |
+
+適用。
+
+- `folder`: なければ `board_folders` に末尾で足し、あれば名前を写す。tombstone はフォルダと中の板の行を消す
+- `folder_board`: フォルダの行がまだなくても足す(同じ周でフォルダが後から写ることがある。画面の一覧はあるフォルダの分だけ出す)。ただし同期の表のフォルダのレコードが tombstone なら足さない(消したフォルダに別の端末が同時に足した板を、どの端末にも残さない)
+- `trim` の tombstone は何もしない。どちらの種類も容量超過で外さない(`TRIM_ORDER` に入れない)
+- 周の最後(`afterApply`)に、フォルダの並びとフォルダごとの中の板の並びを、キーで並べて `sort` を 0 から振り直す。同じキーはレコード ID の順。キーのない項目はある項目の後ろに、今の順(`sort`・`name`・id または URL)のまま
+- 種まき・起動時の照合: 手元の全部のフォルダと、あるフォルダの中の板。レコードのないものだけ末尾のキーを足す(古い HLC。版を上げた端末は最初の周の照合で送る)
+- 板名の自動の直し(`renameFolderBoard`)は同期しない(端末ごとに板の情報から直す)。手元の要約にも板の名前を入れない
+- 参加の確認(`hasLocalData`)で、手元のフォルダがあれば送るものがあると数える
+
+順序のキーをレコードの中に持つ(`order` の種類を使わない)ので、2 台で同時に名前を変える・並べ替える・板の名前が変わると、LWW で片方の変更が負けることがある。フォルダの数は少なく、同時に触ることはまれなので受け入れる。
+
+手元の要約(`localLines`。区域 `folders`)の 1 行。タブ区切りで、PC とスマホで同じ文字列にする。
+
+| 行 | 形 |
+| --- | --- |
+| フォルダ | `f<TAB><位置><TAB><id><TAB><name>`。位置は `ORDER BY sort, name, id` の 0 からの番号 |
+| 中の板 | `b<TAB><folder_id><TAB><位置><TAB><normalizeBoardUrl(url)>`。あるフォルダの行だけ。位置はフォルダごとに `ORDER BY folder_id, sort, name, url` の 0 からの番号 |
+
+同期の要約の違い(`syncMismatches`)では、フォルダの行がない中の板のレコードを数えない。
 
 ### サイト
 
@@ -781,7 +837,7 @@ class UserOps {
 
 適用の結果を要約にして、画面へ 1 回だけ渡す。
 
-`CycleResult.applied` は変わった種類の集まり(キーはアダプターの `area`: `favoriteThreads`・`favoriteBoards`・`sites`・`uploads`・`ng`・`posts`・`ownPosts`)。閲覧履歴と既読を足すときに行ごとの要約を足す。
+`CycleResult.applied` は変わった種類の集まり(キーはアダプターの `area`: `favoriteThreads`・`favoriteBoards`・`folders`・`sites`・`uploads`・`ng`・`posts`・`ownPosts`)。閲覧履歴と既読を足すときに行ごとの要約を足す。
 
 `ownPosts` が立ったら、開いているタブ・画面の `ownNos` を `own_posts` から読み直す(PC は `syncedOwnPosts`、スマホは `reflectSyncedOwnPosts`)。スレの更新(`fetchThread`・`refreshThread`)の後も読み直すので、適用と更新が前後しても揃う。
 
@@ -789,7 +845,7 @@ class UserOps {
 | 端末 | 反映の口 |
 | --- | --- |
 | PC main | `useSync` フック(`App.tsx` に足さない)。`reloadFavorites`・`reloadFavThreads`・`reloadRecent`、`setStates`・`setHistory`・`patchFav` と同じ形で `readNo` を写す |
-| PC 道具の窓 | `favorites-changed` を出す。設定は `settings-changed` |
+| PC 道具の窓 | `favorites-changed` を出す。板のフォルダは `folders-changed`(メインの窓は周の適用のあとにも出す)。設定は `settings-changed` |
 | スマホ | `withContext(Dispatchers.Main)` で `AppViewModel.onSyncApplied`。`reloadSide()`、`Page.Threads.states`、`allUnread`、`postHistory` |
 
 周が重なったとき(走っている周に別のきっかけが来たとき)、`applied` は全部の周の和を渡す。
@@ -1015,7 +1071,7 @@ idle ─きっかけ→ draining → pulling → merging → applying → pushin
 | ネットワークの復帰 | `online` | `ConnectivityManager.NetworkCallback`(前面の間だけ登録) |
 | 確認(1 分〜5 分) | 前面のときだけ `GET /head`。`SyncScheduler` | 同じ |
 | 送信(5 分) | 変更があるときだけ | 同じ |
-| 早めの送信(5 秒) | 利用者の操作が送信待ちを積んだとき(`LogStore.onSyncOps`。道具の窓の書き込みは `favorites-changed`・`sites-changed`・`settings-changed` の知らせ) | `UserOps.onOps` |
+| 早めの送信(5 秒) | 利用者の操作が送信待ちを積んだとき(`LogStore.onSyncOps`。道具の窓の書き込みは `favorites-changed`・`folders-changed`・`sites-changed`・`settings-changed` の知らせ) | `UserOps.onOps` |
 | 手動 | 同期ボタン | 同じ |
 
 - 既読は `readFlush` の呼び出し(タブの切り替え・閉じる)でも周を起こす
@@ -1414,7 +1470,7 @@ PC とスマホで同じ言葉にする。`bbs-suite/docs/parity.md` の表に�
 
 ### 件数
 
-`sync-client.json` は 171 件(後半の 25 件はスイッチの組み合わせ。名前が `スイッチ:` で始まる)。`sync-client-random.json` は順序・重複・中断を乱数で作った 20 件で、生成した手順を PC とスマホと Miniflare で流して digest を比べる。生成は `packages/sync/test/randomScenario.ts`。ほかに PC で 300 シードずつ回す。枠 2 のシミュレーターは `packages/sync/test/slotScenarios.ts`(偽サーバーと Miniflare)。比較に失敗すると、どのレコードのどの値が違うかを 1 行ずつ出す(`diffSnapshots`)。検証用の Worker へは `OBB_SYNC_VERIFY` に URL を入れて `packages/sync/test/verifyServer.test.ts` を回す。
+`sync-client.json` は 168 件(後半の 25 件はスイッチの組み合わせ。名前が `スイッチ:` で始まる)。`sync-client-random.json` は順序・重複・中断を乱数で作った 20 件で、生成した手順を PC とスマホと Miniflare で流して digest を比べる。生成は `packages/sync/test/randomScenario.ts`。ほかに PC で 300 シードずつ回す。枠 2 のシミュレーターは `packages/sync/test/slotScenarios.ts`(偽サーバーと Miniflare)。比較に失敗すると、どのレコードのどの値が違うかを 1 行ずつ出す(`diffSnapshots`)。検証用の Worker へは `OBB_SYNC_VERIFY` に URL を入れて `packages/sync/test/verifyServer.test.ts` を回す。
 
 ### 一覧
 
@@ -1486,6 +1542,7 @@ PC とスマホで同じ言葉にする。`bbs-suite/docs/parity.md` の表に�
 | 64 | 自分のレスの印: 書き込みで付く | `post_add` と一緒に届く。外しても書き込み履歴は残る |
 | 65 | 自分のレスの印の種まき | 手元の全行が送られ、合流は和集合 |
 | 66 | 種類を足す前に合流した端末の設定と NG | `fill` で送られる(起動の照合を待たない) |
+| 67 | 板のフォルダ(名前が `板のフォルダ:` で始まる 5 件) | 作る・足す・並べ替え・名前・消すが届く。消すと中の板も消える。同時に足した板は両方残り、同じ並び。消したフォルダへの同時の追加はどの端末にも残らない。前からあるフォルダは始めたときと版の更新の照合で送る。スイッチを切っている間は積まない |
 
 端末ごとのテスト(共通にしない)。
 

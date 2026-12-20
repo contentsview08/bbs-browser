@@ -1,754 +1,774 @@
 {
  "同期を始めない限り、操作は積まれず通信もしない": {
-  "pc": "4bb075985bb75bdb63f27863c1fe27c9b45aedb85fb5574ceb9a054664dd9a03"
+  "pc": "e2ee0c0c112e1d7a63db702b8ce8712799972d08f2522ad4ab330f17a4c8d7f4"
  },
  "お気に入りのスレの追加が別の端末へ届く": {
-  "pc": "f3597b9ab5d915ecc2883b902bd00636b318aec7c8bbc2158637ce8f778fc6ef",
-  "phone": "14f2d65ba0ce4676906abb5b3196c61eca931c2bce0b9e565389d28596ffe12b"
+  "pc": "90f7ed68df09501f6b6e17cdf5df507b4d148066afa9124d71f79bd6413b7508",
+  "phone": "93e405a98475285c18955c11871453b8273e7d1418110973dd1bd4cec3943d77"
  },
  "削除が届き、もう一度同期しても復活しない": {
-  "pc": "62207a214c34dd9a22a733e0f0429fec360449661c865979cc106270cfacae6f",
-  "phone": "f62f12e78e475df8b2289a9e23232f76bb7468345f806b1f919fac4f2599b51f"
+  "pc": "1e469a2ed1e9f681f9a0ef3fffb468434f1f1755adbe74bf0c55e17272777c79",
+  "phone": "3a97c6029101a7a015d2eea40a5586aa8a6dc2d57889610783ae30eba2039974"
  },
  "足した直後に外すと tombstone だけが伝わる": {
-  "pc": "5e01f657dfc53df0d7b9eed6bfe808f7f045177e3d7abfe991056bd37c1880ea",
-  "phone": "6dc79040e7319c7064bf83cadab36fa03fb1e21c706ec34570e9786c24b3e949"
+  "pc": "e8b764c9d1466942b5367db01ce251e6434a43ee55ed90b7bb01256e83f45abc",
+  "phone": "2e6fcdccfc7c93f8847d75764fc3a9b080749c553bb141abc39ddde80965c822"
  },
  "同時の追加と削除: 削除の方が新しければ消える": {
-  "pc": "4d5f7d77f7f22db90e077bb3caafeed5eb13b42329130d27a440eb14b473f688",
-  "phone": "4d5f7d77f7f22db90e077bb3caafeed5eb13b42329130d27a440eb14b473f688"
+  "pc": "42c7ffa438aff7d114f1b6a5a7ad2cb5b6330df9a726b8f1eeaf70bbe26a57ae",
+  "phone": "42c7ffa438aff7d114f1b6a5a7ad2cb5b6330df9a726b8f1eeaf70bbe26a57ae"
  },
  "同時の追加と削除: 追加の方が新しければ残る": {
-  "pc": "abdb7c0ce1f5ed1686aa9c77a7b45b14c0d5c784feb49f116a9a52dc38d737f2",
-  "phone": "47ed452e4972378a487b25287ee4c76a09076591b2e6f55e8c84879e34aa5419"
+  "pc": "5a3192a3524ed7f5474a4cf362145a92ca14c14cf1f77e093247e02e204d3d6d",
+  "phone": "6ce6ccda109338b69e62c05f2443e08bbdeaa302720f2da3c5a1d3c20b26c16c"
  },
  "オフラインから戻ると両方の変更が揃う": {
-  "pc": "5c86d6c1f7fd2237b19d6fe413c7d40fa0e92ab3f578777f06e4ce4dd8999fd3",
-  "phone": "b55963a2eab3835cd046c4bcf47ca6cb8b29cd72dc4a52ab75e81d1c7e9898b3"
+  "pc": "648873d34e186ccc3283b56ebdfb1ac2c90b12bba9c15b07d8ed9b22b405bc10",
+  "phone": "28bf9259adbea475eb1528a33481bca922eb3b532d337c1785b2596209a69a4b"
  },
  "適用したものを送り返さない": {
-  "pc": "09de12fbf800120eb03343c721030b4205072d7ff19efb37e57ab9ea8753339d",
-  "phone": "208501c9075f67ab85e883257b62a9ff92327bd989f5640f4281e685a2cf1d9a"
+  "pc": "d6b6065b233d3d27dee8ff1ad00d9bfc97b1e8a9fcd19948877df864752f43da",
+  "phone": "2170e87d0e15fa97e9199271cabff71919c3a8725dd53524db6ff8bbeb54be21"
  },
  "プリセットと自動の追加は積まれない": {
-  "pc": "e765f0888443e1f84a853c791ae09ebb6bd294f3b8738d315f0ec84b1aac700f"
+  "pc": "42d2499e879195d356c0fdc58ccba1af7e405e643805b983310f792f36b85c0a"
  },
  "起動時の照合: 取りこぼした追加は低い HLC でレコードになり、新しい削除に負ける": {
-  "pc": "556074cdcd930acb6d549179769414226e0fb6c344fcd1b2ac2f61f46df3fb5a",
-  "phone": "e58c84f644fd1de0f4836774b5deee022a7532a8fb1bb9abcf06c7c3d86fd5c7"
+  "pc": "b6f67221ab81872802bfface723d35a283caf909b52c9d9ab981193aa2e5afbe",
+  "phone": "6215c54061a1f99a0c9783d9cf4062b30e21e8b8bedbf5043065925692823835"
  },
  "起動時の照合: レコードがあり手元にない行は同期の表から戻す": {
-  "pc": "ae4a4d8962d840fe286ae4403149f9e7046cc25ae001c68d0f36bccc150b9862",
-  "phone": "2d3d5d4ab29cc9698d0b4d13bf4527d1f57ec7616cafdf2243d8cd5d6df760ee"
+  "pc": "068b38dab4a27bc08a1f6c6d23d4315a515164ba91efafd4a2365077f2ac5992",
+  "phone": "2610507292e8deae38b72e5ec32d2e9d3c367f0dbda156c607b251173a570194"
  },
  "404 からの作り直し: 確認なしで手元から戻り、削除が復活しない": {
-  "pc": "498a9d17688f49526841ff4b5800beba92eaa419086cffe43ece8fadb424c632",
-  "phone": "d3cbf9e8ad64ecb1db11fb734f0f2ef228df4f804ccf6c4cb85e5bec54245906"
+  "pc": "4517a8529da0eae0261146ea421a92aad7b45edb7e21aa48431d04a6bb52da84",
+  "phone": "66735aabac7e479dd68f59d2c76e3682fbe8de8865838c49a88f3c9344864bef"
  },
  "404: 送信待ちは失われず、作り直しで届く": {
-  "pc": "a7984421bc3c3a8cb92f44ef4e3187c008ad5ad504ca98330bcec0b5e50c73c0",
-  "phone": "791ade589b2ac9941c664ef94d0afb8c6a084579574cb57113c01e9a5e8d95ce"
+  "pc": "effd65570789248dbf86c692beabb38d534906d7ee8cdb161562c0edfd053d94",
+  "phone": "9ed2b845c258ad176ff9b41d2201ba889e24a5cc1d4dc4ef703cb6b96603c7d7"
  },
  "2 台が同時に作り直しても領域は 1 つで揃う": {
-  "pc": "fc97fb84bf2899b45ddce101a82d23ca5cd0cef95673b9619520a427358970f4",
-  "phone": "ca2dae8fa059dc808c4dfb75ea6f062240f898f0d4ab087a78bdd078e69f0b7a"
+  "pc": "484225e5d94b67e6ae9b1d4fd1407f4aa57ce02a2a69346ce6c542092ea2b7b8",
+  "phone": "94e342deba033bac96afc112c0769d05e97608167e477803418f8c98b9cd53fc"
  },
  "作り直しの途中で切れても次の周で続く": {
-  "pc": "71ddc09f204c43c2352c83e4379dce014d9a5fe0398bd3570c2042003d51a67a",
-  "phone": "e27fca968b17fb5cf75050f94757c0f1152b0f8d3296c0267e2ab7e4f2093a6f"
+  "pc": "7a5f9a01ab8bddeb48ef5ff2cf65b89db3d68a0b3c5e388446ec15517c7570c4",
+  "phone": "e49077caa3e06442a43dfee800cb9001fdedb5477e470d8c010d0ef66aeaf48d"
  },
  "epoch の変更: 何も消さず全部を合わせ直して送る": {
-  "pc": "ae4a4d8962d840fe286ae4403149f9e7046cc25ae001c68d0f36bccc150b9862",
-  "phone": "1f880d7010114ad4f75b99f62845445119921a99403e74bc1b982e726b561128"
+  "pc": "068b38dab4a27bc08a1f6c6d23d4315a515164ba91efafd4a2365077f2ac5992",
+  "phone": "1dcd58f6db345676f4a36c0154b9e0bd45de61753bd151256daf003b02f2716b"
  },
  "epoch の繰り返しの変更: 回数を超えると止まり、手元は残る": {
-  "pc": "ae4a4d8962d840fe286ae4403149f9e7046cc25ae001c68d0f36bccc150b9862",
-  "phone": "042e9b0dc9cd1df3fca2ebb8c55e9927cd7ac2e9f7ecd1083610d3fd5ae6514a"
+  "pc": "068b38dab4a27bc08a1f6c6d23d4315a515164ba91efafd4a2365077f2ac5992",
+  "phone": "9cb7ca36dcfd23ccba57dd067acfe4bb21143746c4223414ada17b36ae0c9bcd"
  },
  "中断してやり直しても重ならない: 届かなかった送信は同じ request_id で届く": {
-  "pc": "ae4a4d8962d840fe286ae4403149f9e7046cc25ae001c68d0f36bccc150b9862",
-  "phone": "042e9b0dc9cd1df3fca2ebb8c55e9927cd7ac2e9f7ecd1083610d3fd5ae6514a"
+  "pc": "068b38dab4a27bc08a1f6c6d23d4315a515164ba91efafd4a2365077f2ac5992",
+  "phone": "9cb7ca36dcfd23ccba57dd067acfe4bb21143746c4223414ada17b36ae0c9bcd"
  },
  "中断してやり直しても重ならない: 種まきの途中で落ちてやり直す": {
-  "pc": "c421566d50e59fb414f1b1319ec0ee95deac8db24ed6c47c235feea42bfa964b",
-  "phone": "8798c592e53d9eddd64e226f097a0800148f51893c8221098850066c93bd2272"
+  "pc": "c3187c8376e290c83c54eab41f0d80bc43eae6c33c85359a2d2f2b7a423978e5",
+  "phone": "d35fe8c13ad5d731e659ab3ea143808947c0a8f658e26e50fe0610525a4311f4"
  },
  "中断してやり直しても重ならない: 適用の途中で失敗すると巻き戻り、次の周で続く": {
-  "pc": "71ddc09f204c43c2352c83e4379dce014d9a5fe0398bd3570c2042003d51a67a",
-  "phone": "33fb655ad17fec20afc9576eec936aae1ba3fa62db0197f111d3587f947ff29f"
+  "pc": "7a5f9a01ab8bddeb48ef5ff2cf65b89db3d68a0b3c5e388446ec15517c7570c4",
+  "phone": "365f39a3ed09905917ce12dd52f52e0c6861d62ebaee5904fede9990b8ae4fbc"
  },
  "適用が 3 回続けて失敗すると、原因のレコードだけを除ける": {
-  "pc": "ae4a4d8962d840fe286ae4403149f9e7046cc25ae001c68d0f36bccc150b9862",
-  "phone": "cf71e30f333a9716b06498ee0ebb84ac2e79f4ad5c50bc48ebe47fa6ae716657"
+  "pc": "068b38dab4a27bc08a1f6c6d23d4315a515164ba91efafd4a2365077f2ac5992",
+  "phone": "4e21c89875e101fd9496b5a3bf75c5a609e9bf9d66e2386414b346867029ed68"
  },
  "種まき: 既存のお気に入りがレコードになり、もう 1 台へ届く": {
-  "pc": "1431e471b9aecddbf2c76a181b83dc8e636acec7151de2ede52556ab135f3cd0",
-  "phone": "4c5e56b5a6542c50dd0323ddebb1baaacc953ffbc67e68cfea54b682336f761d"
+  "pc": "784d71c4d2846f559c3fe6cd8a355cfa0686070d8ff49cb0d5b1c3c6e6d47a52",
+  "phone": "7c6f70fc60fcb386dd574d4728890676bcb46f5bca22ea315eb8998714834264"
  },
  "種まき: 合流は和集合で、どちらの手元も消えない": {
-  "pc": "e6464f934b97165aa6fd800c34b9d96493be0af461d942c57b544f4383b1d654",
-  "phone": "68a9c40dc777c75b0df0a0256899e36283dd96aecd0531883d33dabad60383a4"
+  "pc": "8463b0f1808e9ff896b52e219c47cff962c940d3b60098050147b0f937af641d",
+  "phone": "0a484961206568118d1cb08827fbace3e8c93cf196a37ccf4f082954e8666c50"
  },
  "種まき: 古いお気に入りは新しい削除に勝たず、確認の後で消える": {
-  "pc": "232382dbfc86266a90db59fcd45a975b4eb6782b9bc9b33889ee24d425f2229d",
-  "phone": "aa9a1c93d8476ee34beaa5411a42e5b1f8f3d5c530bba40effb86598bd844181"
+  "pc": "e82508125f003d2a0d723aecd9bbc849aff6959bed504da16791464363288d12",
+  "phone": "f72722130e5d9bdbcaedd0fbf70c897f19dc3295e6d93ee5288ceee846b010ae"
  },
  "種まき: 削除より後に足したものは残る": {
-  "pc": "d863321f450b8db5673a8c91fbe18e0c5b3a05dd9f5053b3c1b3a0a1eb9c1500",
-  "phone": "7d58f36acb300574dbfbb244ad6879c740da6cba9eaeacf892793a3951a2777f"
+  "pc": "df4d8deaa8236c00efa77f2a69c3195adcf463000a5054cdd57dc1957144792c",
+  "phone": "b7bf649ee8725de2da6ea83709741fb9a4203628dca85e06747b0486e0ff435f"
  },
  "合流で 10 件以上消えるときは止まり、やめても手元は残る": {
-  "pc": "9f4c28ceff779f2300ca989879ebd077f4dd1f9c51e41a6b62842bc3e53034b4",
-  "phone": "c4b736dd73513219ac60d72a1cbb6156d8a704379f94226a7ccdcad48c9f3354"
+  "pc": "bf934e07d185862f1b27c89cae8cba63d0a78ced364fe0294e3e3c87429c2b69",
+  "phone": "21355daf4b20b9aa53fa34e33ef3e033cc10c492e8a242ecd442b9986f596dce"
  },
  "再送: 500 は偽の時計で待ってから試す。待つ間は通信しない": {
-  "pc": "ae4a4d8962d840fe286ae4403149f9e7046cc25ae001c68d0f36bccc150b9862",
-  "phone": "042e9b0dc9cd1df3fca2ebb8c55e9927cd7ac2e9f7ecd1083610d3fd5ae6514a"
+  "pc": "068b38dab4a27bc08a1f6c6d23d4315a515164ba91efafd4a2365077f2ac5992",
+  "phone": "9cb7ca36dcfd23ccba57dd067acfe4bb21143746c4223414ada17b36ae0c9bcd"
  },
  "再送: 続けて失敗すると待ちが延びる": {
-  "pc": "ae4a4d8962d840fe286ae4403149f9e7046cc25ae001c68d0f36bccc150b9862",
-  "phone": "042e9b0dc9cd1df3fca2ebb8c55e9927cd7ac2e9f7ecd1083610d3fd5ae6514a"
+  "pc": "068b38dab4a27bc08a1f6c6d23d4315a515164ba91efafd4a2365077f2ac5992",
+  "phone": "9cb7ca36dcfd23ccba57dd067acfe4bb21143746c4223414ada17b36ae0c9bcd"
  },
  "送信の 429 は送信だけを待って試す。周は止めない": {
-  "pc": "ae4a4d8962d840fe286ae4403149f9e7046cc25ae001c68d0f36bccc150b9862",
-  "phone": "042e9b0dc9cd1df3fca2ebb8c55e9927cd7ac2e9f7ecd1083610d3fd5ae6514a"
+  "pc": "068b38dab4a27bc08a1f6c6d23d4315a515164ba91efafd4a2365077f2ac5992",
+  "phone": "9cb7ca36dcfd23ccba57dd067acfe4bb21143746c4223414ada17b36ae0c9bcd"
  },
  "送信中に同じレコードを変えると pending が残り、次で送る": {
-  "pc": "c6529ba6c1e090e6ed0e43baddacd4417ca2f13073e490f234e579caca7b831e",
-  "phone": "b2c312fe8d63ec19c965d3f8bec378e96e157b2da8ca236b16d58e10cea814bc"
+  "pc": "49641fc39060b9ebe6f563432a4b1b102b27157bac18879abf76a1c1577056a6",
+  "phone": "b4e3dd70fdddb9eef4f6f8114ba1bba83d3ee184651f37c6baebf4fcf724d401"
  },
  "リダイレクトをたどらず、トークンを別の先へ渡さない": {
-  "pc": "8b3ff55b381e1cacde5ae3df76dad67840a53fd016fa3a13e7b2873498bc7ee5",
-  "phone": "042e9b0dc9cd1df3fca2ebb8c55e9927cd7ac2e9f7ecd1083610d3fd5ae6514a"
+  "pc": "6f89193249af41d4f217e4ce27ae216c35ad8c78e2fe7434eae1c23a966670f1",
+  "phone": "9cb7ca36dcfd23ccba57dd067acfe4bb21143746c4223414ada17b36ae0c9bcd"
  },
  "HTTP と 5ch.net の揺れは同じレコードで、手元の行を二重に作らない": {
-  "pc": "41499b43a591d8137026da08f9f2647ca2e9dcacbcb38d1e7cbdf73e7306ed11",
-  "phone": "41499b43a591d8137026da08f9f2647ca2e9dcacbcb38d1e7cbdf73e7306ed11"
+  "pc": "99339c3ca4330eeed8640b5c584b4ddaa38c32a995c7232956ef6dc04c6dc3f6",
+  "phone": "99339c3ca4330eeed8640b5c584b4ddaa38c32a995c7232956ef6dc04c6dc3f6"
  },
  "スマホにないふたばのレコードは手元に入れず、持ち続ける": {
-  "pc": "12c6d4ab2e78ca82e6d6d26fd178b31a3db5e6d249e6e8b933b935b9e7bae3e5",
-  "phone": "58ec71c50d1924376f842f40a7968218bb5bfe46a59b4ce67a15298f3cffa080"
+  "pc": "d50cb5aa044ce657124c63304d19a06e3001ea9dc56d02bac245dc5d6264a16f",
+  "phone": "c0c10d9133a19547e44484d7f01e75bba97d00e1091de3f613a9db862027b84a"
  },
  "知らない種類とフィールドは保持して作り直しで送り直す": {
-  "pc": "d8ca8de3979304b0eea7457555108d73f73d50d2c52d938859fe0626a3ddcdcd",
-  "phone": "acc325c0a6c6def0964784fd1878a42341728b05227aacb95cd6eed1e4a8f340"
+  "pc": "35109bbafb1da1db54a1c320cb824581ea60ff9f03311269878a260203f72acd",
+  "phone": "bdcb1960902be00d741dc9b1c87fe9abdcce2825f29b2638d62a378ec735aa98"
  },
  "読めないレコードはそれだけ捨てて数え、止まらない": {
-  "pc": "ae4a4d8962d840fe286ae4403149f9e7046cc25ae001c68d0f36bccc150b9862",
-  "phone": "e561bd162fd5ffe46ced96442d3fd208319d266ed86252bb4aa0f8a45800b406"
+  "pc": "068b38dab4a27bc08a1f6c6d23d4315a515164ba91efafd4a2365077f2ac5992",
+  "phone": "26cc6bebde8216a653e99fae51113e383d569a5d85503c98543729ef528b50ee"
  },
  "種類の検査に落ちる値は捨てて数える": {
-  "pc": "042e9b0dc9cd1df3fca2ebb8c55e9927cd7ac2e9f7ecd1083610d3fd5ae6514a",
-  "phone": "b0b0306adc78bbdf698034f00bfeea9a2e3f5f5cae4e20259b8109f1017c22bf"
+  "pc": "9cb7ca36dcfd23ccba57dd067acfe4bb21143746c4223414ada17b36ae0c9bcd",
+  "phone": "b76b24b6ec01e95e553efd84ac8f676f5fbebb9d9ef5c8be2cb1807d779aaf6d"
  },
  "外す印の tombstone では手元を消さない": {
-  "pc": "ae4a4d8962d840fe286ae4403149f9e7046cc25ae001c68d0f36bccc150b9862",
-  "phone": "d627f554e42b8ac657ff27c5b0671aa94e26d1b165df747faa7a00dc30e7f695"
+  "pc": "068b38dab4a27bc08a1f6c6d23d4315a515164ba91efafd4a2365077f2ac5992",
+  "phone": "3347e352696fc283a53c2c7817aeaf44e934955531a352c416b203f220b88e9d"
  },
  "やめると手元が残り、同期の表と鍵が消える": {
-  "pc": "54f4e333051007e9eb6ed89fe07da3225e4d203701af22939473b6c65afb9aaa",
-  "phone": "042e9b0dc9cd1df3fca2ebb8c55e9927cd7ac2e9f7ecd1083610d3fd5ae6514a"
+  "pc": "3252ebb4299a10f866a941f2bf6a6b5e84ed4b848a21c13a5e9d9138250cbd8b",
+  "phone": "9cb7ca36dcfd23ccba57dd067acfe4bb21143746c4223414ada17b36ae0c9bcd"
  },
  "DB を別の端末から入れると、新しい device_id で合流し直す": {
-  "pc": "0b8a40ab09bd846c0e22462451977d147f3cf054d0d3cbff8e407602dd3d4776",
-  "phone": "042e9b0dc9cd1df3fca2ebb8c55e9927cd7ac2e9f7ecd1083610d3fd5ae6514a"
+  "pc": "0e5f021a6f51e8d537af73174b8b67b3921fe5335a8bb8af82f7415bfab37c73",
+  "phone": "9cb7ca36dcfd23ccba57dd067acfe4bb21143746c4223414ada17b36ae0c9bcd"
  },
  "鍵がなくなっていたら同期の表を消して使わない状態に戻す": {
-  "pc": "54f4e333051007e9eb6ed89fe07da3225e4d203701af22939473b6c65afb9aaa",
-  "phone": "042e9b0dc9cd1df3fca2ebb8c55e9927cd7ac2e9f7ecd1083610d3fd5ae6514a"
+  "pc": "3252ebb4299a10f866a941f2bf6a6b5e84ed4b848a21c13a5e9d9138250cbd8b",
+  "phone": "9cb7ca36dcfd23ccba57dd067acfe4bb21143746c4223414ada17b36ae0c9bcd"
  },
  "tombstone は 90 日を過ぎると作り直しで送らず消す": {
-  "pc": "39a1cf78e078143b4b81d6f9f0dd1e1ca0cfb4c8d4bf947998c43f0bd52762f4",
-  "phone": "e27fca968b17fb5cf75050f94757c0f1152b0f8d3296c0267e2ab7e4f2093a6f"
+  "pc": "73d9044f8634d6f520f79d41452d338bff39ab566c2d1d3b22fd768e876d7d89",
+  "phone": "e49077caa3e06442a43dfee800cb9001fdedb5477e470d8c010d0ef66aeaf48d"
  },
  "時計が 3 日先の端末の追加も、遅れた端末の削除で消せる": {
-  "pc": "b4077367df51d731d8dddb9d695adffd568170857e2e462b124a212213bd9dda",
-  "phone": "fa5578501632d4dbe67c67d455f251ca137d64b6ba1bd6b7b36c037b27ffc781"
+  "pc": "a0db4696e5f396330ffbf8c34794218569fd1973371fb87dc78708321ea71a7a",
+  "phone": "77125e806577da2386ece0ff6008313739ee23b4991e64750ea794498a486fce"
  },
  "受け取る側の検査に落ちる長いキーは送らず、列を止めない": {
-  "pc": "1c97e593a4165b595a0c4c0f282405c658155335ecf3337957ec6b09886f390c",
-  "phone": "458e46318f652ef01c393cc3bd47c7165285b17a87c7b22cb40377deb8571eb0"
+  "pc": "22a61d2cbf5ecde23074119f1e8bea90915cc86e5b9e3311a29e904793a4828f",
+  "phone": "48c0b9e73bbb4c2fd55d1af7b211ef9b09650f65217d0913e3f31555c54c5858"
  },
  "領域が消えても、同じ許可証で人の操作なしに作り直す": {
-  "pc": "841b2547d550b19870522ba8ad3a19da871f0a80ea926ae0b685c1ae124348fe"
+  "pc": "43fade29f8653f0a68420557a1bfc118f615640465bae488a37a7ce421e25260"
  },
  "2 台目は許可証を受け取り、Turnstile を通さず作り直せる": {
-  "pc": "938cea3030ecc49f17e3b590c6df6b9300d97c5c68c213a696379fc2adb02150",
-  "phone": "a75ce42b5d866639c835af81e8815c9e9f0a751377be3bb7fabb0d1ef292e807"
+  "pc": "4e520c98b2c0ecf8df109d3cb0929f7c55d78a0f4991bd88a941034d855c23e7",
+  "phone": "76ec6301af31232399ec3b6f199d2eeb724d3d7f5003a48d9e12f0ad747f0ba3"
  },
  "同期を始めない限り、4 種類とも積まれず通信もしない": {
-  "pc": "8dfc87ea421b8da46ace1d397efe0e48fa3a4e52ac20c7fc4bebc57f9ab018d5"
+  "pc": "c79553af853c4bf01e2a15ac8f51b64a9c5346b30d82c17bc265e6679d8514dd"
  },
  "お気に入り板の追加が別の端末へ届き、消すと届く。送り返さない": {
-  "pc": "dd8577bcc18ace0daefcc3a42fb99d57d4ada910ef25fbc405b2ae799314006e",
-  "phone": "9177c1217d861ca158fa34d9f76ad20769ff56b8124a20c9fa7d284414089e71"
+  "pc": "32f7e35ce6b5ea0005c9d0fc357dc92cdd0c451b9c4225a687d5d2e7dac310d0",
+  "phone": "0e113d9d6844fc40f27067d0718e464d751fd956eac6f773c21145591092ff8e"
  },
  "お気に入り板の並べ替え: 動いた項目のレコードだけ変わり、sort が揃う": {
-  "pc": "2d8ec305e9d84ca5f4958c0e508e21589b8dac040840da34b684313ca328bb56",
-  "phone": "5184f35d50b70c9594653ebf99549c1e7e67acaa7192b0391bf5d7867ec146e9"
+  "pc": "89167bfd6c2b45b2b6ae0a812deaccd93d793d1c84b23611715c086c3df4f2a4",
+  "phone": "bfc50aec58f0d73cf44ed52d54ef3fbb2eb46963566c1ed706c684ee48da0e7e"
  },
  "お気に入り板の並べ替え: 2 台が別の項目を同時に動かすと、両方の動きが残り収束する": {
-  "pc": "95dc80c54049f34b8c1de22fdc069793d5eaecb8a20589ebec5576679f86317f",
-  "phone": "ce6ae6d048c75586f9687ac1b37347af5e4986ba3f4a612284a0efdc22f70efc"
+  "pc": "a598829ea3c8d7de5b358a4d0df77bd58c147a3b7dace8a9d6ba432686505c39",
+  "phone": "f056102d514046ded83e14aff796f8a8d47872f7d4f40a099ea9c002129891dd"
  },
  "お気に入り板の並べ替え: 2 台が同じ項目を別の位置へ動かすと、新しい方が勝つ": {
-  "pc": "998231dcc84d5dd6794d7398b7cc523bde24ee481bc8b0767afd93c063b3a381",
-  "phone": "cdcd641c1f72b27fa9939138720b6ca3c37ec6408f44d5dbf4a09ba714eb78fa"
+  "pc": "f8dbb1277b7bdba3b7975f3ee440b81027652f5a5fa8f09f46c7e77b2af63e0d",
+  "phone": "a27d8fa1674391daa5af80a8c8c25f38dd47f33b5a28487c60ba80810625ba87"
  },
  "お気に入り板の種まき: 合流で領域の順が崩れず、手元だけの項目は末尾に足す": {
-  "pc": "453e00fa9cee12871d8abdd36912c4176ff6025b26bdc35877a8277b01e2e4d6",
-  "phone": "ed6d3240ce10c6625c347b7336df9591fe1384da3b8693f37e5afbfb58b66a22"
+  "pc": "3e30847557f900464bc542adbcc44a8a12da1ebf3891d3c994c7217b3edbc1a0",
+  "phone": "db51fd36037144ad55f610fed207217ed419041f8b44431cf079bf3a56d61657"
  },
  "お気に入り板の順序キーが長くなりすぎたら、リストを振り直しても順が同じ": {
-  "pc": "8f8e12ec8036e698d7aa242c5c69c2246af537c28da2bf0216b016b1a4125c12",
-  "phone": "da26f5538869300c7596b3e1af5f559815df02292a6ac205baf12c5890cf6064"
+  "pc": "46336abfb3b9841dc244034419c20fadb06e24c5460c249919c218b43185560b",
+  "phone": "ff592e0d108dcfe91e7fc8d76fafb65f6bd945e08cefa4c1d68736303c2f678b"
  },
  "お気に入り板: プリセットの追加は積まれず、消す操作は他の板とお気に入りのスレに触らない": {
-  "pc": "4691ca9806936229f9d67b3aff0ae9e5ae176eb5a58dce1b52ee75672deaca3c",
-  "phone": "fd05b8dec589d6689163a051996e138754bd23ef6913a76f714c7a91f27c2fa4"
+  "pc": "48391119fb0654310eaf2ec9eea27cbe493954e0d12db4e74fb0a469a93d0781",
+  "phone": "dd595ee2da5ba902e18bda5ce0f95ce878421c4bda9e75e9531f31ae88c0a7d8"
  },
  "お気に入り板: スマホにないふたばは手元に入れず持ち続け、並べ替えでも消えない": {
-  "pc": "fe726793621420998387d6260936deecfd3b5d297d4bc9f4f8177283f4ea6cb4",
-  "phone": "46129dfad7710a707df2d029645ce7242bb307220ab85d31a6cf582121fc0b66"
+  "pc": "bb63fed517c9187137b61d15d08a17d947febba9f264711617b8d1feb6286b5d",
+  "phone": "39d2ad41cef75351221920dd132223e30cf84b284fc8bea1ecc6a9ee79b78cf2"
  },
  "お気に入り板: HTTP と 5ch.net の揺れは同じレコードで、行を二重に作らない": {
-  "pc": "8342dc652e69e78d0eb17088804c928486cc0fa3fd9e3fdfc16dbbbe7b6fd5d1",
-  "phone": "2601b3b0cc42b5cb77fcf5bafb4ad79caabaf1b1f839b678822db709c8277678"
+  "pc": "041f294f31456415fec4518f27e552db33603c18067c3db68774bece1b51dae8",
+  "phone": "618f1be88c1fd6687335372acf31449b4179141ad7bce34691f435902844cd71"
  },
  "サイトの追加と削除が別の端末へ届く。名前が届き、板一覧は消えるがお気に入り板は残る": {
-  "pc": "a2c79ee0b82caf40524fd5b832298f57ca5828e64c70ae282babcd99fc572e41",
-  "phone": "53cb0ebee5fb2b5d7beb734a9a1ca63277005f95df50d4d214d8c339062eb1c5"
+  "pc": "cb738b06128d8593be418635839a45c507da22a87bf4a9543e30df74fbba2297",
+  "phone": "2428e80199c1df50c0d3d941ee0f8b3576de3a9e3547422ae15c5f9eb0ab6117"
  },
  "サイト: プリセットは積まれない。種まきでは手元の全部が送られ、領域で消したものは合流で消える": {
-  "pc": "12248f34f60a0f7f541e0cc1cdfb2b15e101fc16074bed86c1896325c03b624d",
-  "phone": "e2080b3b5e34059de47b04be4a7cbfb4129474d11c9c653a6164e77164f95e95"
+  "pc": "44fab27ab606730da68449f654cb70e838365dffb26b71893cf378a513e58a1a",
+  "phone": "47dd76a4a63672c2dcf7df9106dce568333116da78708d8071bbcff1f59b1e2e"
  },
  "サイト: URL の揺れは同じレコード。ふたばのサイトはスマホの手元に入らない": {
-  "pc": "a0ed64ab58b6ef3cbb7dcac2546b7450fb9e8963123a907c0df01284c8ecbf39",
-  "phone": "118461605d81a89ead74bd52dba7031d29eb9849dbe4bf15338098ccdbdbd66d"
+  "pc": "7718c0d13bd5c10f5d1b74b2a208f10dca18e0718955d4288192aaa8ede9379a",
+  "phone": "5cca2d1e8c7880bbdcf00fea5c68ed4e5aebc0f38b5c17197791d52a56f275fb"
  },
  "上げた画像: 追加と削除が届き、削除キーとハッシュは送らない": {
-  "pc": "8277b4dbc1c636ffb1315be893be23b31575c752a4209a8440418f765b5bfa68",
-  "phone": "8277b4dbc1c636ffb1315be893be23b31575c752a4209a8440418f765b5bfa68"
+  "pc": "8935f5c897322bfb1945b7340ad6a3fbe4b0be4d9b206fe2428300a815f2639c",
+  "phone": "8935f5c897322bfb1945b7340ad6a3fbe4b0be4d9b206fe2428300a815f2639c"
  },
  "上げた画像: 受信で手元のハッシュと削除キーを消さない": {
-  "pc": "5e95f7da45bcfe09f842bda3e4a32076546d99ca47c0d300d8d1cd1afe680191",
-  "phone": "7798f009c7e8dcb3f5143d1d02915e04d23b49051247c1c4e45d8f338ea9e263"
+  "pc": "14d0f48f509539632e0fa9481e127ec0798d195f960c2b9941ba7310b564fc79",
+  "phone": "97e0f1d82b4e27b2b9a9132663a6c69247fdd2c20ff783a50f8d6280bab9a0eb"
  },
  "上げた画像の種まき: 古い行は新しい削除に負ける。合流は和集合": {
-  "pc": "cec8a798181385bbc9fed546dbb59df3667e7ef02b0d90546c0b508fb403524b",
-  "phone": "2ce63d5f5819e621ecba6ef7b300a5166f4da1b608cf6896e6991593696abe4a"
+  "pc": "92c439afc4efb0f017002e8918aa235fee0e82f6b65833ddc5d1b378df1d95df",
+  "phone": "85f0a39d2319f1abc8c6b6187533b58df46ee4a6d29fffcc0d1102f0fd395a3c"
  },
  "NG の追加・編集・削除が 1 要素ずつ届く。編集で消した項目は残らない": {
-  "pc": "3678fb67759c693d9af11838f3084dc7882b9418de105c6fc6ec606c7e8f742a",
-  "phone": "e5d09e16dfc242f6deea4dec8b6fd85d0f50d437f75441b17d4dd7431bb27a43"
+  "pc": "85eeafe4383f7766628b44190bd7b59e1f1934daa992241eaa14b3437ece4bf1",
+  "phone": "a53904f019cd8a28f1c6b7d6da938c8c3bb2ca61926d3f96ee26da118c5291e4"
  },
  "NG: 同時の編集と削除は HLC の新しい方": {
-  "pc": "37680e5c0bdc11d7f657131c3b995eee3dc2e438c2cb0cc71d108e3ca36e9413",
-  "phone": "37680e5c0bdc11d7f657131c3b995eee3dc2e438c2cb0cc71d108e3ca36e9413"
+  "pc": "2b3d0884e41894028b2024ffa5ce6b955422d7466980d7e960e6c5f62c163074",
+  "phone": "2b3d0884e41894028b2024ffa5ce6b955422d7466980d7e960e6c5f62c163074"
  },
  "NG: 期限切れの自動の片づけは tombstone にならず、手元からだけ消える": {
-  "pc": "51fed19ba39d4740a38dd9cc0a9c80ee8475b9c8912fbc146862406e226072c1",
-  "phone": "3f9a590ab263f275d4bf083697f81e4ad0ce33ea0d189c2dc5d0ed5f7bbbb2b4"
+  "pc": "597ef1fbf9319234e860b6de9de098585e01891afed391c001082c8c0c976a95",
+  "phone": "4ed410561fd72139cb8248d7e1e4b7e7ad7ce2859eda719554dc9f1610043dda"
  },
  "NG: 手で片づけても、期限の切れたものは送らない。消す操作で消えた有効な NG だけが届く": {
-  "pc": "d26803d3671aa3d7cfb5e6bc32a5d283900e9b5db6f889c3879f694c23e7c656",
-  "phone": "a3799e8596afe93500a46cbdc1ac42b9f787042e36c14e4352091da7b95a152d"
+  "pc": "0fca575080708df608700242e16f82cc32d0e480bdcb127619c5f67b51790256",
+  "phone": "8e1d853a8d11eb52f974715d92f5b97ff3adf6c5d27e79b7c83ad49cd8e3704a"
  },
  "NG: 古い窓の保存は別の窓の追加を tombstone にせず、手元からも消さない": {
-  "pc": "efdf3f3062cef2cb2d4540f6967796ab3ac0e37f060bd647315526f3115786a0",
-  "phone": "b7476318bb9134016b2daf2b00500d3a92dcf855553d9c9a747a76cd1c89055a"
+  "pc": "0247ef1b70eb89704a03ebdb561914a5dddcb1a6ee0f6d42741895b0828c413f",
+  "phone": "263d69aa4419a554d49d12080a333d71e194d8426bbeecee6fc91923c30bd6db"
  },
  "NG: 古い窓が消した要素だけが tombstone になり、知らない要素は残る": {
-  "pc": "7eb7b4ffca20381013d6a726bc499dd64c2e9f0cbdc5f295ecfad0be6a5cea42",
-  "phone": "50f23ac952bb01c6da7d58d78a0fff69ff92f243ad2ad05d4308d1ba456af1e0"
+  "pc": "c97333bda299e77c52f1f6f0b9770e764bc3c4353f984a8e1f77bc227abf55f6",
+  "phone": "eed6ff1230ef74449379dfd588545787db12d9c3e1acf21f11ac49ea6971dc88"
  },
  "NG: 読めない式と固まる式は手元に入れず、同期の表に残し、止まらない": {
-  "pc": "96772cadb4ef15da5ab3e3cb8979826f93ab8033ae499e0a1fc1b5ec56a83196",
-  "phone": "18ebb493c78c0ee2ceeb1a0c8885023a28f7229f21a1eb3aff9ec39f32a5d53c"
+  "pc": "cbf8c1b3baad5776636b6fce466f95ecc3f1c4af1360218886134c81ab0d5fe8",
+  "phone": "d33e5f6bb7d425e0468c5b2d9fd1525e2cd24b493b9dcfae52f7ec887767797f"
  },
  "NG: 期限の切れたものは受信でも手元に入らず、種まきでも送らない": {
-  "pc": "29c1a2b40eb610b4edc544dbe8a47dc1a213f6436f20f4148a928b3e1336add0",
-  "phone": "6f1fda61f57e5f34d2ecd7012da1b978063a8a274c14344ad2e6bbbc3f024925"
+  "pc": "fdc09de4ad8afff8fec21ef3560fde3725481f0602800325e5b20b3eb2048b0b",
+  "phone": "ab0278f8fe1c104211f8c32bc5456009c2fa504cdacf1c4a3da743d0f2c01409"
  },
  "NG の種まき: 合流は和集合で、同じ内容で id が違うものは両方残る": {
-  "pc": "b9e1bd9762207554e106fd32e68b57e5aab0f4fa549a1921874ce9c6b68b102d",
-  "phone": "b9b3ee400c0c465e4ffb700b82322e8d632fe035ed4d97b25aaa4a49d4cc0eee"
+  "pc": "b899a2573f34bc1c01148e57561355cc24fa05e0d07c62242e0190b915374c47",
+  "phone": "def63a7f61f242008f6114303844d9b85a8b433a9781bd8319799a371fdf53b4"
  },
  "NG の起動時の照合: 取りこぼしは低い HLC でレコードになり、値の違いは表の値へ戻す": {
-  "pc": "8b2758ecad576b75c5b123132b61138dfd1c9bd2e07d1edcc88be879d4d67f2f",
-  "phone": "f061e49bb43142a89527a5c2241eb1272052f5ea8b6d43621c0fe7411bf039bb"
+  "pc": "4e1fb29247e181f56570f0cff6d71e30fc7a3ab3630e9dfbcbf50cbc60289730",
+  "phone": "acc13e2914a94e2e94310a195254494e02b55f5d0a688b2d966691b203072ad1"
  },
  "NG の読み込み: 足した分だけ送り、なくなった分は全端末から消さない": {
-  "pc": "675b748f234fbc76db975db195d215ab23bc546e9cc0f97114f156f6d0dd37e5",
-  "phone": "fccfe378eb734cdcffe720e46014341326b88ee2dd4e9564cfd7ca4b839f1218"
+  "pc": "f48427e7a864c6f66dd2a32247d65f69df5219626267fea7dbf6b42f6829b0ae",
+  "phone": "93e20dde5255ff54a506eb0578309f7b32a38d53ec10a796ab2f1603c8258d61"
  },
  "リベース: お気に入り板・サイト・画像・NG の片づいた削除を手元から消す": {
-  "pc": "d484d34fdb12f5829f837b685dcb555f3b8289624871c43d659e72f63c7bd071",
-  "phone": "47548fafa35dfe9265542637dfb83f15d86d1c01d629d7a60bb0225db400f7f0"
+  "pc": "84e8f84fe3f371c98f791f9a7d86876051782d09a6f9197a041b63c69a9cf621",
+  "phone": "e6577ad9b46de5def77050a370d96bdaa7f5ea36ad1f89ab7437db6d70b2f86c"
  },
  "領域が消えても、4 種類とも手元から作り直して揃う": {
-  "pc": "521d11a020bf58a61f3b0cd4fb24c4202a2c62aff1eb0bf17fb968e0b72690a8",
-  "phone": "38c11673426dfa1701c40b7a87c17670354f93b24c0719e6206ffe885e9c88d6"
+  "pc": "1ac8c2a54ffc8aff99b87625946ea331c55f78af1cb08c265e33f22a04e9fb6f",
+  "phone": "254e2eb32a8d1f87ec84923c1770f264c6ddb00cb201f5c3a410211c25f73ea7"
  },
  "適用待ちの NG に操作が重なると、操作を先に処理して手元が操作の結果になる": {
-  "pc": "f7c506072c4c770716b4c605842139739e5ba3643cb00363ef9e4c7a4dde9719",
-  "phone": "f7c506072c4c770716b4c605842139739e5ba3643cb00363ef9e4c7a4dde9719"
+  "pc": "380bcccc3c49aca64e768dae24f75c7bbcbeebc2f92651792340da68b2139880",
+  "phone": "380bcccc3c49aca64e768dae24f75c7bbcbeebc2f92651792340da68b2139880"
  },
  "履歴: 2 台が別々に書いて読むと、今のデータまで全部揃う": {
-  "pc": "a45b436d5ad536a31b0bdc8862f7dcff2152cbae7f8237a003c74c35079696be",
-  "phone": "309cc0efb8d356379d2263e8208aeaf5a7289fcfd43dbe713d0c78a2c5539864"
+  "pc": "3e3135a0b3d2b363f241f93db081b10752628729455e6d6bb989ff9957a2f717",
+  "phone": "b442b0eedbed3d357a9f24372b6b7e238f55ae1efab451749f9aada8a844d356"
  },
  "履歴: 合流: 別々に使っていた 2 台の履歴は和集合で、重複せず、古い値が新しい値に勝たない": {
-  "pc": "646d770d678d5844ce6a486c637c7e3efbc5ea706ba951f145e51f4e50b5c279",
-  "phone": "472d9d6aae04046ebafd7dfadbc3a0d73f290097f7cacb363bb5214a935dca22"
+  "pc": "a033a5fca9981af546041d0c0edbb058841007cf1995e95fa34efe367ad06edd",
+  "phone": "b72d615c245439b2970c26a22be3631d079a6db5ea2acff26434318c22b41419"
  },
  "履歴: 合流: 領域で外された履歴は、合流した端末の古い行からも外れる": {
-  "pc": "1257e44d1d590b4ea3e3bb424e4f2b70c802fbff37b34abe0492dad218ba066e",
-  "phone": "c80688983d7087aef8fa0a3ec33eeb727e54aa64c73c05ef55d16da7ecab91fd"
+  "pc": "8032dd648cb4b5e29fb6fed529a520031e22b05e369e26f8baa5b8fb597d5bda",
+  "phone": "b82ec15548314e00054994aabc35d57a7bc2c4c11eb5c950fb534e7e0660306c"
  },
  "履歴: 履歴の削除: 全端末に届き、オフラインの端末が戻っても復活しない": {
-  "pc": "c42d98359801286c3cf4dbd84bef0918da15340d62e9a747ab635de4608f1743",
-  "phone": "3e7b162b80da8d38e02d788608819efd1553f6a161dbf2523eedeb01e3ba6c5c",
-  "tablet": "9fc2b167ebac7b7656af9b52d70b5b92b07e78cd323123617c8199047d9caa41"
+  "pc": "b3f17d31df2c2af0e581c890416dcd456b604b02500c7212bc0cbcc626e52898",
+  "phone": "4e79e878874dcedf5c04e6ed402c0458676e76372c6d354c681f3382d11ebea8",
+  "tablet": "2aec8c6f8c61a0f36b341ecc08f9d96992e576210ef0cd206261020ec9f36ea2"
  },
  "履歴: 履歴の削除: オフラインの端末が削除より前に読んでいたら、戻っても削除が勝つ": {
-  "pc": "44ea4d74fa16e4f8f48e3fd77fdbe92b847931233e00929d717e0d3cb9f4df3b",
-  "phone": "1ffe009bdddf60506d5d9a577c864cc6a99aa7f194526b97094cc85359794b54"
+  "pc": "d94090600b475a679eef49f26abc73d715fab4817346e7fc9ed5d06c169cb365",
+  "phone": "efdeb9db079800eb03e8536f3c24671c5e98644939f2f3958ac632c4bacee6ff"
  },
  "履歴: 履歴の削除: 削除より後に別の端末で読むと、履歴に戻る": {
-  "pc": "e787284d02ddf58838c636c395cc56523f8736e5090a7078ef9418c31af27897",
-  "phone": "0c93f2bf526fbd9cff9b4f67d8ee348fed8b2c8d90c7e00bcbadc247b1e667c5"
+  "pc": "cccb09f7086d4b5d3b2ab3f08e0de167cd682915356f64c422ac15e7341ee99e",
+  "phone": "02a735b386f0f9312ffc5139e121ad2d96bf2c1c6b81951db628747d107e43ed"
  },
  "履歴: 履歴の削除: 外した端末でもう一度読むと履歴に戻り、全端末に届く": {
-  "pc": "32c7784f6aea7c99d5e17992b07f1a41f43e429fc1816e0baf2e1d7083fc6d8d",
-  "phone": "cf9078fb000e8064c623f83f584f3e5fd6cf9d3dfdd00d00438493bed454e675"
+  "pc": "cc24bcc05e5a8d22c886bdb8cba4091b3f35dbc53c366ac7caa782eae6cf17e0",
+  "phone": "95b4f51f58c70a97fa273596c77ba6031e4bd10e6bbe5c86ea44c27a8ea092ff"
  },
  "履歴: 閲覧: 開いただけの最終閲覧時刻が届き、古い時刻に戻らない": {
-  "pc": "557e6824a35a479ee7fdeb952f6c86c40125a541457176bace983b360f17fbd3",
-  "phone": "557e6824a35a479ee7fdeb952f6c86c40125a541457176bace983b360f17fbd3"
+  "pc": "cf768bea056521d8e2f68eb8b12e547a4322d57ce684f4eddb033b63d4ac1d99",
+  "phone": "cf768bea056521d8e2f68eb8b12e547a4322d57ce684f4eddb033b63d4ac1d99"
  },
  "履歴: 書き込み履歴: 同じスレに別の端末で書くと別々に残り、やり直しても重複しない": {
-  "pc": "4d367624f30aeb63fe10771ea932be50c97bc207c80fe32250e6a06637e48019",
-  "phone": "1479781e484763e9d58e78912744fbaeb0134b4b16437736a0b59d056933e949"
+  "pc": "3fac3a0c9d26e3ca9db388b9655494de6a0847bb8e4c98c257e6cd85f3b13401",
+  "phone": "5f332367114c9f96b3e9bd92335c0633fdcab2155cb168aa7d58e74d85fa6c00"
  },
  "履歴: 書き込み履歴: 削除は全端末に届き、自分のレスの印は残り、オフラインの古い端末でも復活しない": {
-  "pc": "90ce918d7d103b54e037ab69f7959b175c53801da3402747c4071b9a75e0a709",
-  "phone": "9e641741cad6f131c411714072d1a5fe4402b67d682dcf804705ea256da3f3e5",
-  "tablet": "78927a5520dbcbfb2747b8e6c5354bad571d89b1ae003fbaaf3a3ca8f462bd84"
+  "pc": "251088dfdf410179939887723f94e83150726fe75191e29ceac6edcb5f591901",
+  "phone": "144fe6a58e3a9e8f081aeb970641b2251a4bb8737f0b16ed411e7f43688263bc",
+  "tablet": "a7cfc8b4ba80bb6fa11868b720ad3d208325999a134f254b61e7d9ec9fbf5833"
  },
  "履歴: 書き込み履歴: 長い本文は切って同期し、切った本文の ID は送った端末と受けた端末で同じ": {
-  "pc": "d0a693e2e73f0ce88e6bace3cf20cb85ddeb5a47ad8d9c2996d6a784b2604129",
-  "phone": "ac676885268b625ee9cd8f7b118a594b0827940e70567cb444db3fcffa23dd46"
+  "pc": "0f7a2f5ab103bb74a7944aed970dcd5c7033de126a8fae6aee4d9e8f5a34e8a9",
+  "phone": "b471c4a56237698f605d2224d0515e9b174efcb54b7f18c9dff622f8f73c8e2a"
  },
  "履歴: 書き込み履歴: 応答が切れても同じ書き込みを二重に送らない": {
-  "pc": "b1a7ecbc520190c18323a407160f3e72b138aca70f145b958efa54f210ff1d33",
-  "phone": "1001eca5660426f60b687787fe68b52b0207963351c89eece4e07a524c5d607c"
+  "pc": "8c7707e975df87b06781d3ab1c3a2273972f9a4c71daf215533fc8dda76d3899",
+  "phone": "40f43b8781f7c0b05ad5c15eb14a3962e22eb1bd59b4c7fc4b9f6c19e2aa136b"
  },
  "履歴: 書き込み履歴: レス番号が後から分かっても 1 行のまま": {
-  "pc": "a94013cac83ef4fb470de1894c4b31db78e6a9c0322b468fd93831845ecdda4e",
-  "phone": "bc8426ced3a052fc630daaf9e717d6b4e362e43b9f373024f5e04bb1498d0967"
+  "pc": "9756dc743d5101621e3e909dfd323882ee0c1dcf3e64219543c6a44ce0c3cdea",
+  "phone": "e2724dc17369a2ea99c630b8ccce7fe8a259e2d1c93c2c7193a8a42aedae38cd"
  },
  "自分の印: 手で付けた印が別の端末に届き、外すと消える": {
-  "pc": "43356a0c910441980c096ef11988790b08657b629eaa12d4a89d73755a5fa3ed",
-  "phone": "1673e0aa5178b82532c37f572362c6003079c7109f80b6910ac3db00946d914d"
+  "pc": "e2e101240f5bf3ca4dccb68b5acf5d7a45d0ef259ffc0adaf6d2d1e2ffd87773",
+  "phone": "4cdf78a896a7f7d10fd27556819b8bae15a8987f4f880aba5777a0a6aabb3746"
  },
  "自分の印: 書き込みで付いた印が別の端末に届く": {
-  "pc": "10f605abbf314bbf253d2f7dec248c5b6ee25b77bd769a77086b9f7eebcb5651",
-  "phone": "3008d0ddf4e4ab17ab3acc75283f73d323240d6f1efdbc5953ef751d598b293f"
+  "pc": "d6a943e999b6095f98426fa62c0b48cd45afa80423486bfd2662dfac9dd1891f",
+  "phone": "d369407a9b3d6c2677bfc5fc825d6d835191572924102e09ca37cde838a94922"
  },
  "自分の印: 種まきで手元の印が全部送られ、合流は和集合": {
-  "pc": "14e6b4ec49b69c4350ec70c04fda46350acf976ff12d2764b140addbec4a46cf",
-  "phone": "baf1d7e53888b5fdd04a6445a20cc14030ef127fe25264aed73eb482a17bf331"
+  "pc": "c27d2c5857507eb580394a363621cf07e1b8e7f77c26221bc23f5202cd33b3ce",
+  "phone": "db61b591eb269d18b71d413208936b5d64bf898ad8d19826f1c24026da7252cd"
  },
  "履歴: 既読 1: PC で 500、スマホで 300 まで読んだら 500": {
-  "pc": "f0eb80b60b34853edbab3bb924a75a0792aef0b9d1f009ed7f9c21b326b1193f",
-  "phone": "a264fb3cd99e0753d8e785acea51decc8f33ccf0da03eb94af25006e134a36de"
+  "pc": "1a7b1480d90b1a3d7cf9029e71e768c4db5c414a2e5e2e0a59d0a0998865a077",
+  "phone": "4252a3bc653f3fae5a4e046744c284513ffe79b75f590153fec368c621de479d"
  },
  "履歴: 既読 2: PC で 500 まで読んだ後、スマホでログを消すと PC のログと履歴も消える": {
-  "pc": "945d02eb8d1903ede3ac00b5849efcb860c4dcf1eb86e2e44aa5e805517397b9",
-  "phone": "b861c3ead564477cd319e629bee4dd60247e305d55e5fac9265a2b0754003acc"
+  "pc": "7846c0b09c5dd5ac794a7c0c2e6d98e65d820b1ddf7076c73cf1085f5ed36c50",
+  "phone": "c1ef20b4b1aa7c6eef774ac501a2b2d2073b1c89f6a4ac46548a8b2baaed4207"
  },
  "履歴: 既読 3: 未読に戻した後、それを知らないオフラインの PC で 350 まで読み、次に 100 まで読むと 350": {
-  "pc": "5260acd2233151481ecd4ee5b9402be192660e2ed5994e943880a2ade94c58ca",
-  "phone": "221e095209b142fadfb719231b7519c18eee00601d8bee340fc6a89d1ece00de"
+  "pc": "bed390259736aaacf508a6a6096c9e071b28b745b830c6174f69fe3c0357d4a2",
+  "phone": "e8c65a91e990eeb55488b9ce9bb8df8e5188c9cf1c39302b885867c255a3aa9f"
  },
  "履歴: 既読 4: PC で 500 まで読み、スマホでログを消した後で PC が同期すると PC の行も消える": {
-  "pc": "945d02eb8d1903ede3ac00b5849efcb860c4dcf1eb86e2e44aa5e805517397b9",
-  "phone": "b861c3ead564477cd319e629bee4dd60247e305d55e5fac9265a2b0754003acc"
+  "pc": "7846c0b09c5dd5ac794a7c0c2e6d98e65d820b1ddf7076c73cf1085f5ed36c50",
+  "phone": "c1ef20b4b1aa7c6eef774ac501a2b2d2073b1c89f6a4ac46548a8b2baaed4207"
  },
  "履歴: 既読 5: 2 台で同時に未読に戻すと HLC の新しい方が残り、どちらも 0": {
-  "pc": "660a61cfd674e48893e8168d58b95a82e54c1ffdae1f1a4cc667df8e0a944e68",
-  "phone": "872c6ae5c7fd71f952e0a6d82cda4d7d4c58f847f99beb9f3de77c52166e3aaa"
+  "pc": "23390a66617f61a7ab5c5767839d46b02f0a15786c45d7dfa776fce2e9853949",
+  "phone": "96e48d7b9ae56f2b2108d4fd146697dbd462f46f4a0987e9be1b8802ac988a18"
  },
  "履歴: 既読 6: ログを消した後、PC が開き直して 350 まで読み、同期してから 100 まで読むと 350": {
-  "pc": "edef11a44f3a74bbfb99c46304bb2ab9da57bb7dea51feac89fe25a6d7068aae",
-  "phone": "dd3c84212e0035d9d524742544961c7fac68a7df41e3e7a9f3de3eb7f4335353"
+  "pc": "86a99feefb2a3fa0869b008ce09bdf3edeba6bf1cd04aaf839d2bf215959e24b",
+  "phone": "4c590be63414be3791b0cbe505a31b47d41e32c58dad5af799102aa40518d681"
  },
  "履歴: 既読 7: 時計が 3 日先の PC が 500 まで読み、それを見たスマホでログを消すと PC の行も消える": {
-  "pc": "80a3d8c31e0150c93de4d730268abb193c236e7505acf18d783a5acb00c0a089",
-  "phone": "b10b180bb005d9b53507cc039c2eea65a85c6b6e7e96fcc52424c22b9be33652"
+  "pc": "89299a670df075621c011a0bdb8db95f316c69feea55c95b2fb1dcc4edc52415",
+  "phone": "ffda96b51a90bc73de590a7cf7805b04471e5eaa1d9d9ce227ae32aa86c669b3"
  },
  "履歴: 既読: ログを消した後で別の端末が開き直して読むと、消した端末で開き直したときその位置になる": {
-  "pc": "515e748f062d268695e868945e786625de1ec4b6e40ef0a2014719d1a63e2c0e",
-  "phone": "e64449908949446fd111fab295314e0fe727e5f7d2e0219e1b6a88a5aa746224"
+  "pc": "6e31d83cbc0ef8b174ffac96baeba05c1c09104f1c911910f8d4747aa1b7a8d8",
+  "phone": "214f3bf839541ee90018801ccad5f903a0dc34646e34e7ff9319dc57bc1e8bb8"
  },
  "履歴: ログの削除: 他の端末のログと履歴も消え、書き込み履歴は残る。消した端末で開き直すと未読": {
-  "pc": "f0ca79f6b15a74568fbd30db39640cc560a092960c4124d36688e8c7afd17e4b",
-  "phone": "284b8a2c221e9cca96d62613ff41606d7adf51dafd1ae3fe2e01e95a97ab7e0e"
+  "pc": "4e48e741992bb316f92d283f70b6c8f6d3de74fba67668e356dbb5f42f24a7fb",
+  "phone": "1b02e103d05aa58369081bec4d353ed51f419475bc3472114618a8eb4beee810"
  },
  "履歴: ログの削除: 消した端末に、消す前の別の端末の読みが遅れて届いても履歴の行を作らない": {
-  "pc": "a0ebb1470260fb396eda24a9ec288832ea80912bb6629be206544ef06ea8b605",
-  "phone": "953727db789a589b302745742720107bdf54249c3e4abe179d3e05f28961c85e"
+  "pc": "42bcf38da2ee6673311cef19d136b2333ee63e55579381476058dcc79e17bc92",
+  "phone": "30d5c39cdaa9056ee2a377abeccb238836e9da27a732b660fcefceb6e64a3bee"
  },
  "履歴: ログの削除: まとめて消すとスレの数だけリセットを書く": {
-  "pc": "524a47fd32bb05b10b5589867bd85901ef0dcb079920e2c1208dfd78e8fc214e",
-  "phone": "e21e35a7e203200752b088a4b2abf6ecfeeb50f33eed435f1ead59b1bb85432b"
+  "pc": "3ce066c301d43bbc8cc920954b2e86492f6f237c400fc69b5a1288eccdc252ca",
+  "phone": "d1c04dd5fb9e36addd964236387f51592485678683fc9d3304c35df51e797d34"
  },
  "履歴: 自動整理: 何も送らず、他の端末は変わらず、開き直すと既読が戻る": {
-  "pc": "1f989c32e84736b92eaea0f0abd1b8b002fca3eec13101b9542618a755db1c54",
-  "phone": "be63efe8cc5e3f60c84e79e1957ec96c08eebcc23e27cf2fc388ff05f1c1b3dc"
+  "pc": "504fd03b58af579db6fe3f05d6f03292d57fdc71d19c381580e4fd86cb9454f8",
+  "phone": "0f018e6279cbd4ae2f3413885e9e1438b9bb39ab8461daebdb12be06de5a2ec5"
  },
  "履歴: 読んでいる最中(開いているスレ): 他の端末の削除で行も消え(画面が閉じる)、開き直して読み進めると上がる": {
-  "pc": "4db7b34aca6f735d0694bec00f00860cece9bb27245ed0a48bcec50c646007b8",
-  "phone": "2b374f2864d41d988ead26f5543d2783a0be7601d9a3acebd677454a871a0ee3"
+  "pc": "c4aa2ccfc823ea951001da3a5b966b393d099c84eb3f26d267f65dec0b050b7a",
+  "phone": "c549da118551892d85e37eb1fbe310674d75e64fb84c2c68572620b070dae720"
  },
  "履歴: 読みの途中に届いたリセットで、まだ処理していない読みを消さない": {
-  "pc": "fa9d9346792fcaa01255f973d870ff7d4a6b748848b7d46722cf1b070ab0750b",
-  "phone": "1d7b50ca16e1cbee706bd3b9f09f72412b856ca808061c4e4d93d034088f35ce"
+  "pc": "875c9e8538d4bf50e6a7973cf3a245c669474b85358aa7252f6d55cb827a0013",
+  "phone": "23a5e1c1d279cdd23525639dd09d42a5c7d4ba16bc97b2f31609449560473236"
  },
  "履歴: スクロール: 100 回読んでも操作は 1 行で、記録の steps は 1 件": {
-  "pc": "4e8ef2c2207dd33f8f2f0e6d9ddb7a9f1950717b51d9adfec97316f1c6591ea2",
-  "phone": "069c9551117e21fb10d9108654d38342755196747caacb050b871363d437ee64"
+  "pc": "857a39c8a1ee146ebe452760a44d66b7ae7a8be883a01bf23996bff10fd2f683",
+  "phone": "64adb285bd590081f7af1742da91325de39bcf1f657e1b87e5a411d9f5340545"
  },
  "履歴: ログのないスレ: 新しい閲覧は空の行、古い閲覧と扱えない板は同期の表にだけ持つ": {
-  "pc": "49f3048868572c2477b536c136de0c81135f2ab3a7b43aa83f79d2ca35b2c797",
-  "phone": "90838be1f60bdb0ccce82e69cd79a0ea230bff2eeebed79687052c4457af38f9"
+  "pc": "b0dd538e949fd97a1fef5ab5ed553147f89c900e4c8b327a8c9ab2a88a468bbf",
+  "phone": "3badf4ae9dcaa8c3591fb6f60c3d81381b99e8aa2f72a6f6fd0410116b57bccd"
  },
  "履歴: ログのないスレ: 10 桁のキーからスレの時刻を作る": {
-  "pc": "2bb16beb57128324d4381dd24f7b64bd984041722ce9e95659f74f013629e879",
-  "phone": "77e34272738bafd6a70a418ebea579370fb981ffd124b6d82db14a624f53f6e3"
+  "pc": "84d4b8a4bdbe201a9daf16b3d3e1937b589449d6b50adf91fc5b039e02d3d2b0",
+  "phone": "30189fca3545ddcf13cfd761b67bc2327c90a043c56991337afd041f4de34fbf"
  },
  "履歴: URL の揺れ: 同じ板の http と 5ch.net は同じレコードで、手元の行を二重に作らない": {
-  "pc": "97cc46ac593ef7d13da889f10d2b3dd521591099f5060ad8259e9353a02b2ffd",
-  "phone": "5b378eac370f5233b820257d22ccfd64bee958924b0f3a7d733d813b5cdd1596"
+  "pc": "aa5ced978b5fc8860259c69d42e548aba48b52548744e678129cb53f28ad302f",
+  "phone": "d2e1991bbe8eeca38c0aa25ad6469e35b0ca8000950bf26d87f25a8b69b38339"
  },
  "履歴: リセットのある領域に合流: 古い読みは削除に勝たず、ログも消える": {
-  "pc": "f62104f9aa0b593c38a06a550439d0f60b9dfebf3e8581adcdb2b44c34be9637",
-  "phone": "6a6f65875c0047b80620269ac805b5596279b5170a88b2af7f7df701cc74d10d"
+  "pc": "4cd684332d9516fb2249c5e9aac970feacebe4d0664fde3cb532e6d07b5de03a",
+  "phone": "7a0a35024971e452f481d2a6bb952e66914e32ccd5c672eda9abe771a8127864"
  },
  "履歴: 領域が消える: 閲覧履歴・既読・書き込み履歴を手元から作り直して揃い、削除が復活しない": {
-  "pc": "7174eff52ac30d57a2c56b38fb2d4bbe4776da2de8041dcf8d675deffc294dff",
-  "phone": "a5d603e713d6be9f09ed1053e2bf544799a55e7d48f339326983942493318144"
+  "pc": "cc0f4313ef68068626ce2e79fc8eb1b05d4dbcdf7e0e7c1c10f778eea2234aa3",
+  "phone": "29757937521f64eac56135ecb89138c53fa55e1993b5ad406bdf23418b4ff72e"
  },
  "履歴: 知らない種類: 閲覧履歴の知らない項目を持ち続けて再送する": {
-  "pc": "3f8fa4467a1cb8659dfab529e9d9baf0d9de9696c44703c4e540c0b06b5f3ac6",
-  "phone": "7d110a62e88255497465d4c5764b1e5671a0bb5bcf675c8ba02b4459ed5d2ea3"
+  "pc": "9e4da593331bc65400e68bd5130bba3cbcf7cee6cd6fb02be7787e42138c902e",
+  "phone": "ac1a1d2907f3d7ed6d55028beeddf38424ef88d42fe064349aa5231d10e5074c"
  },
  "設定: 許可リストの項目は全端末に届き、種類ごとに最新が勝つ": {
-  "pc": "26ea9beb0f3ffdfaa23d02c52c9f4d6cfb4d590ee3f1d260d675afef20df7953",
-  "phone": "035cf6926440e9e2f6e5401004f76e7a3fc700672d150273850ce8828e24eb74"
+  "pc": "80d3b75062e574f025a18cb033a989b3227e04519357bd030bf33466768ffb07",
+  "phone": "47642ecaa1b56e1ca205f59505fd3def4d3bed582faafa2170ad17ab9e666a67"
  },
  "設定: 秘密の項目と配色と字の大きさは積まず、受けても書かない": {
-  "pc": "042e9b0dc9cd1df3fca2ebb8c55e9927cd7ac2e9f7ecd1083610d3fd5ae6514a",
-  "phone": "0ec83773a4bf0a5f89bf9e421a37bfac257933a0486a20e4ee5f12b6f6288326"
+  "pc": "9cb7ca36dcfd23ccba57dd067acfe4bb21143746c4223414ada17b36ae0c9bcd",
+  "phone": "059f8b6878c20a4a96c5c7c712c23158a91f99896dd131fb531aac96d25eb678"
  },
  "設定: 範囲の外の値は手元に入れず、同期の表には残し、止まらない": {
-  "pc": "042e9b0dc9cd1df3fca2ebb8c55e9927cd7ac2e9f7ecd1083610d3fd5ae6514a",
-  "phone": "ee61147570118ae7d3f091a1d3984b69f708f92f340d0412965c76db4351b07a"
+  "pc": "9cb7ca36dcfd23ccba57dd067acfe4bb21143746c4223414ada17b36ae0c9bcd",
+  "phone": "e9923a5f3623e63e69f201803fbfdc5e3dd68e62ad666596cf245215fd436eb0"
  },
  "設定: 1 台目の種まきは既定と違うものだけで、2 台目は領域の値を使う": {
-  "pc": "4c0f2ee184fcf8ece7ef0b7299c1fafdef45fd868e1c164d3b1e67526346211e",
-  "phone": "4f215b9b1a9ef1efbbe614ab156d34819a4deffb85c6bb4040bbf7eaeac93c9e"
+  "pc": "ced9b1345aef68f13b93421736ff976d82ee5658bea015ff015a14a45c302864",
+  "phone": "c865eaa6fbfcf6a7244d826ec7fc4d48bf643c99a37da068ed413a81b98f636a"
  },
  "設定: 板ごとの設定は別名と名無しだけを送り、名前欄の既定値はどの端末でも手元に残す": {
-  "pc": "2482807ea2f77a5248abd23da6a3e66ee67ecafb3b2e30bdf97caa47327d386c",
-  "phone": "763fee7ce53e8519a47842c302654f34d591bb95e05ee62ca759dde1ff811d1d"
+  "pc": "54a865c195f6de68d5528806b9df71f58368841f3fef22e07fd3d53f37b0e9ba",
+  "phone": "60039e07a632779808e8f6201c11bb1f6a1f2c4f6e68046d98d64c056172d756"
  },
  "設定: 起動時の照合: 取りこぼした手元の値は表の値へ戻す": {
-  "pc": "ee757ce122c8e8910136d1ec06ebcd2a7be7cfb9779b0d478b91cc7efb8bb3cd",
-  "phone": "3c5448e449bbb455f9722a0ac49e7be11dcfbb9a6b6d6153b3c56a66a79abbfa"
+  "pc": "291f2ac4b177b80cb56d8684078c1613db10f098559431497f7b4b8fb80f6ea9",
+  "phone": "1ca703aec7d53c8246819fba9b19337330923d4f10c1409b442ef9a56c729488"
  },
  "設定: 領域が消えても設定を手元から作り直す": {
-  "pc": "e25c78188d41d7b3eebfc1aa31d2f384d387b81c22a68f84919bb34af5ff3342",
-  "phone": "3c5448e449bbb455f9722a0ac49e7be11dcfbb9a6b6d6153b3c56a66a79abbfa"
+  "pc": "d3ece1ad8a27ad4a454435680247f1cdf3ed7853137179660a5e47569176d2b5",
+  "phone": "1ca703aec7d53c8246819fba9b19337330923d4f10c1409b442ef9a56c729488"
  },
  "設定と NG: 種類を足す前に合流した端末の設定と NG が fill で送られる": {
-  "pc": "29961c2d05f791a71aec7e90fe27309f673aea21062930a95119b61fd968f714",
-  "phone": "018e5696cd4aab1d21c79b5e940d776c7b7fbe9707d261c320080aa625d2af1f"
+  "pc": "8e58e7c45b6a231ff56508fc0abc4a20a2c4d5a0d3b8c50360c9b95a75c44be5",
+  "phone": "9f60d32112b8251205ec3d74cb64a54ad2737de285b5e0588a712b31d5dae1df"
  },
  "種まきのあとに増えた手元の履歴と既読は次の同期で送られ、画面の問い合わせが揃う": {
-  "pc": "b5e1ddfa7b27f1bcb5444595ffebcb440c9884093377b973969c73787d04d8d2",
-  "phone": "5a4604a458da3a84eb096899bd9dee963e316146c099bc1d6a459a9fef9afaf5"
+  "pc": "6ed63fb6c7d1c822d45a75ecf7a543f1cc5ddc9445253dce001bac6c7884bb6d",
+  "phone": "fd494271ba59b46fdb5048defe5774160d420c8c0d7b9dd832c0c725353fe181"
  },
  "手で同期を押すと増えた行が送られる。起動し直さなくてよい": {
-  "pc": "0bd8ac775b97d28e5cad71fecd550b5dbb6db8f5b3bc9bdde74b0233c99658c7",
-  "phone": "55627b8acbdbbb6871709adbba8c6941db647f2ea73c5cb9c20a179c1e6bab70"
+  "pc": "0a5e74ee0c1dd7027b42a6f295de2353fca6491486fc0e96b36576ddb06c097e",
+  "phone": "5c4403ebc383f75e0af8ad04e0c04cca10a38db11ae6eb378d48cc5558f25ab7"
  },
  "履歴から外したスレとログを消したスレは、手動の同期でも戻らない": {
-  "pc": "2eb620887fb9198459adba28c1fff92f0541402f35fa1f3b44c3c993bcad5ba1",
-  "phone": "993d6e18ad6c5a28b26709ac3375ff08df7fd7fd43dd989f11994a1a62be5d0e"
+  "pc": "2e9377a409a4b91bb1822c2bb2601db85e25672b5409dbbf30f251d60e731bde",
+  "phone": "2489812bcadfdbd8f7d7bd8c0426bc653996d48cbe3efee03c8e7c50a6754671"
  },
  "リセットより前の手元の既読は、次の同期で消える": {
-  "pc": "cf7747d04999349822b77bbae274245c132d81fcab47cacbb253ec241b2c5573",
-  "phone": "1ba5a602bd6214ae9c21f1ad0533373dccf7785563d69fe9509ddcf2946a5e88"
+  "pc": "f245010d806fe04e245131f3a27081d76876daed93265d88cd8204271460db48",
+  "phone": "5356cc878b777d7b9c6b08e36ba9c99e09e2790718abeb60533617049a036677"
  },
  "適用のあと、URL の書き方が違う板でも未読が出る": {
-  "pc": "ea975d2aae143121798f6c66cab7c082a7694599efc5618e5f430578835d16c7",
-  "phone": "a0f295ab43dd1405f048b04e2b60e872b84942c39ff27499c51b3be65f7586f5"
+  "pc": "78908310de7541c1b6d36033a7f6343917c7b42dbf1f658f203cb7a1f04952b4",
+  "phone": "3948fa9b289790f53ef59f29e5c6882a03d8c0ad14a169e07305daee08305265"
  },
  "周が重なっても、前の周で適用した種類を画面へ渡す": {
-  "pc": "9bdcf378db707fe167da3aa9fc0ccff398c15d1ec5c9dc2cb844a342dc5db4c8",
-  "phone": "e5295cef931672d7149a8cc6e54c225bdd81847a18e8fff668120f4721aa367a"
+  "pc": "c56e806280f19ffc00ff206ee64e169ceaf1ef41cc413d6c7336e15fb4ec3f37",
+  "phone": "e9639fbd1f308d1c18b181497fa32428b1b58a52912d4318d7e353354fe24184"
+ },
+ "板のフォルダ: 作る・足す・並べ替え・名前を変える・消すが別の端末に届く": {
+  "pc": "d9607fba71c34c2fc4759e6a3cb18f7aa0ea784bc689de403e8cb2bd76dd70e8",
+  "phone": "e9b3103353b9b7e32a59807419517f9e0585f55272adecadec99e018a18d0832"
+ },
+ "板のフォルダ: 2 台が別々に同じフォルダへ足すと、両方の板が同じ並びで残る": {
+  "pc": "42f2ac151f95b831cb27adb59e3fa904110401808b2d3384aca708795901e33f",
+  "phone": "ed79b635c4f0f20410457e4518ec69e3c62f81337e198f9d446c4c2d5a49116f"
+ },
+ "板のフォルダ: 消したフォルダに別の端末が同時に足しても、どちらの画面にも出ず要約が揃う": {
+  "pc": "b13327d2de5527a7ad64ed6dd00ba8cbf8df495b4d2b2b637dbce0c79a5420ef",
+  "phone": "4afae28017dcf05f87a25336467677ae0248f1c123f5dd9421c2a4e866881be7"
+ },
+ "板のフォルダ: 同期より前からあるフォルダは、始めたときと版を上げたあとの最初の周で送る": {
+  "pc": "b7f5d8d800c9c7721de28fa7fc55de3382648053d0b0a27b85160b35489bdaf3",
+  "phone": "31c7e2c193bf875a0ce67f639fc4c324ee74f0d72c59b9964ef8174c5dea8075"
+ },
+ "板のフォルダ: お気に入りを切っている間は積まず、戻すと手元のフォルダが揃う": {
+  "pc": "6ba14e6a4631d47ddf3c0d510163bbaf6442a4ead325c901a3c2a0aae5acf56c",
+  "phone": "2fa31f963a2ce42d8518ece8244627e0ee149879a8bf42b5bff98904f04ff2f1"
  },
  "スイッチ: history を切って両方で変更し、再びオンで揃う": {
-  "pc": "4fd1fb6efc62d22d60f6fa2047ff6fb93c973e5012fd9b0b2c82b858dfafed1f",
-  "phone": "a8394d783c3869507f8bd8a702c4028173ec3c9fffc8a13c702352c52bdf355d"
+  "pc": "868c4540a992281cdd0516ff2f461895ddd86245d5d7f4bbc4a30c0c1f1ace7b",
+  "phone": "8642ca236c030eaf3af9efbd3e40f1ed77c9e60c2fd0b0caaf7c6d3143127185"
  },
  "スイッチ: favorites を切って両方で変更し、再びオンで揃う": {
-  "pc": "9890a3cf4e32b7657cdadc0a16fb70406af318392ef55bb371395bcd8ddc8ede",
-  "phone": "fd6161da2d98999317b80b0ec9558500ae5a4f9f4e53edb63558e95b9fee2931"
+  "pc": "ee9884a3e46e17ee8107e76666ac93e91d69f12a3d04894cb9b5e23ca2561c9f",
+  "phone": "6c43ec3a3e835d6dc5a4c58149bcb3d9fe43b1496d6cdda9e92f9dfa3b550c83"
  },
  "スイッチ: sites を切って両方で変更し、再びオンで揃う": {
-  "pc": "361bb880fdb445de90718b3e9168d160ec58d493a7f16ea366f1d9fc1d466c79",
-  "phone": "4243365335ade052f046c84d1e78582708420a14d3884017e148054fc64328a0"
+  "pc": "298c0164e351c8cac9702e5aa01d41af60b21a97273973778eb799ab7fc4aa09",
+  "phone": "120cf0882764ba9a241f33039204ac1f4fb0e1d5f8ec304eeb8391e939a5cd89"
  },
  "スイッチ: posts を切って両方で変更し、再びオンで揃う": {
-  "pc": "d581a6520c8ddd79a49f14a8c93386ad450319f55d0cc40340f085f1d2ab0ff4",
-  "phone": "fb473332d6b4a6334c73e7e6266c450e1a70f4b1c43621fe351331a894306f3d"
+  "pc": "626024c7ac4c0804133fe938ca6b19026de890ffd9aa913b1eb0933bf10a8d9e",
+  "phone": "323fbdffd6b89ea47030220369cb8ef035ae6a01d80e043e7b7ce9c543463cf6"
  },
  "スイッチ: images を切って両方で変更し、再びオンで揃う": {
-  "pc": "504fdb1459d55c216aff66730145409f1e6d03072587ca8cf71fc18cf556663a",
-  "phone": "f984c634a68f48e75dc7e86a8a4af8a2474e50423a54bbae64edbb7589b98919"
+  "pc": "fca3d42b328938720bddc90d6002a0302abe1606354fdbd0c863629031792d0f",
+  "phone": "3f78ec5db75dfb577c3e12cd57ed66c85c379518f8ee8219af2ff59c945c427b"
  },
  "スイッチ: ng を切って両方で変更し、再びオンで揃う": {
-  "pc": "812c8c8d1c140f27492edb158a617084f4aa1d3dce019513f87d01b1c8083f57",
-  "phone": "831640e53ee23abb30edc28cc3a9dcc4385b7b6bc15f41bb5d76e895a0a153b5"
+  "pc": "778f5758a5e2e9b45001f4a5b5845ea5f74e82ab0a0d011a444811fb6835e5ee",
+  "phone": "59434dd03f00ceb2f2071a29000cf761f75671d1c711cb8122e0caccea044fd2"
  },
  "スイッチ: settings を切って両方で変更し、再びオンで揃う": {
-  "pc": "b713b299a922280e82fb1424444ec48c29de04a60e7a4dd94247377ffe0d694b",
-  "phone": "c8f1e2a28aa3f3d3fbcda7021b592dc8abcf935bc4bda49b4043a21a960e6d57"
+  "pc": "3fce6338e8bd2333a2fe9628d3af6ce1d9aed0d4e5d18481af79f6d18116ed4f",
+  "phone": "4e27405a2a24eff8faa4f824836adbaec455c2d94766652abb0c7eb9bc1ba757"
  },
  "スイッチ: 同期自体を切ると通信も積みも起きず、戻すと続きから揃う": {
-  "pc": "fd60c1a4b03d6ef75a3d519cc12f02b6d265f7f03994345f43ff9c30f16f11ca",
-  "phone": "bbbbcdd886d75bfeb4e5bf7ab76e5c954770bb1b11c837708fcfecee9681197c"
+  "pc": "ae209837f3229eef60069f49918fa76e3663e419c53911a2d6f8cfd00a7e313d",
+  "phone": "87545c29f65bd1cd7674e406e11c6c0fdb961d61be55afd67f6b6b53c41eb4ed"
  },
  "スイッチ: 切る前の送信待ちは切っている間は送らず、戻すと送る": {
-  "pc": "b12667ae4aa0e4a8196a1b69f04452558f0a0c2f02fc9bde9b19d15fc00c3718",
-  "phone": "93acf3a93eb82b5ea4a99f17d0814c85917a820b99a979e0afda48f9ef08a491"
+  "pc": "5e4ef298c871658ad5b6542fc1c1791348268c2cccbc0d55f319849339d4ab2c",
+  "phone": "c44f6d3dc74530704bd0e1519b3b2f3bf711610ef26bf88cbb659f5d42332e15"
  },
  "スイッチ: 切っている間に手元で外したものは、戻すと同期の表から戻る": {
-  "pc": "16e2e3ea631bfa8aa5def8b16fdff583d915e4a67d6c91238d851339e16a6c31",
-  "phone": "d545ae04b4947ad2351e8826bca94f9eaed0ae916a0f3d6841cd74d48c38634b"
+  "pc": "7aa9812e4b6e9e7702c699db91fde9385979027db570df3f6b92427467fd6eaf",
+  "phone": "4918a1bab26b41822461efaab4715f69f05a696ca93735bfc6cc9efe14afb2ea"
  },
  "スイッチ: 切っている間の他の端末の削除は、戻すと手元からも消える": {
-  "pc": "cfc7fad9a67937063283593c2b5d8991c9529f71d927e6d44fb4b7cc94c2bea7",
-  "phone": "c422aa21f2d4174a61616fe22d4ec445ce070f99d2eb4afb2639c5492feb01b4"
+  "pc": "e9bdec1441c533d40f728db46bce48236c47a8b08dd0f2e695e1b0de71978503",
+  "phone": "d95c43c7b3ba72933ced29010a794a973b84d85733014c87b403b9f408294008"
  },
  "スイッチ: 切っている間は読み直しても手元に写らず、version は進む": {
-  "pc": "6e9223692b497b8242bacd0afc22f41b96ecfbfdb05a6cb3673b1ae1a5c5d5bf",
-  "phone": "182626f22c7301b56546f923779ac1f65aeb7cc3d309fd59e52974bde1ba1b02"
+  "pc": "0871c43061c825bd5ebd56a6f38460a1e84e099c8ffcfab62b3113628f5dd0c7",
+  "phone": "f67fdd06636957191dc8a01e9d772a2de8fdd2029fe3a0b012cce7dd51989b8d"
  },
  "スイッチ: 履歴を切っている間は開いても受け取った既読を写さない": {
-  "pc": "7cc1e2be481c198ee50e69c250d6c3637394a8fe2bab4b204b45dd70b4e67fd1",
-  "phone": "569d356501f2b0549f95fb73f9d0d87a0c3159a98f643acd1c3a0b4ee3a79e2b"
+  "pc": "7f1f5fd55ea3ffd8f1a6c494c58b4857e53f14b0aaf0416b1fb08699de5182e9",
+  "phone": "4c82cfc910ddaff1c35cb604768f68541710f252e588b20429e93362ad54b092"
  },
  "スイッチ: 同期を切っている間は開いても受け取った既読を写さない": {
-  "pc": "f23c988d7044c95d13d4807b1bf379cb7c0aa041410fcfe540654de5d3b0d4a1",
-  "phone": "569d356501f2b0549f95fb73f9d0d87a0c3159a98f643acd1c3a0b4ee3a79e2b"
+  "pc": "986597010931da8d5717b4057688c640d42ace6ad25f9c6d3fb1880ed171c646",
+  "phone": "4c82cfc910ddaff1c35cb604768f68541710f252e588b20429e93362ad54b092"
  },
  "スイッチ: 全部切っても鍵と領域は残り、全部戻すと揃う": {
-  "pc": "5706ba9a7fc5470e1e9fd125eec3b74a9860a60a6f8a795064e581dadddee4df",
-  "phone": "81258b213ba8b100aa4f00556b23a4dc1522e3cb2b18f662d6caaf7be94e4b93"
+  "pc": "2aa761cbbbbaebe15f0ce4d2f7fe04ce72605d2d8b562fddbc8f24586413296f",
+  "phone": "194202372af589c0a23e30b471d9246568d9727bee526c82b99ea212734f72c0"
  },
  "スイッチ: 同期をやめるとスイッチは既定に戻る": {
-  "pc": "a929e7d8129b7bb476876d9f8604ed534c79dbd6a1e2139be9df2c0af36b233b"
+  "pc": "478ea5acc672e704ac8c74ae26818fc82a0beaaeb19dd06079e2785d0d1468a6"
  },
  "スイッチ: 権限系は既定で切れていて、どの端末もオフなら一切サーバーに出ない": {
-  "pc": "fd04db745803dbf253f6271fafd86d85aca1a49e53ef5071ede0e5bf32c46775",
-  "phone": "7ce97c1cefddfc749bb87eb3e542a87a7f3cebc351358911b8ac901a91cba256"
+  "pc": "cdb954c5d24e8c1073e70223532812228739e860ae37cd23e468e3c9144bf366",
+  "phone": "6d658e2df1996af88de7fab1f11b59d1a742080da6fc17fa217682360519dbe0"
  },
  "スイッチ: 権限系をオンにした端末だけが積み、k_secret で送り、オフの端末は読まない": {
-  "pc": "6586cd725d8cdfae0dff99528ccb499b28089af52289dd232511905a9c16b551",
-  "phone": "8c067583fbdcbd2589174e4fa3d3514db8eb6d7eec76cef936a28e6e98be7660"
+  "pc": "b5089e1c8973ca4dfbb40becb7cc6cd17700d54ba225069b82b605ae77f7588a",
+  "phone": "b61e6ddd8a68959c0f5fb0d4c20d49b6c6972d6d5a8c3f4d01e7c8d026a41668"
  },
  "スイッチ: 権限系を切ると表の平文を消し、オフの間は送らず、戻すと補う": {
-  "pc": "8fcfe465a7d18053548e0eb87a7415288454d2967c4c1d7f4085e91f31d6e6f4",
-  "phone": "042e9b0dc9cd1df3fca2ebb8c55e9927cd7ac2e9f7ecd1083610d3fd5ae6514a"
+  "pc": "1899478a9fe189877eb1d12b91e6c02786c6c91528cdca05013a58d3aae51ecd",
+  "phone": "9cb7ca36dcfd23ccba57dd067acfe4bb21143746c4223414ada17b36ae0c9bcd"
  },
  "スイッチ: 切る前に積んだ権限系の操作と、応答待ちの権限系は、切ったら送らない": {
-  "pc": "fb70e5c1f78a512be70479bc0fa7af3df17363f17209a666db4f296d9d0c2df8"
+  "pc": "48553dbc535f4afc4f5a27a4e7f006217af0a3825949f709587ec5d54ef8f100"
  },
  "スイッチ: 権限系をオフの端末は壊れた権限系のレコードも開かない": {
-  "pc": "042e9b0dc9cd1df3fca2ebb8c55e9927cd7ac2e9f7ecd1083610d3fd5ae6514a",
-  "phone": "87f19c4b2457740e756941037e9ad5965b201e9c884f45576aafdebf76f2f9d3"
+  "pc": "9cb7ca36dcfd23ccba57dd067acfe4bb21143746c4223414ada17b36ae0c9bcd",
+  "phone": "0bf769684a74bd98ac2726a89a81d70296748007f6b28f6d54e9688d13be28af"
  },
  "スイッチ: 権限系の削除が両方のオンの端末に伝わり、画像の行は別に消える": {
-  "pc": "6ea5cbce41f55bdab60573f9f756e563d01f76d514d6a2c4490c1cc5cb4b605e",
-  "phone": "4dc2b045b66124b008cc8f2279a27bbeb96ae4bb110ebbc2cc72dcd709d2da34"
+  "pc": "5e434635f8e9b1ad76fbac6b2e5213c3202505c2326c74e62668800fd54f9e32",
+  "phone": "a1cb16326c13c8dda4b4950246c4206231728e9cacb5e60059cc42c7d9ee9cad"
  },
  "スイッチ: 権限系が画像より先に写っても、画像を入れたあとで付く": {
-  "pc": "38135e28ceb3adafbcc717c8684cf52c1bacbbfc0f2acddc95f17fa3820fcac0",
-  "phone": "1c0f5d09e95cc7669371a1ec62c562c6de71a66c3c6ce4384913fe533818604e"
+  "pc": "67c8d648e7c1302e3ea102da9a47be779eac8a7823da39c3e459afb3d98bda47",
+  "phone": "4d7e85a24cc0c22014537481db9500eb8308ed8cebc29cb2f9a7f78e4e25164b"
  },
  "スイッチ: 権限系をオフのまま領域が消えても、作り直しに出ない。オンの端末が送り直す": {
-  "pc": "48725d58ed58b1f55b26543fe737f0d082481f9448f9e8aea5a259dbf90e8656",
-  "phone": "7be7f839f729a4f101a9b14bd7935ad61c4a9e17ea4212024a2b2ec29ddfc272"
+  "pc": "caffd2039e418019943c2c7aa37e9556d1a4f7d1295eda7ba31d531d01c70e00",
+  "phone": "20db21c3ebe492e733c5c6bb5c2296f4426a9526a2dfafd57f078bc03c29c529"
  },
  "スイッチ: DB を別の端末へ入れたら権限系のスイッチを引き継がない": {
-  "pc": "ed1febdea3d959e75fa10e27c84756619b2548088c6cee6493239a8c71c49880"
+  "pc": "e50b7f054d7dda9c1df9a574dc0d4a00ec859938b9362b6573e0cd78f8a48a0f"
  },
  "参加: 手元にデータがあれば確認が出て、やめると送らない": {
-  "pc": "4394cc4241711e93c9d6addd210f5e3c16acecbc0b0772a3356e5236ef462572",
-  "phone": "1874f896cf309303e565dfafb1c8f7d5efa7db89fdf46e89e79846377c3c1a12"
+  "pc": "400e550615d63f1b49d4959fa15badb1b02cd2c854d1c264514c8535c0bae7af",
+  "phone": "fc7617da1105cdfeb9f668aa7366ff4850d520812b5c9e3cbe2b2e453bfce3ed"
  },
  "参加: 自分のレスの印だけでも確認が出て、やめると送らない": {
-  "pc": "042e9b0dc9cd1df3fca2ebb8c55e9927cd7ac2e9f7ecd1083610d3fd5ae6514a",
-  "phone": "51aafdbc48c636b979a577aad5cbbbf1058405b4cb8a9f56a829dabefb9da055"
+  "pc": "9cb7ca36dcfd23ccba57dd067acfe4bb21143746c4223414ada17b36ae0c9bcd",
+  "phone": "5d5a1a70ed81ebc77647491822a2241e96131692e765d1beeb5448c6535cf785"
  },
  "参加: 上げた画像の履歴だけでも確認が出て、やめると送らない": {
-  "pc": "042e9b0dc9cd1df3fca2ebb8c55e9927cd7ac2e9f7ecd1083610d3fd5ae6514a",
-  "phone": "2f728c5ee39dcbb069e315a37bc215ca02f3fe304895f28bc6c837fe2087d06f"
+  "pc": "9cb7ca36dcfd23ccba57dd067acfe4bb21143746c4223414ada17b36ae0c9bcd",
+  "phone": "0807fd48fa9bfde48223afe4a02083c6035c5246fab3074c800edf2a0dc11874"
  },
  "参加: 履歴から外したスレの既読だけでも確認が出て、やめると送らない": {
-  "pc": "042e9b0dc9cd1df3fca2ebb8c55e9927cd7ac2e9f7ecd1083610d3fd5ae6514a",
-  "phone": "d736a3f066989ea07861578bb68c809902dd5e8e9a4d55dc652d96e2a15741f6"
+  "pc": "9cb7ca36dcfd23ccba57dd067acfe4bb21143746c4223414ada17b36ae0c9bcd",
+  "phone": "c20e4c0768bd40dff65d672f66b8d6e9d7cf7dc2b20067749ee58403005137f0"
  },
  "参加: まっさらな端末は確認なし": {
-  "pc": "53cd7451effdcb6dbba13271b74f591f09935817bc9c603c8d34d7ca207e5214",
-  "phone": "71bf6000337a57677759d9733e0c98df5e9aa6257a4f5f0a72e2e0b2f106ea79"
+  "pc": "b9aa4a1873516e3ffef68ca275261746b3736580bcc6c1c17378e64c2c4eba6e",
+  "phone": "6a5034515d21945b538a8870b975b97b1e0abcdae8d3edbc1ec23661c4f4b5d0"
  },
  "作れない操作(壁時計が上限の HLC を上書きする)は捨てて数え、同期は止まらない": {
-  "pc": "6f1950e83172e85aa4c917c411987c7424f842df338d892bf044d99c288a58d5",
-  "phone": "07f9f3ef3af0530949bcc7f0e523a630039843e8a2f2110e2b03adc1d4d7af78"
+  "pc": "6bb27d77c4a4450eb3c67041d7d5a2cae828be7a9239ef986b236254ac32e260",
+  "phone": "8de77459395e8e8d1988b5f29a8e77630b314e5751d819f6a652242cf105b6d4"
  },
  "Drive: 120 日使っても、まとめ直しでファイルの数と大きさが一定の範囲に収まり、後から参加した端末も揃う": {
-  "pc": "2ddc91f33fbeedfdf6a694b4a320ce9f4bb344c00c46d723ddff51385b43fb94",
-  "phone": "2673cad49d1e5aed831e109184d1c54b749ec4b0f588385847bb2f0a275025e3",
-  "tablet": "63b889e59dcfabe1c3c353cc074bf6fb970d34ac5e30ed87366b7143e9072440"
+  "pc": "85c0ced2c64d751420a7823992ef2378bb2bf2adbd68c51000e751d98e030794",
+  "phone": "06ebfa93016b997f00dd874bfc2c8fc5cb045b03408d39baf51b439288ab52c0",
+  "tablet": "1c6172d3a4a9e681c66a8b3d2bf42e723cc99d357a5ca4a67a7bbb0d8d56f9c3"
  },
  "Drive: まとめ直しが途中で失敗しても壊れず、途中で参加した端末も、その間読まなかった端末も追いつく": {
-  "pc": "34a35ff21b1abebea6988e419600360f81686ef81d02f2c400b8904e540f26fe",
-  "phone": "7740de64ce7f15d27d79baaf7da9f69f72e96075620571f5772a96249f0cdb50",
-  "tablet": "b0096e788e006e21aff1696452185febdc3d5ed2105b0b98ef3f50775d194bf8"
+  "pc": "90ee05f9a1ffc14993dbac54a9ff6bc216bf1244873494c5b8c3dc2f77496833",
+  "phone": "86df79ef281db6baf942b19bc3eef454d5a64719c4fd0d0a825164ea83d0f7c4",
+  "tablet": "9895387e565dda8ca2625c453ff97df5f9bdc8fd5108056031ae3968e94e96d9"
  },
  "Drive: 2 台が同じころにまとめ直しても、互いのファイルを消さずに揃う": {
-  "pc": "55077e608da530a6dabc045b17beae69ad3fc37dc7019377450d1c44a0840108",
-  "phone": "e78f0c33c388e2dd06b28660aa39dbe16fd77b7505cb48f55fc63349c12afad4"
+  "pc": "7ae7e3c8649716c245b57fa38a17a2a08d075425c0338a35a9c01253303a3e57",
+  "phone": "20266669a21bbd8d33b75e5b51666932397ec6b76767ea644a2ce4866f7f7a21"
  },
  "Drive: 長く読まなかった間に相手が古い tombstone を落としていたら、全件で合わせ直して消えたものを戻さない": {
-  "pc": "d194cffb3ea3eb637297879b37939e4e296ad0e8c959177b804f12841460b012",
-  "phone": "a28904e1d7efbe960139de3bcf616cd0ca1603607e7e84b3805d5f237a7d576c"
+  "pc": "3949d59fd984ac201706f8c0241da7ff414402f83cd8733ab4a28d11141f924a",
+  "phone": "094c33b8b8a1e3cdc849fcebf8e104d2db2b3afabb573df064072174399e78c1"
  },
  "Drive: 3 台目が古いセグメントを持ったまま止まっても、91 日後に参加した端末・リベースした端末で消したものが戻らない": {
-  "pc": "d96b2a5e030094a4929378518bae40647a1597b7212c097af335c2f68e458058",
-  "phone": "dfc4a5e8495aefbc72ae44d1536aab0846f786faf46845c011fa355c68d22630",
-  "tablet": "aebd2ed18c202e9de2485f905902097fbf8ce2d7da9eb5065f600db4e8958c62",
-  "laptop": "0ef442d6154568cff5c14d6f675c135c9a0d64076b0ae6bea2cb671e3c447637"
+  "pc": "abf1d945ab01df302feccf103a538fcfd4238a7da5f586627ecb575950bc8d90",
+  "phone": "59119dcea72e6eab2f86dfa945e3cddc2e90f47252e524b60e015f39d298aab7",
+  "tablet": "cb02f59751588a1784bab3d6d633022aa724b6ba923d7e00ea68a51c051afab6",
+  "laptop": "b9aaa2af15e2030e5ad250c77c08f1f5e6424e44874b4b45966bb179c24ba9a7"
  },
  "Drive: まとめ直しの条件を満たさない端末も、60 日で古いファイルを手元の値で書き直す": {
-  "pc": "f468bbbe6f4c101a45d4fceb801c9a9938c7943f6143c7bf467bbc047747b334",
-  "phone": "6c8bcc35eadb9ffebbbce82d70f4c08a18d5664029eaf02adb49f9f9ca1794c4",
-  "laptop": "8be823dfeaa1343eea79034ae1c8e485739831e5898e778ca71daf6e949b8bda"
+  "pc": "b400b7a04f41940f1a0121aec5f76f2676bcfcdd50a31ab78f360a5a341f1e60",
+  "phone": "1ef42514c8275a0f01ba11458a59689d68bdc94a81e39d6ba5e15ca6b94f8fc7",
+  "laptop": "a1569ae6342bc1c5b7393fca9e140e1f1b25efe00be730517edcee52281ecda1"
  },
  "乱数 全部 1": {
-  "pc": "33a9ddb8ed20d52b7d4ad471c38d914a1a27ba998b66feca846b1096fd469cb6",
-  "phone": "79283590172513c9d9572cfbfd2e0186ba73354a911c904075450773f410acd3",
-  "tablet": "060193d62496faeac01e4f8a0be1b24d67018244ad9c0d477666c9f672c25ea5"
+  "pc": "089b2122afc570d3153b93c25b4d915ca327640e1d5506388d8bb2ef899e0f6e",
+  "phone": "a93dfb26a20971bf74bfbe21c097746ef77d169e17c859e963f27bd6c0b3d997",
+  "tablet": "3a2afcb54e6b450a9ac968b4bf9c3631276fd299906551cb9b6e45c371bef9b7"
  },
  "乱数 削除あり 2": {
-  "pc": "58c1c75864d11f43cfe1b287a677f1b9c134da25cf6d67d6973bc553b9820b87",
-  "phone": "87ed12fdc725978fbad522e9f14db39c51c476980e91fdb120c8ef2a9c307aed",
-  "tablet": "b88a86c4fafe27986e238037d12907f88d457605f46340c5fa1df035083d6802"
+  "pc": "0b872b27fd725c1dac235ab14dbe9daef05ef00f3d3157a53b9c611fb57b13a0",
+  "phone": "a9b8c5be3a7a0a39517b8593e684cf6e771f9f5aab82db4ac42b01b1c4ea3299",
+  "tablet": "dc6eba44bf98366560fb600f00a7774c3749bc6aacb0259b826502fc7ff09b35"
  },
  "乱数 全部 3": {
-  "pc": "db2cfa33149bca9f9065944493681f3546ad24efd3148a2e20b8462b1dece419",
-  "phone": "8c4d68fc8858c872ca8be3ed6d16f655ea27d2cbb432544fc11abdf464fb232a",
-  "tablet": "3c94e479b52af414676be7c66b40a71b904be6dc06b6e01c8a06dadaedaadbe9"
+  "pc": "5ee14036967272b9104c071e234dae6c0ccffd08f365d10e460b9d230acad85f",
+  "phone": "f6deda3011ad844f6c53dc97178e646f4a77d14d2ac7688286d9f16515a8f763",
+  "tablet": "5b568564a9ba2d0789c306a2cf50e0766155233c8627dfd0193fd339c2b17a76"
  },
  "乱数 削除あり 4": {
-  "pc": "766adc588418afd7714de19de1fb37f0d65c05300a69194010526d00721ec3a2",
-  "phone": "af51e90b947830bf18300f86216013116abeb6b810424289885e94b645ea4e9d",
-  "tablet": "b29ed6b5f078ac3e2f1db4dff9a5659682a01cf453ce8bb1e19591741840e49d"
+  "pc": "fc4b5c69df799ff192a0ba55c863008b03ebb6a306c2d9810b34b011e8f6d457",
+  "phone": "3a945a34e9c3466710d8d75da3e27f8720ef2d1e5058d883a8369be579059aa3",
+  "tablet": "d0d2950bf74f81312e3c4bbae6e802a5e58cb33f448e89627fc6b9e01de90fe7"
  },
  "乱数 全部 5": {
-  "pc": "ec48166868a63b0ed898d15b6cc703b355e069e9e6e037eb2a6bcf1382c6f20b",
-  "phone": "5913f4cd36e686c85b1d66def96866fb950eb2eabed6d524edb41203c744d6ee",
-  "tablet": "3b79ddbae8720ec4170362fcecb662d1063d85649f2e044bd03d8af232947805"
+  "pc": "4f0738597663cf7922bd043d8a0f148890f9c59975770a457891433644011dd8",
+  "phone": "be5facc087761a83b9278e5976d530354262d64db422f2f288aeeaf6d33ff314",
+  "tablet": "cca46ae82cdbb710df3b556cca21a46bdca05d6c4078c6ca28a7688b9ffde0d7"
  },
  "乱数 削除あり 6": {
-  "pc": "76652b397a9d5fd834338ca9246da7786c98c6d2fdbd8af86f4a7559e58502c8",
-  "phone": "81cf8af15da6561a1528a73b6fb76a50d92b2003c00af481037bf9bc220bf132",
-  "tablet": "0d0a74e7c5c465ab623e8b66a80e55ddb1d0205402122d266ecd0583632a375f"
+  "pc": "a4dd7d6ba0f6a46527df68a31bbb750916696959f45f676b4da828932c4c53fc",
+  "phone": "f4767440f14d0df29fc77b064f9b8e4324f5ed2316f956f8a65c860a2f1cbd4a",
+  "tablet": "7dd92dfc08c0506a63f749620f0a46ebb9956798a37da67de179d41275f2f40b"
  },
  "乱数 全部 7": {
-  "pc": "43f111d4f1ad6b8afb4e656ef8900a6821aca622fc87356bc84df976407613c2",
-  "phone": "ba8a856d3325848e2cdb42bdd604de5b541e1744e1801bb0792b904fd6911002",
-  "tablet": "fb2ab8d67cb524a1daae90b474ca04b4d57f4abbb596860244edc31762663f14"
+  "pc": "bcc0d40851b016b2f4f70ba2d588e23d6d8226e20439d640e58a37b543f1a306",
+  "phone": "e731846832ae284fe2689c174414bd0bc0c86ff6ee1e9e7011fca16e1d320032",
+  "tablet": "c481d0095a5272859ce29a1d582562b791efe8c9efd6af8e37e23c69cf600d74"
  },
  "乱数 削除あり 8": {
-  "pc": "e805b1185d8cdc195a782b53e0ce5bea59b8306fc48b069c5696b2aa3b7d5d90",
-  "phone": "5784ff21a19d52c0fc5e7f96315be504c86a88b5cf22d519b3f32b47797216cc",
-  "tablet": "5f1670dfed0112b003f1a77be38ecd971b1ca1f2539b769e9b4018c852e99877"
+  "pc": "e1ca0d16c765c69fc98ff840c1c6b4c6d5d7bf3e22c8cd428c18239c3aac1244",
+  "phone": "c829a24c86f4f2c53e2102633861df4bfc25d6362eb3e9327008dc4cd393e63d",
+  "tablet": "6453fd088ab95110762a0a4f7efb2b994bf807398483c587057ed6b2ac66a6f0"
  },
  "乱数 全部 9": {
-  "pc": "7e5474cc2dd3424223c1da251ffd6192112cefbdc4f48703cdf9585dec9f3c04",
-  "phone": "ea2b1fb13818f526e2fe4030fc9736d44fb009ed798c6a47e24ed61e035021d3",
-  "tablet": "ee2a134182a3e2bcbe88e67c43322e70c3fe42f2d26d62502cced500617eaab9"
+  "pc": "761ce8ef6370bd09acb279fee2b984c22b876edb31b1957690a2685a46b31542",
+  "phone": "dd254aa231c72f9f41d6cd7c9428c3d45ac636013e9fb47d1e86ff26787564a1",
+  "tablet": "4c1849631c580f03066ca8657474da96ff5840fee4fe9cff893d187ca6febe15"
  },
  "乱数 削除あり 10": {
-  "pc": "959b2d06f9b023e8eeacbb1ee1a162261168cd9a385413632c85650ca9c9156a",
-  "phone": "1dabac11b99c673df2cd882dc18b62d4e332302c17a69734421460d78120a663",
-  "tablet": "797b5a01d9b16c4ab863751f49ed691189617cd8b7d39534b79acac88f98b624"
+  "pc": "723b03279b4ac7c1ef9996b9c49f6812a95afd552c5f8246216e1d67a139d0c6",
+  "phone": "8cd3d74753d60c72e1e417d72553f1426296bd469f3c6e23736eb46c6df7c45b",
+  "tablet": "f4c38b5e91a756b17c0e921ee5254b70484453dda020d30b813a17aa25cfdca4"
  },
  "乱数 全部 11": {
-  "pc": "4ad2d595bcc9f16599efca54b2554c891616d09f66143010e3baad75f6b3a2d7",
-  "phone": "bdd0ce7da1ea1303c28b07c98bf64ca39a7f4c688f6dc9b4067e328c697a4638",
-  "tablet": "c69678f91ad78eb32eab5d219fdaf570c0910104878d25efbda408dd4cc122b5"
+  "pc": "18473661e4ade2e698bd8afc70d3520263b9eb536ddd2aa5810b592b57bd5b73",
+  "phone": "b0dfa267f351d3ed03c4f7d16b5c5fd98d8a58a4991b5c18bd29324b26a68885",
+  "tablet": "e2a131f9b9d8e4dd2dc4dfed9ef919c29165381f9665eb28a90dd17db1f0f4f2"
  },
  "乱数 削除あり 12": {
-  "pc": "2bd328752e352a7c51f5186a3c2ca83960b0578dbeca5db4562860a421b69f00",
-  "phone": "e9248111d6e82afddd08f7f1b317cfa0de2a1d0f11980bfd627ef52bf3e9ac52",
-  "tablet": "13760aa77e6b1bf017ad77527f18e37a8867cec06b1f72f88ad095ce51b1ef46"
+  "pc": "e45a8f16b439ad5dbdf24d87ac4de50b886ed83eb960f6a38be34bb07ab89567",
+  "phone": "49f7212825ff0aeadd25c557ed03105ed80a2a4a6ed5880f0b6afd3c123673f4",
+  "tablet": "5e827043e0a9b5c19c9a120aae7e9b2c8fcff43c2b6fb578fbfc54dc02818648"
  },
  "乱数 全部 13": {
-  "pc": "9b32a67fe6db7bf53e207a1fb3121d350be4390565c87291c003b42f924802b0",
-  "phone": "607125eb721260f598c44ef808f4b347ebe7560427c5c14f3b0dfddb7fc252b0",
-  "tablet": "3355bdc2e19ee564f30f20c0a5febcc7fbfd3e4cbdfa3e1dc0cb90863ceee3e1"
+  "pc": "dbc537489d5b1b35013acdc048e833ad47053796b5652dd3e7986d31fcee2b46",
+  "phone": "fd0b101c8a1f9244f4943e7e5d076cc5b94b67155d9d63a537cc7fff6ce9789f",
+  "tablet": "a95d25747de5b25367a41f8542abac2d5872814bcc2fd3f16b74970014650504"
  },
  "乱数 削除あり 14": {
-  "pc": "5fdc8d25077e57fa0d92f5dfeefdbc2a644ddb5c3cea073d438db4a6eecde317",
-  "phone": "02cc1a195963add9dfa1715747b915b2ca236a4038c77b74970a95f62959fe31",
-  "tablet": "374f6c0d4ee42250eb5f1a65bb5312f658f90c08c3c06f7be2f618da5fae74b0"
+  "pc": "5edcd73bcca0153c4503ecfa96efdfe934636ce8c6258412c68165ab2021873b",
+  "phone": "16999467f6a863eb6a026b76652603da8b4d5fa05e48a6f1aa3cec7d3549b260",
+  "tablet": "96921ab6faf514a79dedfcf51eb68990ac73f6ae0e0c7440b66434099f64ffe9"
  },
  "乱数 全部 15": {
-  "pc": "da30d487ecf3655a826f09b1fc31bac9293e38ba26b79a3f26fda1a54e9ac84f",
-  "phone": "ef7026f3ebdde71358cecbc316a2b93d6bd433e8ecde59e793e120875080878c",
-  "tablet": "3cdae2f6618bd776e38f0fa7ea5ddc2cc0600d19c2e6763e84ed620e735aa0d3"
+  "pc": "4df5f15b18732cb3a8d2395831c6c6e48bcc2ab21a44ee478b880bd7e33eacdf",
+  "phone": "ef1e8adf78039355829d35ee95b48ee8e7313736f544f4c4331603222baf03c3",
+  "tablet": "6f86874455893c0fe75d59c301633bc803111ff1aa6e063b2e39bedb381b7c0f"
  },
  "乱数 削除あり 16": {
-  "pc": "89b6fa5484edaaa366e7f6ede9452827442a7ea8b754a41a048f75afd8ae236b",
-  "phone": "d74106ae2ae53449d948140aaf9ab3ba7f411ccaefc6a622f09ce0f9e84f43fe",
-  "tablet": "7fd144f912f5ae97817019ed1a89160043a94b49b1172ae4cb6ca6990baa7fc3"
+  "pc": "9519e5cb7bd5d06f80dfbd1431c03263223879bd4059e580a7943cdb5aec0e6c",
+  "phone": "d40e86059d6ee46ff932ddc47f77193a1ff2e18da5206545ecd54e470aec0da3",
+  "tablet": "ed2860832a48da311c1d6a13a7a316551dd1d9d683e7aebdc237f4ff37bdbebc"
  },
  "乱数 全部 17": {
-  "pc": "22c633291935370cdee9aeb2e0c9865bd5dd0cc2362a92f041a179de56d9bd0f",
-  "phone": "6edcd2113dc1c7e5e341d08f6a3299232bf7f097aaf994c38ef447645de6b84d",
-  "tablet": "125c48b94a71237f59f6210f45dd4acc83e6052988a89fc67b02ddebdfb056a9"
+  "pc": "52223c3e2558a1e19b4dae44c643ff95c354370a21f2da0f9760701e24f5d6b2",
+  "phone": "cfa896403b72100c1defbbc0f7d5a906df6f60da93fdc36ed57471d635827899",
+  "tablet": "a8d249ab3293fc3680826f01243ace9f94f5f5a747b7fa22c6a3eae1c6dca9c5"
  },
  "乱数 削除あり 18": {
-  "pc": "cad56b05ac59bbf35d3fecaaca5a4729fb60a2c8b131b6cdf9865a15033392b6",
-  "phone": "bfcb762648f8f79a2d553836877a17ab879e6cdf628244afc01b2d7498b66842",
-  "tablet": "4491cf53a6fbc39c299c32389bc57e3dc4237c936f4c37343670c3676aeec355"
+  "pc": "e798e5577df2ddb6527a5b7cedbd7672d44f8a18351fd46d1ab4224d7225a3a1",
+  "phone": "401c31a0a54a8d2b690af5c20d2b6b1687e90f038ae2e9b3ce2a855ecc62c09d",
+  "tablet": "ef3c03ca2afb39280eca83c1f5de8bec713ea894fb0c27a8accfbc8c57be454b"
  },
  "乱数 全部 19": {
-  "pc": "11badbf00b7262fe1ec3f28c55c6882e77d0b69de974d0303d8b04edcb8f7ec7",
-  "phone": "9355398d99f644bd7d1fce782b4c438364137be11d0ad464acc38bda5517d11d",
-  "tablet": "56380f39620af87139346de0e6c56b22587d885c7a9a7241fba3007fe646fe36"
+  "pc": "5ae2cfe579f71d0df0ad57cc57309a3e932c8109d25f3e9778c57150d67bae61",
+  "phone": "007be6afd7b80e1a5c76b6cc657ac1c4a2d44da9acd509389ed1c60b93f3d444",
+  "tablet": "3ace79c1ec99518bc783e5ba3039fc4a1f97d6014cf7be041135a75525808ae1"
  },
  "乱数 削除あり 20": {
-  "pc": "7481a610b12494be92f044967d96582af790f1630ee1db27ce1fef717a32d5e7",
-  "phone": "947ee7d38fdad9a285e89cc7f3d535291d0e73ccd0c703b22a593969c3f0cbaa",
-  "tablet": "18bab79449e19513636e32dc3a1dca6e91b6a2869b0ea8acca6007afe1f72c9d"
+  "pc": "7ea9783384ca8e593f1d88711efcbced35fadda8e2c8a46f0aac0ccaa0d48033",
+  "phone": "1a00e1ca78324ba6cf07cb8ab1367f563b523e4c8c53a42343ed404156a91b17",
+  "tablet": "fb29aba6519f4104715311e1aadd731fc7df575e9941e12ae7406487cf7d52d7"
  }
 }

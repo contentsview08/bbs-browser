@@ -1,7 +1,7 @@
 // 種類ごとのスイッチ。端末ごとの設定なので sync_state に置き、同期の許可リストに入れない
 export const SYNC_GROUPS = [
   { id: 'history', default: true, kinds: ['last_view', 'read_dev', 'read_reset'] },
-  { id: 'favorites', default: true, kinds: ['favorite', 'order'] },
+  { id: 'favorites', default: true, kinds: ['favorite', 'order', 'folder', 'folder_board'] },
   { id: 'sites', default: true, kinds: ['site'] },
   { id: 'posts', default: true, kinds: ['post', 'own_post'] },
   { id: 'images', default: true, kinds: ['image'] },

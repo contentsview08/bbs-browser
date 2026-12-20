@@ -20,6 +20,8 @@ export interface BackupExtras {
   sites?: { url: string; name: string }[]
   /** 削除ページの URL(deleteUrl)は、知った人が画像を消せる秘密なので書き出さない(読み込みは受ける) */
   uploads?: { url: string; name: string; size: number; uploadedAt: number; withAccount: boolean; hash?: string; deleteUrl?: string }[]
+  /** 板のフォルダ(id は左のメニューの並び folder:<id> と組なので保つ)。Android 版と同じ形 */
+  folders?: { id: string; name: string; boards: { url: string; name: string }[] }[]
 }
 
 /** 書き出さない設定。秘密の値と、その端末・そのときだけの状態 */
@@ -95,6 +97,15 @@ export function backupExtras(d: Record<string, unknown>): BackupExtras {
   if (threads.length) out.favoriteThreads = threads
   if (sites.length) out.sites = sites
   if (uploads.length) out.uploads = uploads
+  // フォルダ: id は英数字と - _ だけ(左のメニューの並びの鍵になる)。名前は 40 字まで。中の板は URL を確かめる
+  const folders = rows('folders')
+    .filter((r) => typeof r.id === 'string' && /^[\w-]{1,64}$/.test(r.id) && typeof r.name === 'string' && r.name.trim() !== '')
+    .map((r) => ({
+      id: r.id as string,
+      name: (r.name as string).trim().slice(0, 40),
+      boards: (Array.isArray(r.boards) ? r.boards : []).filter(isObj).filter((b) => strs(b, ['url']) && okUrl(b.url)).map((b) => ({ url: b.url as string, name: typeof b.name === 'string' ? b.name : '' })),
+    }))
+  if (folders.length) out.folders = folders
   return out
 }
 
@@ -105,6 +116,7 @@ export function describeExtras(e: BackupExtras): string {
     e.favoriteThreads?.length && `お気に入りのスレ ${e.favoriteThreads.length}`,
     e.sites?.length && `サイト ${e.sites.length}`,
     e.uploads?.length && `上げた画像 ${e.uploads.length}`,
+    e.folders?.length && `フォルダ ${e.folders.length}`,
   ]
     .filter(Boolean)
     .join('・')

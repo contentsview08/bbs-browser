@@ -276,3 +276,20 @@ describe('読み込む設定の中身の確かめ', () => {
     expect(out.keymap).toEqual({ search: ['/'] })
   })
 })
+
+describe('バックアップのフォルダ', () => {
+  it('書き出したフォルダを読み戻す。id の形・名前・URL の合わない行は捨てる', () => {
+    const file = settingsFile(DEFAULT_SETTINGS, {
+      folders: [
+        { id: 'f-1', name: '実況', boards: [{ url: 'https://eagle.5ch.io/livejupiter/', name: 'なんJ' }, { url: 'http://192.168.0.1/x/', name: '家' }] },
+        { id: '../bad', name: 'だめ', boards: [] },
+        { id: 'f-2', name: '  ', boards: [] },
+      ],
+    })
+    const parsed = parseBackup(JSON.stringify(file))
+    if (parsed.kind !== 'settings') throw new Error(parsed.kind)
+    expect(parsed.folders).toEqual([{ id: 'f-1', name: '実況', boards: [{ url: 'https://eagle.5ch.io/livejupiter/', name: 'なんJ' }] }])
+    expect(describeExtras(parsed)).toContain('フォルダ 1')
+  })
+})
+

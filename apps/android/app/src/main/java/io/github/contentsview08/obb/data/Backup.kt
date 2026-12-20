@@ -5,7 +5,7 @@ import io.github.contentsview08.obb.bbs.ThreadSummary
 import org.json.JSONArray
 import org.json.JSONObject
 
-// バックアップのファイル: 設定・お気に入り板・お気に入りのスレ・サイト・上げた画像の履歴。設定と履歴の名前と形は PC 版と同じ。
+// バックアップのファイル: 設定・お気に入り板・お気に入りのスレ・サイト・上げた画像の履歴・板のフォルダ。設定と履歴の名前と形は PC 版と同じ。
 // PC 版が書き出した設定(kind: settings。お気に入りなども入っている)と NG(kind: ng)のファイルも読む
 
 internal const val BACKUP_APP = "OBB"
@@ -19,16 +19,21 @@ internal class BackupFile(
     val threads: List<ThreadSummary>,
     val sites: List<Pair<String, String>>,
     val uploads: List<UploadRecord>,
+    /** 板のフォルダ(id は左のメニューの並び folder:<id> と組なので保つ。PC 版と同じ形) */
+    val folders: List<BoardFolder> = emptyList(),
     /** 板・スレ・サイトのうち、この端末で扱えない URL(家の中のアドレス・ふたば・板の形でないもの)で外した行の数 */
     val dropped: Int = 0,
 )
 
-internal fun backupJson(settings: JSONObject, boards: List<Board>, threads: List<ThreadSummary>, sites: List<Pair<String, String>>, uploads: List<UploadRecord> = emptyList()): JSONObject =
+internal fun backupJson(settings: JSONObject, boards: List<Board>, threads: List<ThreadSummary>, sites: List<Pair<String, String>>, uploads: List<UploadRecord> = emptyList(), folders: List<BoardFolder> = emptyList()): JSONObject =
     JSONObject().put("app", BACKUP_APP).put("version", BACKUP_VERSION).put("settings", settings)
         .put("favoriteBoards", JSONArray().apply { for (b in boards) put(JSONObject().put("url", b.url).put("name", b.name)) })
         .put("favoriteThreads", JSONArray().apply { for (t in threads) put(JSONObject().put("boardUrl", t.boardUrl).put("key", t.key).put("title", t.title)) })
         .put("sites", JSONArray().apply { for ((u, n) in sites) put(JSONObject().put("url", u).put("name", n)) })
         .put("uploads", JSONArray().apply { for (u in uploads) put(uploadJson(u)) })
+        .put("folders", JSONArray().apply {
+            for (f in folders) put(JSONObject().put("id", f.id).put("name", f.name).put("boards", JSONArray().apply { for (b in f.boards) put(JSONObject().put("url", b.url).put("name", b.name)) }))
+        })
 
 // 削除ページの URL(deleteUrl)は、知った人が画像を消せる秘密なので書き出さない(読み込みは受ける)
 private fun uploadJson(u: UploadRecord): JSONObject = JSONObject().put("url", u.url).put("name", u.name).put("size", u.size).put("uploadedAt", u.uploadedAt)
@@ -75,7 +80,14 @@ internal fun parseBackup(text: String): BackupFile {
         resolveSyncBoard(r.getString("boardUrl"))?.let { ThreadSummary(it.boardUrl, r.getString("key"), r.getString("title"), 0, 0, null) }
     })
     val sites = kept(rows("sites").map { r -> r.getString("url").takeIf { resolveSyncSite(it) != null }?.let { it to r.getString("name") } })
-    return BackupFile(settings, boards, threads, sites, rows("uploads").map(::uploadOf), dropped)
+    // フォルダ: id は英数字と - _ だけ(左のメニューの並びの鍵)。名前は 40 字まで。中の板はお気に入り板と同じ検査
+    val folders = rows("folders").mapNotNull { r ->
+        val id = r.optString("id").takeIf { Regex("^[\\w-]{1,64}$").matches(it) } ?: return@mapNotNull null
+        val name = r.optString("name").trim().take(40).takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+        val bs = r.optJSONArray("boards")?.let { a -> List(a.length()) { a.optJSONObject(it) } }.orEmpty().filterNotNull()
+        BoardFolder(id, name, kept(bs.map { b -> resolveSyncBoard(b.optString("url"))?.let { Board(it.boardUrl, b.optString("name")) } }))
+    }
+    return BackupFile(settings, boards, threads, sites, rows("uploads").map(::uploadOf), folders, dropped)
 }
 
 /**

@@ -2588,8 +2588,9 @@ export default function App() {
   /** 設定のファイルに一緒に入れる、お気に入り板・お気に入りのスレ・サイト・上げた画像の履歴 */
   const exportBackupExtras = async (): Promise<BackupExtras> => {
     if (!store) return {}
-    const [boards, threads, siteList, ups] = await Promise.all([store.listFavorites(), store.listFavoriteThreads(), store.listSites(), store.listUploads()])
+    const [boards, threads, siteList, ups, folderList] = await Promise.all([store.listFavorites(), store.listFavoriteThreads(), store.listSites(), store.listUploads(), store.listFolders()])
     return {
+      folders: folderList.map((f) => ({ id: f.id, name: f.name, boards: f.boards.map((b) => ({ url: b.url, name: b.name })) })),
       favoriteBoards: boards.map((b) => ({ url: b.url, name: b.name })),
       favoriteThreads: threads.map((f) => ({ boardUrl: f.thread.boardUrl, key: f.thread.key, title: f.thread.title })),
       sites: siteList.map((x) => ({ url: x.menuUrl, name: x.name })),
@@ -2766,14 +2767,40 @@ export default function App() {
       await ops.uploadAdd(u, u.uploadedAt)
       uploadCount++
     }
+    // フォルダ: 同じ id か同じ名前のフォルダがあればそこへ、なければ作って(id は保つ。左のメニューの並びと組)、中の板を足す
+    let folderCount = 0
+    let folderBoards = 0
+    const haveFolders = await store.listFolders()
+    for (const f of e.folders ?? []) {
+      let target = haveFolders.find((x) => x.id === f.id) ?? haveFolders.find((x) => x.name === f.name)
+      if (!target) {
+        await store.createFolder(f.id, f.name)
+        target = { id: f.id, name: f.name, boards: [] }
+        haveFolders.push(target)
+        folderCount++
+      }
+      const inside = new Set(target.boards.map((b) => favoriteKey(b.url)))
+      for (const b of f.boards) {
+        const r = await resolve(b.url).catch(() => undefined)
+        if (!r || inside.has(favoriteKey(r.board.url))) continue
+        await store.addToFolder(target.id, { ...r.board, name: b.name || r.board.name })
+        inside.add(favoriteKey(r.board.url))
+        folderBoards++
+      }
+    }
+    if (e.folders?.length) {
+      setFolders(await store.listFolders())
+      void broadcast(FOLDERS_CHANGED, {})
+    }
     await Promise.all([reloadFavorites(store), reloadFavThreads(store), store.listSites().then(setSites)])
     if (uploads) setUploads(await store.listUploads())
-    return describeExtras({
+    const folderNote = folderCount || folderBoards ? `フォルダ ${folderCount}(中の板 ${folderBoards})` : ''
+    return [describeExtras({
       favoriteBoards: Array.from({ length: boards }, () => ({ url: '', name: '' })),
       favoriteThreads: Array.from({ length: threads }, () => ({ boardUrl: '', key: '', title: '' })),
       sites: Array.from({ length: siteCount }, () => ({ url: '', name: '' })),
       uploads: Array.from({ length: uploadCount }, () => ({ url: '', name: '', size: 0, uploadedAt: 0, withAccount: false })),
-    }) || 'お気に入りなどは足すものがありませんでした'
+    }), folderNote].filter(Boolean).join('・') || 'お気に入りなどは足すものがありませんでした'
   }
 
   const addSite = async (name: string, menuUrl: string) => {

@@ -179,4 +179,14 @@ class BackupFileTest {
         val s = restoredSettings(JSONObject("""{"other":[1],"listTabs":["unread"],"boardMeta":{"u":{"alias":"a"}}}"""), emptySet())
         assertEquals(mapOf("listTabs" to """["unread"]""", "boardMeta" to """{"u":{"alias":"a"}}"""), s)
     }
+
+    @Test fun フォルダを書き出して読み戻す() {
+        val f = BoardFolder("f-1", "実況", listOf(Board("https://eagle.5ch.io/livejupiter/", "なんJ")))
+        val o = backupJson(JSONObject(), emptyList(), emptyList(), emptyList(), folders = listOf(f))
+        // id の形の合わない行は捨てる
+        o.getJSONArray("folders").put(JSONObject().put("id", "../bad").put("name", "だめ"))
+        val b = parseBackup(o.toString())
+        assertEquals(listOf(f), b.folders)
+    }
 }
+

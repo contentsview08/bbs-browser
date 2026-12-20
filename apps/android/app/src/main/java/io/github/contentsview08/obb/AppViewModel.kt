@@ -1391,7 +1391,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun exportBackup(uri: android.net.Uri) {
         viewModelScope.launch {
             try {
-                val o = io.github.contentsview08.obb.data.backupJson(prefs.export(), db.favorites(), db.favoriteThreads().map { it.thread }, db.siteMenuUrls(), db.listUploads())
+                val o = io.github.contentsview08.obb.data.backupJson(prefs.export(), db.favorites(), db.favoriteThreads().map { it.thread }, db.siteMenuUrls(), db.listUploads(), db.folders())
                 withContext(Dispatchers.IO) {
                     getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.use { it.write(o.toString(2).toByteArray()) }
                 }
@@ -1647,6 +1647,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 for (t in b.threads) db.userOps.setFavoriteThread(t, t.title, true)
                 for ((u, n) in b.sites) db.userOps.addSite(u, n)
                 db.userOps.importUploads(b.uploads)
+                // フォルダ: 同じ id か同じ名前のフォルダがあればそこへ、なければ作って(id は保つ)、中の板を足す(PC 版の importBackupExtras と同じ)
+                val have = db.folders().toMutableList()
+                for (f in b.folders) {
+                    val target = have.firstOrNull { it.id == f.id } ?: have.firstOrNull { it.name == f.name } ?: run {
+                        db.createFolder(f.id, f.name)
+                        io.github.contentsview08.obb.data.BoardFolder(f.id, f.name, emptyList()).also { have += it }
+                    }
+                    val inside = target.boards.map { io.github.contentsview08.obb.data.favoriteKey(it.url) }.toMutableSet()
+                    for (x in f.boards) if (inside.add(io.github.contentsview08.obb.data.favoriteKey(x.url))) db.addToFolder(target.id, x)
+                }
+                if (b.folders.isNotEmpty()) folders = db.folders()
                 uploads = db.listUploads()
                 favorites = db.favorites()
                 sites = db.siteMenuUrls()

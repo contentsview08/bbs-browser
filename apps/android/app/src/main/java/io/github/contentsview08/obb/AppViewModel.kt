@@ -852,7 +852,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             google = io.github.contentsview08.obb.sync.engine.GoogleClient.of(BuildConfig.GOOGLE_CLIENT_ID, BuildConfig.GOOGLE_CLIENT_SECRET),
             adapters = listOf(
                 io.github.contentsview08.obb.sync.adapters.FavoriteThreadAdapter(db.syncSql) { io.github.contentsview08.obb.data.resolveSyncBoard(it) },
-            ) + io.github.contentsview08.obb.sync.adapters.favoriteBoardAdapters(db.syncSql) { io.github.contentsview08.obb.data.resolveSyncBoard(it) } + listOf(
+            ) + io.github.contentsview08.obb.sync.adapters.favoriteBoardAdapters(db.syncSql) { io.github.contentsview08.obb.data.resolveSyncBoard(it) } +
+                io.github.contentsview08.obb.sync.adapters.folderAdapters(db.syncSql) { io.github.contentsview08.obb.data.resolveSyncBoard(it) } + listOf(
                 io.github.contentsview08.obb.sync.adapters.SiteAdapter(db.syncSql) { io.github.contentsview08.obb.data.resolveSyncSite(it) },
                 io.github.contentsview08.obb.sync.adapters.ImageAdapter(db.syncSql),
                 io.github.contentsview08.obb.sync.adapters.SecretAdapter(db.syncSql),
@@ -869,6 +870,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             keyHint = syncKeys.second,
             onCycle = { r ->
                 if (r.favoriteThreads || io.github.contentsview08.obb.sync.adapters.AREA_FAVORITE_BOARDS in r.applied) reloadSide()
+                if (io.github.contentsview08.obb.sync.adapters.AREA_FOLDERS in r.applied) viewModelScope.launch { folders = db.folders() }
                 if (io.github.contentsview08.obb.sync.adapters.AREA_SITES in r.applied) viewModelScope.launch {
                     sites = db.siteMenuUrls()
                     if (siteUrl != null && sites.none { it.first == siteUrl }) { siteUrl = null; boards = emptyList() }
@@ -1273,8 +1275,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // ☆ の小窓で作って入れたときは、次の ☆ の入れ先にする
         if (remember) prefs.defaultBoardFolder = id
         changeFolders({ it + io.github.contentsview08.obb.data.BoardFolder(id, name, listOfNotNull(addBoard)) }) {
-            db.createFolder(id, name)
-            addBoard?.let { db.addToFolder(id, it) }
+            db.userOps.folderCreate(id, name)
+            addBoard?.let { db.userOps.folderBoardAdd(id, it) }
         }
     }
 
@@ -1284,7 +1286,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val stored = folders.firstOrNull { it.id == folderId }?.boards?.filter { io.github.contentsview08.obb.data.favoriteKey(it.url) == key }.orEmpty()
         if (on && stored.isNotEmpty()) return
         changeFolders({ list -> list.map { f -> if (f.id != folderId) f else f.copy(boards = f.boards.filter { io.github.contentsview08.obb.data.favoriteKey(it.url) != key } + if (on) listOf(board) else emptyList()) } }) {
-            if (on) db.addToFolder(folderId, board) else for (b in stored) db.removeFromFolder(folderId, b.url)
+            if (on) db.userOps.folderBoardAdd(folderId, board) else for (b in stored) db.userOps.folderBoardRemove(folderId, b.url)
         }
     }
 
@@ -1293,18 +1295,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val list = f.boards.toMutableList()
         if (i !in list.indices || j !in list.indices) return
         list.add(j, list.removeAt(i))
-        changeFolders({ all -> all.map { if (it.id == folderId) it.copy(boards = list) else it } }) { db.reorderFolder(folderId, list.map { it.url }) }
+        changeFolders({ all -> all.map { if (it.id == folderId) it.copy(boards = list) else it } }) { db.userOps.folderBoardReorder(folderId, list.map { it.url }) }
     }
 
     fun renameFolder(folderId: String, name: String) =
-        changeFolders({ list -> list.map { if (it.id == folderId) it.copy(name = name) else it } }) { db.renameFolder(folderId, name) }
+        changeFolders({ list -> list.map { if (it.id == folderId) it.copy(name = name) else it } }) { db.userOps.folderRename(folderId, name) }
 
     /** フォルダを i から j へ動かす(板の登録の上へ・下へ) */
     fun moveFolder(i: Int, j: Int) {
         val list = folders.toMutableList()
         if (i !in list.indices || j !in list.indices) return
         list.add(j, list.removeAt(i))
-        changeFolders({ list }) { db.reorderFolders(list.map { it.id }) }
+        changeFolders({ list }) { db.userOps.folderReorder(list.map { it.id }) }
     }
 
     /** お気に入りか、どれかのフォルダに入っているか(☆ を塗るか) */
@@ -1341,9 +1343,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val now = db.folders()
                 for ((id, list) in byFolder) {
                     val cur = now.firstOrNull { it.id == id }?.boards ?: continue
-                    for (b in list) if (cur.none { it.url == b.url }) db.addToFolder(id, b)
-                    for (b in cur) if (list.none { it.url == b.url }) db.removeFromFolder(id, b.url)
-                    db.reorderFolder(id, list.map { it.url })
+                    for (b in list) if (cur.none { it.url == b.url }) db.userOps.folderBoardAdd(id, b)
+                    for (b in cur) if (list.none { it.url == b.url }) db.userOps.folderBoardRemove(id, b.url)
+                    // 変わっていなければ積まない(並べ替えの操作を毎回送らない)
+                    if (list.map { it.url } != cur.map { it.url }) db.userOps.folderBoardReorder(id, list.map { it.url })
                 }
             }.onFailure { toast = "保存できませんでした: ${it.message}" }
             favorites = db.favorites()
@@ -1351,7 +1354,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun deleteFolder(folderId: String) = changeFolders({ list -> list.filter { it.id != folderId } }) { db.removeFolder(folderId) }
+    fun deleteFolder(folderId: String) = changeFolders({ list -> list.filter { it.id != folderId } }) { db.userOps.folderRemove(folderId) }
 
     /** お気に入り板を i 番目から j 番目へ(掴んで並べ替え) */
     fun moveFavorite(i: Int, j: Int) {
@@ -1651,11 +1654,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val have = db.folders().toMutableList()
                 for (f in b.folders) {
                     val target = have.firstOrNull { it.id == f.id } ?: have.firstOrNull { it.name == f.name } ?: run {
-                        db.createFolder(f.id, f.name)
+                        db.userOps.folderCreate(f.id, f.name)
                         io.github.contentsview08.obb.data.BoardFolder(f.id, f.name, emptyList()).also { have += it }
                     }
                     val inside = target.boards.map { io.github.contentsview08.obb.data.favoriteKey(it.url) }.toMutableSet()
-                    for (x in f.boards) if (inside.add(io.github.contentsview08.obb.data.favoriteKey(x.url))) db.addToFolder(target.id, x)
+                    for (x in f.boards) if (inside.add(io.github.contentsview08.obb.data.favoriteKey(x.url))) db.userOps.folderBoardAdd(target.id, x)
                 }
                 if (b.folders.isNotEmpty()) folders = db.folders()
                 uploads = db.listUploads()

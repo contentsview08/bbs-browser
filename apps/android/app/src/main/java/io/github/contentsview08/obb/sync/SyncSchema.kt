@@ -31,6 +31,7 @@ private val BOARD = Rule.Url(true)
 private val THREAD = Rule.Str(THREAD_MAX, true, min = 1)
 private val INT = Rule.Int_()
 private val BOOL = Rule.Bool()
+private val FOLDER_ID = Rule.Str(ID_MAX, true, min = 1)
 
 private val SCHEMAS: Map<String, Map<String, Rule>> = mapOf(
     "read_reset" to mapOf("board_url" to BOARD, "thread" to THREAD, "id" to Rule.Str(ID_MAX, true), "target_res" to Rule.Int_(true)),
@@ -56,6 +57,9 @@ private val SCHEMAS: Map<String, Map<String, Rule>> = mapOf(
     "setting" to mapOf("key" to Rule.Str(SETTING_KEY_MAX, true), "value" to Rule.Scalar(true)),
     "site" to mapOf("menu_url" to Rule.Url(true), "name" to Rule.Str(NAME_MAX)),
     "secret" to mapOf("url" to Rule.Url(true), "value" to Rule.Str(SCALAR_MAX, true)),
+    // 板のフォルダ。並び順のキーはレコードの中に持つ(order の種類を使わない)
+    "folder" to mapOf("folder_id" to FOLDER_ID, "name" to Rule.Str(NAME_MAX), "key" to Rule.Order()),
+    "folder_board" to mapOf("folder_id" to FOLDER_ID, "board_url" to BOARD, "board_name" to Rule.Str(NAME_MAX), "key" to Rule.Order()),
 )
 
 private val KIND_RE = Regex("[a-z_]{1,32}")

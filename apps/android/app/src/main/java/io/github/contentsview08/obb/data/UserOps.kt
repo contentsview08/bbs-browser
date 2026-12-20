@@ -86,6 +86,49 @@ class UserOps(
 
     suspend fun reorderFavorites(urls: List<String>, now: Long = System.currentTimeMillis()) = withContext(dispatcher) { reorderFavoritesNow(urls, now) }
 
+    // 板のフォルダ。種類のスイッチはお気に入りと同じ。操作の args は手元の id と URL だけで、名前と並びはエンジンが今のデータから読む
+    internal fun folderCreateNow(id: String, name: String, now: Long) =
+        write("favorites", listOf(SqlStatement(FolderSql.CREATE, listOf(id, name)))) { listOf(plainOp("folder_create", id, mapOf("id" to id), now)) }
+
+    suspend fun folderCreate(id: String, name: String, now: Long = System.currentTimeMillis()) = withContext(dispatcher) { folderCreateNow(id, name, now) }
+
+    internal fun folderRenameNow(id: String, name: String, now: Long) =
+        write("favorites", listOf(SqlStatement(FolderSql.RENAME, listOf(name, id)))) { listOf(plainOp("folder_rename", id, mapOf("id" to id), now)) }
+
+    suspend fun folderRename(id: String, name: String, now: Long = System.currentTimeMillis()) = withContext(dispatcher) { folderRenameNow(id, name, now) }
+
+    /** 中の板の行も消す(お気に入り・ほかのフォルダの板は消えない) */
+    internal fun folderRemoveNow(id: String, now: Long) =
+        write("favorites", listOf(SqlStatement(FolderSql.REMOVE_BOARDS, listOf(id)), SqlStatement(FolderSql.REMOVE, listOf(id)))) {
+            listOf(plainOp("folder_remove", id, mapOf("id" to id), now))
+        }
+
+    suspend fun folderRemove(id: String, now: Long = System.currentTimeMillis()) = withContext(dispatcher) { folderRemoveNow(id, now) }
+
+    internal fun folderReorderNow(ids: List<String>, now: Long) =
+        write("favorites", ids.mapIndexed { i, id -> SqlStatement(FolderSql.REORDER, listOf(i.toLong(), id)) }) { listOf(plainOp("folder_order", "folders", mapOf("ids" to ids), now)) }
+
+    suspend fun folderReorder(ids: List<String>, now: Long = System.currentTimeMillis()) = withContext(dispatcher) { folderReorderNow(ids, now) }
+
+    internal fun folderBoardAddNow(id: String, board: Board, now: Long) =
+        write("favorites", listOf(SqlStatement(FolderSql.ADD_BOARD, FolderSql.addBoardArgs(id, board)))) {
+            listOf(plainOp("folder_board_add", "$id\t${board.url}", mapOf("id" to id, "url" to board.url), now))
+        }
+
+    suspend fun folderBoardAdd(id: String, board: Board, now: Long = System.currentTimeMillis()) = withContext(dispatcher) { folderBoardAddNow(id, board, now) }
+
+    internal fun folderBoardRemoveNow(id: String, url: String, now: Long) =
+        write("favorites", listOf(SqlStatement(FolderSql.REMOVE_BOARD, listOf(id, url)))) { listOf(plainOp("folder_board_remove", "$id\t$url", mapOf("id" to id, "url" to url), now)) }
+
+    suspend fun folderBoardRemove(id: String, url: String, now: Long = System.currentTimeMillis()) = withContext(dispatcher) { folderBoardRemoveNow(id, url, now) }
+
+    internal fun folderBoardReorderNow(id: String, urls: List<String>, now: Long) =
+        write("favorites", urls.mapIndexed { i, u -> SqlStatement(FolderSql.REORDER_BOARD, listOf(i.toLong(), id, u)) }) {
+            listOf(plainOp("folder_board_order", id, mapOf("id" to id, "urls" to urls), now))
+        }
+
+    suspend fun folderBoardReorder(id: String, urls: List<String>, now: Long = System.currentTimeMillis()) = withContext(dispatcher) { folderBoardReorderNow(id, urls, now) }
+
     internal fun addSiteNow(menuUrl: String, name: String, now: Long) =
         write("sites", listOf(SqlStatement(SiteSql.ADD, SiteSql.addArgs(menuUrl, name)))) { listOf(plainOp("site_add", menuUrl, mapOf("menu_url" to menuUrl), now)) }
 

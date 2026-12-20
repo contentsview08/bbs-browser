@@ -4,6 +4,7 @@ import io.github.contentsview08.obb.bbs.ThreadSummary
 import io.github.contentsview08.obb.bbs.Board
 import io.github.contentsview08.obb.data.FavoriteBoardSql
 import io.github.contentsview08.obb.data.FavoriteThreadSql
+import io.github.contentsview08.obb.data.FolderSql
 import io.github.contentsview08.obb.data.NgRule
 import io.github.contentsview08.obb.data.OwnPostSql
 import io.github.contentsview08.obb.data.PostHistoryEntry
@@ -35,6 +36,7 @@ import io.github.contentsview08.obb.sync.adapters.SecretAdapter
 import io.github.contentsview08.obb.sync.adapters.NgAdapter
 import io.github.contentsview08.obb.sync.adapters.SiteAdapter
 import io.github.contentsview08.obb.sync.adapters.favoriteBoardAdapters
+import io.github.contentsview08.obb.sync.adapters.folderAdapters
 import io.github.contentsview08.obb.sync.adapters.ResolvedBoard
 import io.github.contentsview08.obb.sync.engine.SyncEngine
 import io.github.contentsview08.obb.sync.engine.SyncKeyMaterial
@@ -228,7 +230,7 @@ private class Device(val name: String, val world: World, val skew: Long, keepDef
     val transport: SyncTransport get() = SyncTransport { send(it) }
 
     fun newEngine() {
-        adapters = listOf(FavoriteThreadAdapter(sql, resolver(name))) + favoriteBoardAdapters(sql, resolver(name)) + listOf(
+        adapters = listOf(FavoriteThreadAdapter(sql, resolver(name))) + favoriteBoardAdapters(sql, resolver(name)) + folderAdapters(sql, resolver(name)) + listOf(
             SiteAdapter(sql) { url -> if (name == "phone" && url.contains("2chan.net")) null else "2ch-compat" },
             ImageAdapter(sql),
             SecretAdapter(sql),
@@ -267,6 +269,8 @@ private class Device(val name: String, val world: World, val skew: Long, keepDef
     fun digest(): String {
         val favorites = sql.query("SELECT board_url, key, connector_id, title, created_at, sort, added_at FROM favorite_threads ORDER BY board_url, key")
         val boards = sql.query("SELECT url, connector_id, name, sort FROM favorite_boards ORDER BY url")
+        val folders = sql.query("SELECT id, name, sort FROM board_folders ORDER BY id")
+        val folderBoards = sql.query("SELECT folder_id, url, connector_id, name, sort FROM folder_boards ORDER BY folder_id, url")
         val sites = sql.query("SELECT menu_url, connector_id, name, sort FROM sites ORDER BY menu_url")
         val uploads = sql.query("SELECT url, name, size, uploaded_at, with_account, hash, delete_url FROM uploads ORDER BY url")
         val threads = sql.query("SELECT board_url, key, connector_id, title, post_count, read_no, status, created_at, read_at FROM threads ORDER BY board_url, key")
@@ -280,7 +284,7 @@ private class Device(val name: String, val world: World, val skew: Long, keepDef
             utf8(
                 canonicalJson(
                     mapOf(
-                        "favorites" to favorites, "boards" to boards, "sites" to sites, "uploads" to uploads, "ng" to ng.map(::ngRuleToBody), "threads" to threads,
+                        "favorites" to favorites, "boards" to boards, "folders" to folders, "folder_boards" to folderBoards, "sites" to sites, "uploads" to uploads, "ng" to ng.map(::ngRuleToBody), "threads" to threads,
                         "posts" to posts, "own" to own, "settings" to settings, "records" to records, "summary" to summary,
                     ),
                 ),
@@ -297,6 +301,8 @@ private class Device(val name: String, val world: World, val skew: Long, keepDef
                     mapOf(
                         "favorites" to sel("SELECT board_url, key, connector_id, title, created_at, sort, added_at FROM favorite_threads ORDER BY board_url, key"),
                         "boards" to sel("SELECT url, connector_id, name, sort FROM favorite_boards ORDER BY url"),
+                        "folders" to sel("SELECT id, name, sort FROM board_folders ORDER BY id"),
+                        "folder_boards" to sel("SELECT folder_id, url, connector_id, name, sort FROM folder_boards ORDER BY folder_id, url"),
                         "sites" to sel("SELECT menu_url, connector_id, name, sort FROM sites ORDER BY menu_url"),
                         "uploads" to sel("SELECT url, name, size, uploaded_at, with_account, hash, delete_url FROM uploads ORDER BY url"),
                         "ng" to ng.map(::ngRuleToBody),
@@ -423,6 +429,14 @@ private fun checkEq(label: String, want: Any?, got: Any?) = assertEquals(label, 
 
 private fun Fault(s: Map<String, Any?>, kind: String) = Fault(kind, (s["times"] as Long?)?.toInt() ?: 1, s["path"] as String?, (s["status"] as Long?)?.toInt(), s["body"], s["location"] as String?, skip = (s["skip"] as Long?)?.toInt() ?: 0)
 
+/** フォルダと中の板を、操作を通さずに書く。{ id, name, boards: [{ url, name }] } */
+@Suppress("UNCHECKED_CAST")
+private fun seedFolder(d: Device, f: Map<String, Any?>) {
+    val id = f["id"] as String
+    d.sql.exec(FolderSql.CREATE, listOf(id, f["name"] as String? ?: ""))
+    for (b in (f["boards"] as List<Map<String, Any?>>?).orEmpty()) d.sql.exec(FolderSql.ADD_BOARD, FolderSql.addBoardArgs(id, Board(b["url"] as String, b["name"] as String? ?: "")))
+}
+
 @Suppress("UNCHECKED_CAST")
 private suspend fun runStep(w: World, s: Map<String, Any?>, label: String) {
     val d = (s["device"] as String?)?.let { w.devices.getValue(it) }
@@ -441,6 +455,15 @@ private suspend fun runStep(w: World, s: Map<String, Any?>, label: String) {
         "favorite_board_add" -> d!!.ops.setFavoriteNow(Board(s["url"] as String, s["name"] as String? ?: ""), true, d.now())
         "favorite_board_remove" -> d!!.ops.setFavoriteNow(Board(s["url"] as String, ""), false, d.now())
         "favorite_board_order" -> d!!.ops.reorderFavoritesNow(s["urls"] as List<String>, d.now())
+        "folder_create" -> d!!.ops.folderCreateNow(s["id"] as String, s["name"] as String? ?: "", d.now())
+        "folder_rename" -> d!!.ops.folderRenameNow(s["id"] as String, s["name"] as String, d.now())
+        "folder_remove" -> d!!.ops.folderRemoveNow(s["id"] as String, d.now())
+        "folder_order" -> d!!.ops.folderReorderNow(s["ids"] as List<String>, d.now())
+        "folder_board_add" -> d!!.ops.folderBoardAddNow(s["id"] as String, Board(s["url"] as String, s["name"] as String? ?: ""), d.now())
+        "folder_board_remove" -> d!!.ops.folderBoardRemoveNow(s["id"] as String, s["url"] as String, d.now())
+        "folder_board_order" -> d!!.ops.folderBoardReorderNow(s["id"] as String, s["urls"] as List<String>, d.now())
+        // 操作を通らずにある手元のフォルダ(同期の版より前に作ったもの・戻したバックアップ)
+        "folder_row_raw" -> seedFolder(d!!, s)
         "site_add" -> d!!.ops.addSiteNow(s["url"] as String, s["name"] as String? ?: "", d.now())
         "site_remove" -> d!!.ops.removeSiteNow(s["url"] as String, d.now())
         "preset_site_add" -> d!!.sql.exec(SiteSql.ADD, SiteSql.addArgs(s["url"] as String, s["name"] as String? ?: ""))
@@ -630,6 +653,15 @@ private fun check(w: World, want: Map<String, Any?>, label: String) {
         e["favorite_boards"]?.let { checkEq("$at のお気に入り板", it, d.sql.query("SELECT url FROM favorite_boards ORDER BY url").map { r -> r["url"] }) }
         e["favorite_board_order"]?.let { checkEq("$at のお気に入り板の並び", it, d.sql.query("SELECT url FROM favorite_boards ORDER BY sort, url").map { r -> r["url"] }) }
         e["favorite_board_rows"]?.let { checkEq("$at のお気に入り板の行", it, d.sql.query("SELECT url, connector_id, name FROM favorite_boards ORDER BY url")) }
+        // 画面が読む一覧(あるフォルダだけ。並びのまま。LogDb.folders と同じ文)
+        e["folders"]?.let {
+            val rows = d.sql.query("SELECT folder_id, url FROM folder_boards ORDER BY sort, name")
+            checkEq("$at の板のフォルダ", it, d.sql.query("SELECT id, name FROM board_folders ORDER BY sort, name").map { f ->
+                mapOf("id" to f["id"], "name" to f["name"], "boards" to rows.filter { r -> r["folder_id"] == f["id"] }.map { r -> r["url"] })
+            })
+        }
+        // フォルダのない行も入る
+        e["folder_rows"]?.let { checkEq("$at のフォルダの中の板の行", it, d.sql.query("SELECT folder_id, url, connector_id, name FROM folder_boards ORDER BY folder_id, url")) }
         e["sites"]?.let { checkEq("$at のサイト", it, d.sql.query("SELECT menu_url FROM sites ORDER BY menu_url").map { r -> r["menu_url"] }) }
         e["site_rows"]?.let { checkEq("$at のサイトの行", it, d.sql.query("SELECT menu_url, connector_id, name FROM sites ORDER BY menu_url")) }
         e["boards_cached"]?.let { assertEquals("$at の板一覧", (it as Long).toInt(), d.count("FROM boards")) }
@@ -762,6 +794,7 @@ private suspend fun runScenario(c: Map<String, Any?>): RunResult {
             d.sql.exec(FavoriteThreadSql.ADD, FavoriteThreadSql.addArgs(t, t.title, START - (f["added_ago_ms"] as Long? ?: 0)))
         }
         for (b in (seed["favorite_boards"] as List<Map<String, Any?>>?).orEmpty()) d.sql.exec(FavoriteBoardSql.ADD, FavoriteBoardSql.addArgs(Board(b["url"] as String, b["name"] as String? ?: "")))
+        for (f in (seed["folders"] as List<Map<String, Any?>>?).orEmpty()) seedFolder(d, f)
         for (x in (seed["sites"] as List<Map<String, Any?>>?).orEmpty()) d.sql.exec(SiteSql.ADD, SiteSql.addArgs(x["url"] as String, x["name"] as String? ?: ""))
         for (u in (seed["uploads"] as List<Map<String, Any?>>?).orEmpty()) {
             val at = START - (u["ago_ms"] as Long? ?: 0)

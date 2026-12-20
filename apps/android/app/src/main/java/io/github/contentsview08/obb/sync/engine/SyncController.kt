@@ -20,7 +20,7 @@ const val JOIN_DATA_CONFIRM = "join_data"
 
 /**
  * 参加のとき、種まきで相手へ送るものが手元にあるか。閲覧履歴・既読・お気に入り(スレ・板)・書き込み履歴・自分のレスの印・
- * 上げた画像の履歴・サイト・NG を見る(設定は数えない)。最初から入っている掲示板・板は、まっさらな端末にもあるので数えない。
+ * 上げた画像の履歴・サイト・板のフォルダ・NG を見る(設定は数えない)。最初から入っている掲示板・板は、まっさらな端末にもあるので数えない。
  * 既読は履歴から外したスレの分も種まきで送るので、read_at がなくても read_no があれば数える
  */
 fun hasLocalData(db: SyncSql, adapters: List<SyncAdapter>, ctx: AdapterContext, presetUrls: List<String>): Boolean {
@@ -33,6 +33,7 @@ fun hasLocalData(db: SyncSql, adapters: List<SyncAdapter>, ctx: AdapterContext, 
     if (any("FROM uploads")) return true
     if (any("FROM favorite_boards${notPreset("url")}", presetUrls)) return true
     if (any("FROM sites${notPreset("menu_url")}", presetUrls)) return true
+    if (any("FROM board_folders")) return true
     val ng = adapters.firstOrNull { it.kind == NG_KIND } ?: return false
     return !ng.localLines(ctx).isNullOrEmpty()
 }

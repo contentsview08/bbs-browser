@@ -84,6 +84,20 @@ internal object FavoriteBoardSql {
     fun addArgs(board: Board): List<Any?> = listOf(board.url, connectorOf(board.url), board.name)
 }
 
+/** 板のフォルダの SQL。UserOps が送信待ちと同じトランザクションで書き、JVM のテストでも同じ文を流す */
+internal object FolderSql {
+    const val CREATE = "INSERT OR IGNORE INTO board_folders (id, name, sort) VALUES (?, ?, (SELECT COALESCE(MAX(sort), 0) + 1 FROM board_folders))"
+    const val RENAME = "UPDATE board_folders SET name = ? WHERE id = ?"
+    const val REMOVE_BOARDS = "DELETE FROM folder_boards WHERE folder_id = ?"
+    const val REMOVE = "DELETE FROM board_folders WHERE id = ?"
+    const val REORDER = "UPDATE board_folders SET sort = ? WHERE id = ?"
+    const val ADD_BOARD = "INSERT OR IGNORE INTO folder_boards (folder_id, url, connector_id, name, sort) VALUES (?, ?, ?, ?, (SELECT COALESCE(MAX(sort), 0) + 1 FROM folder_boards WHERE folder_id = ?))"
+    const val REMOVE_BOARD = "DELETE FROM folder_boards WHERE folder_id = ? AND url = ?"
+    const val REORDER_BOARD = "UPDATE folder_boards SET sort = ? WHERE folder_id = ? AND url = ?"
+
+    fun addBoardArgs(folderId: String, board: Board): List<Any?> = listOf(folderId, board.url, connectorOf(board.url), board.name, folderId)
+}
+
 internal object SiteSql {
     const val ADD = "INSERT OR REPLACE INTO sites (menu_url, connector_id, name, sort) VALUES (?, ?, ?, (SELECT COALESCE(MAX(sort), 0) + 1 FROM sites))"
     const val REMOVE_BOARDS = "DELETE FROM boards WHERE site_menu_url = ?"
@@ -283,62 +297,7 @@ class LogDb(private val context: Context) : SQLiteOpenHelper(context, FullBackup
         }
     }
 
-    suspend fun createFolder(id: String, name: String) = io {
-        writableDatabase.execSQL("INSERT OR IGNORE INTO board_folders (id, name, sort) VALUES (?, ?, (SELECT COALESCE(MAX(sort), 0) + 1 FROM board_folders))", arrayOf<Any>(id, name))
-    }
-
-    suspend fun renameFolder(id: String, name: String) = io {
-        writableDatabase.execSQL("UPDATE board_folders SET name = ? WHERE id = ?", arrayOf<Any>(name, id))
-    }
-
-    /** フォルダを消す(中の板は、お気に入り・ほかのフォルダからは消えない) */
-    suspend fun removeFolder(id: String) = io {
-        val db = writableDatabase
-        db.beginTransaction()
-        try {
-            db.execSQL("DELETE FROM folder_boards WHERE folder_id = ?", arrayOf<Any>(id))
-            db.execSQL("DELETE FROM board_folders WHERE id = ?", arrayOf<Any>(id))
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
-        }
-    }
-
-    /** フォルダを ids の順に並べ直す */
-    suspend fun reorderFolders(ids: List<String>) = io {
-        val db = writableDatabase
-        db.beginTransaction()
-        try {
-            ids.forEachIndexed { i, id -> db.execSQL("UPDATE board_folders SET sort = ? WHERE id = ?", arrayOf<Any>(i, id)) }
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
-        }
-    }
-
-    /** フォルダに板を入れる(いちばん後ろに。入っていれば何もしない) */
-    suspend fun addToFolder(folderId: String, board: Board) = io {
-        writableDatabase.execSQL(
-            "INSERT OR IGNORE INTO folder_boards (folder_id, url, connector_id, name, sort) VALUES (?, ?, ?, ?, (SELECT COALESCE(MAX(sort), 0) + 1 FROM folder_boards WHERE folder_id = ?))",
-            arrayOf<Any>(folderId, board.url, connectorOf(board.url), board.name, folderId),
-        )
-    }
-
-    suspend fun removeFromFolder(folderId: String, url: String) = io {
-        writableDatabase.execSQL("DELETE FROM folder_boards WHERE folder_id = ? AND url = ?", arrayOf<Any>(folderId, url))
-    }
-
-    /** フォルダの中の板を urls の順に並べ直す */
-    suspend fun reorderFolder(folderId: String, urls: List<String>) = io {
-        val db = writableDatabase
-        db.beginTransaction()
-        try {
-            urls.forEachIndexed { i, u -> db.execSQL("UPDATE folder_boards SET sort = ? WHERE folder_id = ? AND url = ?", arrayOf<Any>(i, folderId, u)) }
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
-        }
-    }
+    // フォルダを変える書き込みは UserOps の folder*(同期の送信待ちを同じトランザクションで積む。文は FolderSql)
 
     /** 板の名前(URL の最後の部分)が dir の板の URL(BBS メニューの板の一覧から)。5ch の板のサーバーを手元で探すため */
     suspend fun boardUrlsByDir(dir: String): List<String> = io {

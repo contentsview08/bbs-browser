@@ -1341,6 +1341,7 @@ export default function ThreadView(props: Props) {
     listRef,
     headerRef,
     filtering: visibleNos !== undefined,
+    extracting: filters.size > 0 && searchTerms.length === 0,
     tree: tree !== undefined,
     threadKey: props.threadKey,
     log,

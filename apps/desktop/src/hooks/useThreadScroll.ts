@@ -241,6 +241,8 @@ interface Options {
   jumpTo?: { no: number; seq: number; flash?: boolean }
   /** 絞り込み・検索で一部のレスだけを出しているか */
   filtering?: boolean
+  /** 抽出(人気・画像など。検索の言葉ではない)で絞っている。一番下まで見たら、スレ全体を既読にする(抽出したものだけ読めばよい人のため) */
+  extracting?: boolean
   /**
    * ツリー表示か。枠が番号の順に並ばないので、未読へはそのレスそのものへ飛び、開いたときの「最初の未読」は既読の番号のレスへ置く。
    * 新着が届いても動かさない(途中に入るので、読んでいる位置を保つ)
@@ -682,7 +684,8 @@ export function useThreadScroll(o: Options) {
     }
     atBottom.current = root.scrollHeight - root.scrollTop - root.clientHeight < BOTTOM_PX
     // 絞り込みで中身が縮むと一番下に見えるが、読んだわけではない(全部既読になって戻せなくなる)
-    const readAll = atBottom.current && !latest.current.filtering
+    // 抽出(人気・画像など)は別: 一番下まで見たら、抽出したものだけ読めばよい人のためにスレ全体を既読にする(検索の言葉で絞っているときは読んだことにしない)
+    const readAll = atBottom.current && (!latest.current.filtering || !!latest.current.extracting)
     // 一番下にいるとき全部読んだことにする最後の番号は、画面にある枠から数える(ログだけ先に増えていることがある)
     const lastNo = frames.reduce((m, f) => Math.max(m, Number(f.dataset.post)), 0)
     const progress = readProgress({ rects, viewTop, viewBottom: box.bottom, atBottom: readAll, lastNo })
@@ -700,6 +703,8 @@ export function useThreadScroll(o: Options) {
     } else if (counting()) {
       const nos = latest.current.filtering ? latest.current.log.posts.map((p) => p.no) : frames.filter((f) => !f.hidden).map((f) => Number(f.dataset.post))
       last = treeRead({ nos, readNo: sent.current, seen: seenNos.current, atBottom: readAll, lastNo })
+      // 抽出して一番下まで見たら、抽出に出ていないレスも含めてスレの最後まで
+      if (readAll && latest.current.filtering) last = Math.max(last, latest.current.log.posts.at(-1)?.no ?? 0)
     }
     // 描かれているのは画面とその上下半画面ほど(content-visibility の範囲)なので、そこだけ覚える
     rememberHeights(measured, rects, box.top - box.height / 2, box.bottom + box.height / 2)

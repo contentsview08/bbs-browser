@@ -82,7 +82,7 @@ internal fun parseBackup(text: String): BackupFile {
     val sites = kept(rows("sites").map { r -> r.getString("url").takeIf { resolveSyncSite(it) != null }?.let { it to r.getString("name") } })
     // フォルダ: id は英数字と - _ だけ(左のメニューの並びの鍵)。名前は 40 字まで。中の板はお気に入り板と同じ検査
     val folders = rows("folders").mapNotNull { r ->
-        val id = r.optString("id").takeIf { Regex("^[\\w-]{1,64}$").matches(it) } ?: return@mapNotNull null
+        val id = r.optString("id").takeIf { Regex("^[A-Za-z0-9_-]{1,64}$").matches(it) } ?: return@mapNotNull null
         val name = r.optString("name").trim().take(40).takeIf { it.isNotEmpty() } ?: return@mapNotNull null
         val bs = r.optJSONArray("boards")?.let { a -> List(a.length()) { a.optJSONObject(it) } }.orEmpty().filterNotNull()
         BoardFolder(id, name, kept(bs.map { b -> resolveSyncBoard(b.optString("url"))?.let { Board(it.boardUrl, b.optString("name")) } }))

@@ -257,6 +257,14 @@ export class FolderAdapter implements SyncAdapter {
   }
 
   /** フォルダの並びと名前。f<TAB>位置<TAB>id<TAB>名前(位置は sort, name, id の順で 0 から) */
+  /** ずれの確かめ(読むだけ)で並べ直しの印を立てない(中の板の FolderBoardAdapter.differs と同じ) */
+  async differs(r: StoredRecord): Promise<boolean> {
+    const dirty = this.dirty
+    const changed = (await this.apply(r)).changed
+    this.dirty = dirty
+    return changed
+  }
+
   async localLines(): Promise<string[]> {
     const rows = await this.db.select<{ id: string; name: string }>('SELECT id, name FROM board_folders ORDER BY sort, name, id')
     return rows.map((r, i) => `f\t${i}\t${r.id}\t${r.name}`)

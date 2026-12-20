@@ -99,7 +99,7 @@ export function backupExtras(d: Record<string, unknown>): BackupExtras {
   if (uploads.length) out.uploads = uploads
   // フォルダ: id は英数字と - _ だけ(左のメニューの並びの鍵になる)。名前は 40 字まで。中の板は URL を確かめる
   const folders = rows('folders')
-    .filter((r) => typeof r.id === 'string' && /^[\w-]{1,64}$/.test(r.id) && typeof r.name === 'string' && r.name.trim() !== '')
+    .filter((r) => typeof r.id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(r.id) && typeof r.name === 'string' && r.name.trim() !== '')
     .map((r) => ({
       id: r.id as string,
       name: (r.name as string).trim().slice(0, 40),

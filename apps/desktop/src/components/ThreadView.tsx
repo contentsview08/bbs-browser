@@ -1297,7 +1297,8 @@ export default function ThreadView(props: Props) {
     listRef,
     headerRef,
     filtering: visibleNos !== undefined,
-    extracting: filters.size > 0 && searchTerms.length === 0,
+    // 自分の書き込みの抽出は「読む」ための絞り込みではないので外す
+    extracting: filters.size > 0 && searchTerms.length === 0 && !filters.has('own'),
     tree: tree !== undefined,
     threadKey: props.threadKey,
     log,

@@ -685,7 +685,9 @@ export function useThreadScroll(o: Options) {
     atBottom.current = root.scrollHeight - root.scrollTop - root.clientHeight < BOTTOM_PX
     // 絞り込みで中身が縮むと一番下に見えるが、読んだわけではない(全部既読になって戻せなくなる)
     // 抽出(人気・画像など)は別: 一番下まで見たら、抽出したものだけ読めばよい人のためにスレ全体を既読にする(検索の言葉で絞っているときは読んだことにしない)
-    const readAll = atBottom.current && (!latest.current.filtering || !!latest.current.extracting)
+    // ただし抽出の結果が 1 画面に収まるとき(スクロールのない画面)や、触っていないうちは数えない(抽出に切り替えただけで全部既読にしない)
+    const extractedToBottom = !!latest.current.extracting && !untouched.current && root.scrollHeight > root.clientHeight + BOTTOM_PX
+    const readAll = atBottom.current && (!latest.current.filtering || extractedToBottom)
     // 一番下にいるとき全部読んだことにする最後の番号は、画面にある枠から数える(ログだけ先に増えていることがある)
     const lastNo = frames.reduce((m, f) => Math.max(m, Number(f.dataset.post)), 0)
     const progress = readProgress({ rects, viewTop, viewBottom: box.bottom, atBottom: readAll, lastNo })

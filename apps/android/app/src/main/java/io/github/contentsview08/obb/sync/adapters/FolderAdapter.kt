@@ -250,6 +250,14 @@ class FolderAdapter(internal val db: SyncSql) : SyncAdapter {
     }
 
     /** フォルダの並びと名前。f<TAB>位置<TAB>id<TAB>名前(位置は sort, name, id の順で 0 から) */
+    /** ずれの確かめ(読むだけ)で並べ直しの印を立てない(PC の FolderAdapter.differs と同じ) */
+    override fun differs(r: StoredRecord, ctx: AdapterContext): Boolean {
+        val dirty = this.dirty
+        val changed = apply(r, ctx).changed
+        this.dirty = dirty
+        return changed
+    }
+
     override fun localLines(ctx: AdapterContext): List<String> =
         db.query("SELECT id, name FROM board_folders ORDER BY sort, name, id").mapIndexed { i, r -> "f\t$i\t${r["id"]}\t${r["name"]}" }
 

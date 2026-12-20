@@ -92,6 +92,7 @@ import { useNarrow } from './hooks/useNarrow'
 import { useEvent } from './hooks/useEvent'
 import { ownUploadDeleteUrl, setOwnUploads, setUploadLookup } from './utils/uploadIndex'
 import ThreadSearchDialog from './components/ThreadSearchDialog'
+import { useOldModelCleanup } from './hooks/useOldModelCleanup'
 import { forgetKnownCounts, loadKnownCounts, unreadThreadsOf, usePersistKnownCounts, useSidebarUnread } from './hooks/useSidebarUnread'
 import { rememberSearchPage, searchPageUrl } from './utils/searchPageMemory'
 import { searchSourcesOf } from './utils/threadSearch'
@@ -117,7 +118,7 @@ import { initOgp } from './host/ogp'
 import { KEY_ACTIONS, modalOpen, actionFor, keyEventsOf, keyString, resolveKeymap, type KeyAction } from './utils/keymap'
 import ConfirmDialog from './components/ConfirmDialog'
 import { FolderNameDialog, useBoardStar } from './components/FolderDialogs'
-import { applyFolderOp, FOLDERS_CHANGED, writeFolderOp, type FolderOp } from './utils/folders'
+import { applyFolderOp, FOLDERS_CHANGED, importFolders, writeFolderOp, type FolderOp } from './utils/folders'
 import { findNextThreads, nextUnreadThread } from './utils/nextThread'
 import { favIncreases } from './utils/watch'
 import { LIST_REFRESH_COOLDOWN_MS, REFRESH_COOLDOWN_MS } from './utils/cooldown'
@@ -1007,16 +1008,8 @@ export default function App() {
   }
   // 印から育つ判定(utils/trollModel.ts)。ログの数え上げと学習は画面の外(workers/trollWorker.ts)で行う
   const trollJudge = useTrollModel(store, settings.autoNg, markRecords)
-  // 前の AI NG(2026-12-20 に消した)の判定モデルのファイル(Cache Storage の transformers-cache・約 355MB)を一度だけ消す
-  useEffect(() => {
-    try {
-      if (localStorage.getItem('obb-old-ai-model-removed')) return
-      localStorage.setItem('obb-old-ai-model-removed', '1')
-    } catch {
-      return
-    }
-    if (typeof caches !== 'undefined') void caches.delete('transformers-cache').catch(() => undefined)
-  }, [])
+  // 前の AI NG の判定モデルのファイルを一度だけ消す(hooks/useOldModelCleanup)
+  useOldModelCleanup()
   /** 一覧・お気に入りスレ・履歴の取り直しで分かったレス数のうち、一番新しいもの(多いもの) */
   const knownCount = (id: string) => Math.max(favCounts.get(id) ?? 0, historyCounts.get(id) ?? 0)
   const favCountsRef = useRef(favCounts)
@@ -2767,27 +2760,8 @@ export default function App() {
       await ops.uploadAdd(u, u.uploadedAt)
       uploadCount++
     }
-    // フォルダ: 同じ id か同じ名前のフォルダがあればそこへ、なければ作って(id は保つ。左のメニューの並びと組)、中の板を足す
-    let folderCount = 0
-    let folderBoards = 0
-    const haveFolders = await store.listFolders()
-    for (const f of e.folders ?? []) {
-      let target = haveFolders.find((x) => x.id === f.id) ?? haveFolders.find((x) => x.name === f.name)
-      if (!target) {
-        await ops.folderCreate(f.id, f.name)
-        target = { id: f.id, name: f.name, boards: [] }
-        haveFolders.push(target)
-        folderCount++
-      }
-      const inside = new Set(target.boards.map((b) => favoriteKey(b.url)))
-      for (const b of f.boards) {
-        const r = await resolve(b.url).catch(() => undefined)
-        if (!r || inside.has(favoriteKey(r.board.url))) continue
-        await ops.folderBoardAdd(target.id, { ...r.board, name: b.name || r.board.name })
-        inside.add(favoriteKey(r.board.url))
-        folderBoards++
-      }
-    }
+    // フォルダ(utils/folders の importFolders)
+    const { folders: folderCount, boards: folderBoards } = await importFolders(store, e.folders ?? [], resolve)
     if (e.folders?.length) {
       setFolders(await store.listFolders())
       void broadcast(FOLDERS_CHANGED, {})

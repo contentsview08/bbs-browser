@@ -2,6 +2,7 @@
 // 先に画面の一覧を変え(applyFolderOp)、DB に書く(writeFolderOp)。書いたら folders-changed を知らせ、ほかの窓は読み直す
 import type { Board } from '@bbs-browser/connectors'
 import { UserOps, type BoardFolder, type LogStore } from '@bbs-browser/logstore'
+import { favoriteKey } from './favoriteBoards'
 
 export type FolderOp =
   | { op: 'create'; id: string; name: string; board?: Board }
@@ -81,3 +82,37 @@ export function rememberFolder(id: string): void {
     // 覚えられなくても、次はお気に入りに入るだけ
   }
 }
+
+/**
+ * バックアップの設定のファイルのフォルダを足す。同じ id か同じ名前のフォルダがあればそこへ、なければ作って(id は保つ。左のメニューの並びと組)、
+ * 中の板を足す(板の URL は resolve で確かめ、扱えないものは飛ばす)。作ったフォルダの数と、足した板の数を返す
+ */
+export async function importFolders(
+  store: LogStore,
+  folders: readonly { id: string; name: string; boards: readonly { url: string; name: string }[] }[],
+  resolve: (url: string) => Promise<{ board: Board }>,
+): Promise<{ folders: number; boards: number }> {
+  const ops = new UserOps(store)
+  const have = await store.listFolders()
+  let created = 0
+  let added = 0
+  for (const f of folders) {
+    let target = have.find((x) => x.id === f.id) ?? have.find((x) => x.name === f.name)
+    if (!target) {
+      await ops.folderCreate(f.id, f.name)
+      target = { id: f.id, name: f.name, boards: [] }
+      have.push(target)
+      created++
+    }
+    const inside = new Set(target.boards.map((b) => favoriteKey(b.url)))
+    for (const b of f.boards) {
+      const r = await resolve(b.url).catch(() => undefined)
+      if (!r || inside.has(favoriteKey(r.board.url))) continue
+      await ops.folderBoardAdd(target.id, { ...r.board, name: b.name || r.board.name })
+      inside.add(favoriteKey(r.board.url))
+      added++
+    }
+  }
+  return { folders: created, boards: added }
+}
+

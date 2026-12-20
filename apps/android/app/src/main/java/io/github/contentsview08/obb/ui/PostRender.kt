@@ -214,7 +214,8 @@ fun renderPosts(index: PostIndex, links: PostLinks, o: RenderOptions = RenderOpt
         val idNth = index.idNth[p.no]
         // 組み立ての入力がすべて前回と同じレスは、前の結果をそのまま使う
         if (reuse != null && oldPosts?.get(p.no) == p && reuse.index.info[p.no] === index.info[p.no] &&
-            (reuse.index.replyCount[p.no] ?: 0) == replies && (reuse.index.heatCount[p.no] ?: 0) == heat && (p.id?.let { reuse.index.idCount[it] } ?: 0) == idCount
+            (reuse.index.replyCount[p.no] ?: 0) == replies && (reuse.index.heatCount[p.no] ?: 0) == heat && (p.id?.let { reuse.index.idCount[it] } ?: 0) == idCount &&
+            reuse.index.idNth[p.no] == idNth
         ) {
             val old = reuse.rendered[p.no]
             if (old != null) { out[p.no] = old; continue }

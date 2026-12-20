@@ -928,7 +928,8 @@ function PostArticle(props: Props) {
     if (window.getSelection()?.toString().trim()) return
     const el = e.currentTarget
     // PC で「1 回押したときは何もしない」にしていれば、ツリーはダブルクリックの操作でだけ出す(スマホはいつも出す)
-    const clickTree = isMobile || handlers.clickTree !== false
+    // ダブルクリックがアンカーツリーでなければ、1 回押しで出す(どこからもツリーを出せなくならないように)
+    const clickTree = isMobile || handlers.clickTree !== false || handlers.doubleClick !== 'tree'
     /** 2 回目が来るまで少し待ち、来たら second、来なければツリー */
     const waitSecond = (second: () => void) => {
       if (tapTimer.current !== undefined) {

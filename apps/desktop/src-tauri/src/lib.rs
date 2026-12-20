@@ -49,11 +49,24 @@ pub(crate) fn portable_dir() -> Option<PathBuf> {
 
 /// 旧版の置き場(`io.github.<名前>.bbs-browser`)のうち、file が入っているもの。parent は今の置き場の親
 fn find_old_data_dir(parent: &Path, file: &str) -> Option<PathBuf> {
-    std::fs::read_dir(parent).ok()?.flatten().find_map(|e| {
-        let name = e.file_name();
-        let name = name.to_str()?;
-        (name.starts_with("io.github.") && name.ends_with(".bbs-browser") && e.path().join(file).is_file()).then(|| e.path())
-    })
+    // 当てはまる置き場が複数あるとき(前の名前の置き場が残っているなど)は、並びの順に頼らず決めて選ぶ:
+    // 今の名前(contentsview08)の置き場を先に、なければそのファイルがいちばん新しいもの(DB と背景画像で同じ決まりになる)
+    let mut found: Vec<(bool, std::time::SystemTime, PathBuf)> = std::fs::read_dir(parent)
+        .ok()?
+        .flatten()
+        .filter_map(|e| {
+            let name = e.file_name();
+            let name = name.to_str()?.to_string();
+            let path = e.path();
+            if !(name.starts_with("io.github.") && name.ends_with(".bbs-browser") && path.join(file).is_file()) {
+                return None;
+            }
+            let modified = std::fs::metadata(path.join(file)).and_then(|m| m.modified()).unwrap_or(std::time::UNIX_EPOCH);
+            Some((name.contains("contentsview08"), modified, path))
+        })
+        .collect();
+    found.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.cmp(&a.1)));
+    found.into_iter().next().map(|(_, _, p)| p)
 }
 
 /// 旧 identifier の置き場に DB があり新しい置き場になければ、フォルダごと写す。
@@ -911,6 +924,25 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn old_data_dir_prefers_current_name_then_newest() {
+        let base = std::env::temp_dir().join(format!("obb-old-dir-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        for name in ["io.github.yumekui8.bbs-browser", "io.github.other.bbs-browser"] {
+            std::fs::create_dir_all(base.join(name)).unwrap();
+            std::fs::write(base.join(name).join("x.db"), b"1").unwrap();
+        }
+        // 今の名前がなければ、新しいもの(後から書いた other)
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::fs::write(base.join("io.github.other.bbs-browser").join("x.db"), b"2").unwrap();
+        assert!(super::find_old_data_dir(&base, "x.db").unwrap().ends_with("io.github.other.bbs-browser"));
+        // 今の名前があれば、古くてもそれ
+        std::fs::create_dir_all(base.join("io.github.contentsview08.bbs-browser")).unwrap();
+        std::fs::write(base.join("io.github.contentsview08.bbs-browser").join("x.db"), b"3").unwrap();
+        assert!(super::find_old_data_dir(&base, "x.db").unwrap().ends_with("io.github.contentsview08.bbs-browser"));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
     use super::*;
 
     #[test]

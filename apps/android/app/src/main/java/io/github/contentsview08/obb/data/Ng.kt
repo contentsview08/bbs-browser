@@ -159,11 +159,11 @@ data class NgHits(val id: List<NgRule>, val name: List<NgRule>, val body: List<N
 fun splitNgHits(rules: List<NgRule>, value: String?): Pair<List<NgRule>, List<NgRule>> =
     rules.partition { !it.isRegex && it.pattern == value }
 
-/** あぼーんをまとめるときの扱い。RULE・AI は数えるもの、SKIP は何も描かないので数えずに飛ばす(間に挟まってもまとまりは切れない) */
-enum class NgRunKind { RULE, AI, SKIP }
+/** あぼーんをまとめるときの扱い。RULE は数えるもの、SKIP は何も描かないので数えずに飛ばす(間に挟まってもまとまりは切れない) */
+enum class NgRunKind { RULE, SKIP }
 
 /** 続けて並んだあぼーんのまとまり。nos は飛ばしたレスも含む */
-data class NgRun(val nos: List<Int>, val ai: Int, val rule: Int)
+data class NgRun(val nos: List<Int>, val rule: Int)
 
 /** runs: 先頭の番号 → まとまり。firstOf: レス番号 → 入っているまとまりの先頭の番号 */
 data class NgRuns(val runs: Map<Int, NgRun>, val firstOf: Map<Int, Int>) {
@@ -179,11 +179,9 @@ fun ngRuns(nos: List<Int>, unreadFrom: Int, kindOf: (Int) -> NgRunKind?): NgRuns
     val firstOf = HashMap<Int, Int>()
     var cur = ArrayList<Int>()
     fun close() {
-        val kinds = cur.map(kindOf)
-        val ai = kinds.count { it == NgRunKind.AI }
-        val rule = kinds.count { it == NgRunKind.RULE }
-        if (ai + rule >= 2) {
-            runs[cur[0]] = NgRun(cur, ai, rule)
+        val rule = cur.count { kindOf(it) == NgRunKind.RULE }
+        if (rule >= 2) {
+            runs[cur[0]] = NgRun(cur, rule)
             for (no in cur) firstOf[no] = cur[0]
         }
         cur = ArrayList()

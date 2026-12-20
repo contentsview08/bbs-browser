@@ -40,7 +40,6 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.filled.Block
-import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
@@ -146,9 +145,6 @@ private val TITLE_THREAD_NO = Regex("\\s*[\\[［][0-9]{6,12}[\\]］]\\s*$")
 @Composable
 fun ThreadScreen(vm: AppViewModel, page: Page.Thread, modifier: Modifier = Modifier) {
     val index = page.index
-    // AI NG: レス・条件・手の印が変わったときと、当たり具合が届いたときに判定し直す
-    val ai = io.github.contentsview08.obb.data.AiModel
-    LaunchedEffect(index, ai.version, ai.status, vm.prefs.aiNgEnabled, vm.prefs.aiNgRules, vm.prefs.aiNgOverrides) { vm.applyAiNg(page) }
     val context = LocalContext.current
     val view = androidx.compose.ui.platform.LocalView.current
     val density = LocalDensity.current
@@ -263,8 +259,8 @@ fun ThreadScreen(vm: AppViewModel, page: Page.Thread, modifier: Modifier = Modif
     // ツリー表示(見た目ごとの設定)。絞り込み・検索・実況モードの間は番号の順(設定はそのまま)
     val styleOpts = vm.prefs.styleOptions(vm.prefs.postStyle)
     val treeWanted = styleOpts.tree && vm.prefs.postStyle in io.github.contentsview08.obb.bbs.TREE_STYLES && filter == null && query.isBlank() && !page.scroll.liveOn
-    // アンカー先として、ないものとして扱うレス(NG・AI NG であぼーん)
-    val treeAborn = remember(page.ngNos, page.aiNg) { page.ngNos + page.aiNg.filterValues { it.rule.show != "mark" }.keys }
+    // アンカー先として、ないものとして扱うレス(NG であぼーん)
+    val treeAborn = page.ngNos
     // 組み立ては画面とは別のスレッドで。組み終わるまでは前の並びを出しておく(新着で組み直しても、行のキーで読んでいる位置が残る)
     var treeMemo by remember { mutableStateOf<Pair<List<Any>, List<io.github.contentsview08.obb.bbs.TreeLine>>?>(null) }
     // 新着(開いたときは既読より後、更新では届いた分)は木に入れず、後ろに新着のまとまりとして並べる(bbs/PostTree.kt)
@@ -296,18 +292,13 @@ fun ThreadScreen(vm: AppViewModel, page: Page.Thread, modifier: Modifier = Modif
     // 続けて並んだあぼーんのまとまり。絞り込み・検索の間はまとめない。薄く表示の NG は読めるのでまとめない。
     // ツリー表示では番号の順に並ばないのでまとめない
     val ngStyleNow = vm.prefs.ngMode
-    val ngGroups = remember(index, page.ngNos, page.aiNg, ngStyleNow, vm.prefs.groupNg, filter, query, page.unreadFrom, treeWanted) {
+    val ngGroups = remember(index, page.ngNos, ngStyleNow, vm.prefs.groupNg, filter, query, page.unreadFrom, treeWanted) {
         if (!vm.prefs.groupNg || filter != null || query.isNotBlank() || treeWanted) io.github.contentsview08.obb.data.NgRuns.NONE
         else io.github.contentsview08.obb.data.ngRuns(index.posts.map { it.no }, page.unreadFrom) { no ->
-            val ai = page.aiNg[no]
-            when {
-                no in page.ngNos -> when (ngStyleNow) {
-                    "aborn" -> io.github.contentsview08.obb.data.NgRunKind.RULE
-                    "hide" -> io.github.contentsview08.obb.data.NgRunKind.SKIP
-                    else -> null
-                }
-                ai?.rule?.show == "fold" -> io.github.contentsview08.obb.data.NgRunKind.AI
-                ai?.rule?.show == "hide" -> io.github.contentsview08.obb.data.NgRunKind.SKIP
+            if (no !in page.ngNos) null
+            else when (ngStyleNow) {
+                "aborn" -> io.github.contentsview08.obb.data.NgRunKind.RULE
+                "hide" -> io.github.contentsview08.obb.data.NgRunKind.SKIP
                 else -> null
             }
         }
@@ -585,20 +576,13 @@ fun ThreadScreen(vm: AppViewModel, page: Page.Thread, modifier: Modifier = Modif
                 ),
         ) {
             val ngStyle = vm.prefs.ngMode
-            val ai = page.aiNg[p.no]
-            if (ai != null && ai.rule.show != "mark" && p.no !in page.ngNos && p.no !in revealed) {
-                if (ai.rule.show == "fold") Row(Modifier.fillMaxWidth().clickable { revealed = revealed + p.no }.padding(start = 14.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${p.no}  あぼーん  ${ai.label}", Modifier.weight(1f), color = Palette.textMuted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    TextButton(onClick = { vm.markAi(p, ai.rule.id, if (ai.manual) null else false) }) { Text(if (ai.manual) "印を外す" else "当たらない", fontSize = 12.sp) }
-                }
-            } else if (p.no in page.ngNos && p.no !in revealed && ngStyle != "dim") {
+            if (p.no in page.ngNos && p.no !in revealed && ngStyle != "dim") {
                 if (ngStyle == "aborn") Text(
                     // 外の行の長押しは、この押せる行に指を取られて届かないので、ここでも受ける
                     "${p.no}  あぼーん", Modifier.fillMaxWidth().combinedClickable(onLongClick = { Haptics.longPress(view); postMenu = p }) { revealed = revealed + p.no }.padding(horizontal = 14.dp, vertical = 10.dp),
                     color = Palette.textMuted, fontSize = 13.sp,
                 )
             } else Column {
-                if (ai != null && ai.rule.show == "mark") Text(ai.label, Modifier.padding(start = 14.dp, top = 4.dp), color = Palette.markPurple, fontSize = 11.sp)
                 androidx.compose.runtime.CompositionLocalProvider(LocalHeaderHit provides hit) { WithoutBaseFont { page.rendered[p.no]?.let {
                 val continued = styleOpts.group && ((index.replyCount[p.no] ?: 0) == 0 || (style == "line" && p.no in own)) && (style == "discord" || style == "line") && prev != null && p.id != null && prev.id == p.id && it.replyTo == null && prev.no !in page.ngNos
                 if (p.no in page.ngNos && p.no !in revealed) Box(Modifier.graphicsLayer { alpha = 0.3f }) { PostItem(
@@ -1042,11 +1026,6 @@ fun ThreadScreen(vm: AppViewModel, page: Page.Thread, modifier: Modifier = Modif
                         (if (!hits?.name.isNullOrEmpty()) ngOffItems(hits!!.name, "名前", p.name) else nameNgItems(p)) +
                         ngOffItems(hits?.body.orEmpty(), "本文", null) +
                         wordNgItem(p)
-                } +
-                vm.aiRulesFor(page).map { r ->
-                    val on = page.aiNg[p.no]?.rule?.id == r.id
-                    if (on) MenuItem("AI NG「${r.name}」に当たらない(誤判定)", Icons.Filled.Psychology) { vm.markAi(p, r.id, if (page.aiNg[p.no]?.manual == true) null else false) }
-                    else MenuItem("AI NG「${r.name}」に当たる", Icons.Filled.Psychology) { vm.markAi(p, r.id, true) }
                 }) {}),
                 listOf(
                     MenuItem("ヘッダ含めてコピー", Icons.Filled.ContentCopy) {
@@ -1158,12 +1137,11 @@ private fun reportRead(ctl: ThreadScrollCtl, scroller: ThreadScroller, vm: AppVi
 
 @Composable
 private fun NgRunRow(run: io.github.contentsview08.obb.data.NgRun, open: Boolean, onToggle: () -> Unit) {
-    val parts = listOfNotNull(if (run.ai > 0) "AI NG ${run.ai}" else null, if (run.rule > 0) "NG ${run.rule}" else null).joinToString("・")
     Row(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(if (open) Icons.Filled.UnfoldLess else Icons.Filled.UnfoldMore, null, tint = Palette.textMuted, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
         Text(
-            "${run.nos.first()}〜${run.nos.last()}  あぼーん × ${run.ai + run.rule}($parts)" + if (open) " — まとめる" else "",
+            "${run.nos.first()}〜${run.nos.last()}  あぼーん × ${run.rule}(NG ${run.rule})" + if (open) " — まとめる" else "",
             color = Palette.textMuted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     }

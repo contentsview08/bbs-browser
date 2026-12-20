@@ -210,8 +210,6 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     // リンクをアプリの中で開く(Custom Tabs)
     implementation("androidx.browser:browser:1.8.0")
-    // AI NG の判定モデル(mDeBERTa-v3 の ONNX)を動かす
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
     // 同期の暗号(ChaCha20-Poly1305・HKDF・HMAC)。JVM の単体テストでも同じ実装が動き、使わないものは R8 が外す
     implementation("org.bouncycastle:bcprov-jdk18on:1.86")
     // 端末を足すコードの QR の読み書き。カメラは Camera2 を直に使い、CameraX を足さない

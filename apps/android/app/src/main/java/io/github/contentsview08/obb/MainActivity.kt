@@ -168,9 +168,13 @@ class MainActivity : ComponentActivity() {
                 }
             }
             LaunchedEffect(Unit) { io.github.contentsview08.obb.ui.Motion.read(this@MainActivity) }
+            // AI NG(2026-12-20 に取りやめ)の取ってあったモデルを消す。なければ何もしない
+            LaunchedEffect(Unit) {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching { java.io.File(filesDir, "ai").takeIf { it.exists() }?.deleteRecursively() }
+                }
+            }
             LaunchedEffect(p.fontFamily) { io.github.contentsview08.obb.data.Fonts.apply(this@MainActivity, p.fontFamily) }
-            // AI NG のモデルは、使う設定のときだけ動かす(取ってあれば通信しない)
-            LaunchedEffect(p.aiNgEnabled) { if (p.aiNgEnabled) io.github.contentsview08.obb.data.AiModel.start(this@MainActivity) else io.github.contentsview08.obb.data.AiModel.stop() }
             val key = if (p.followOsTheme) (if (systemDark) p.darkScheme else p.lightScheme) else p.scheme
             LaunchedEffect(key, p.customScheme) {
                 io.github.contentsview08.obb.ui.CustomSchemes.def = io.github.contentsview08.obb.ui.CustomDef.parse(p.customScheme)

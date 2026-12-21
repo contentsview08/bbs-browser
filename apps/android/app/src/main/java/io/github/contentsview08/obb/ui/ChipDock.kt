@@ -82,7 +82,7 @@ class DockSpec(
     val atBottom: Boolean = false,
     /**
      * 画面の見本の中身の隅に置く箱(浮かぶボタン。いくつでも入り、隅から中ほどへ縦に積む)。
-     * "topStart"・"topEnd" は左上・右上、"start"・"end" は左下・右下、"startUp"・"endUp" は左下・右下の 1 つ上
+     * "topStart"・"topEnd" は左上・右上、"start"・"end" は左下・右下。並びの 1 つ目が隅にいちばん近い(下の隅は 1 つ目がいちばん下)
      */
     val corner: String? = null,
 )
@@ -199,9 +199,12 @@ fun ChipDock(
             ChipFrame(item, placed = dock != null, plain = plainPlaced && dock != null, onClick = { menu = true }) { if (look != null) look(item, dock != null) else DefaultChipLook(item, placed = dock != null) }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 if (dock != null) {
-                    // 隅の箱は縦に積むので、隅の側・中ほどの側
-                    if (index > 0) DropdownMenuItem(text = { Text(if (dock.corner != null) "隅の側へ" else "左へ", fontSize = 14.sp) }, onClick = { menu = false; onMove(dock.key, index, index - 1) })
-                    if (index < dock.items.lastIndex) DropdownMenuItem(text = { Text(if (dock.corner != null) "中ほどへ" else "右へ", fontSize = 14.sp) }, onClick = { menu = false; onMove(dock.key, index, index + 1) })
+                    // 隅の箱は縦に積む。前(隅の側)は、上の隅なら上、下の隅なら下
+                    val topCorner = dock.corner?.startsWith("top") == true
+                    val toPrev = if (dock.corner == null) "左へ" else if (topCorner) "上へ" else "下へ"
+                    val toNext = if (dock.corner == null) "右へ" else if (topCorner) "下へ" else "上へ"
+                    if (index > 0) DropdownMenuItem(text = { Text(toPrev, fontSize = 14.sp) }, onClick = { menu = false; onMove(dock.key, index, index - 1) })
+                    if (index < dock.items.lastIndex) DropdownMenuItem(text = { Text(toNext, fontSize = 14.sp) }, onClick = { menu = false; onMove(dock.key, index, index + 1) })
                     for (other in docks) if (other.key != dock.key && allowIn(item, other.key)) {
                         DropdownMenuItem(text = { Text("${other.label}へ", fontSize = 14.sp) }, onClick = { menu = false; if (dock.items.size > dock.minItems) { onRemove(dock.key, index); onPlace(other.key, item.id, Int.MAX_VALUE) } })
                     }
@@ -337,7 +340,7 @@ fun ChipDock(
                     // 隅の箱の高さ(入っている数だけ伸びる)。左右で高い方に中身の高さを合わせる
                     fun cells(k: String) = cornerOf(k)?.let { maxOf(1, it.items.size) } ?: 0
                     fun sideHeight(side: String): androidx.compose.ui.unit.Dp {
-                        val keys = listOf("top" + side.replaceFirstChar { it.uppercase() }, side + "Up", side)
+                        val keys = listOf("top" + side.replaceFirstChar { it.uppercase() }, side)
                         val n = keys.count { cornerOf(it) != null }
                         return CORNER_CELL * keys.sumOf { cells(it) } + 8.dp * maxOf(0, n - 1) + 24.dp
                     }
@@ -353,11 +356,8 @@ fun ChipDock(
                             val s = if (start) "start" else "end"
                             // 上の隅(ヘッダーの下)
                             cornerOf(if (start) "topStart" else "topEnd")?.let { dk -> Box(Modifier.align(if (start) Alignment.TopStart else Alignment.TopEnd).padding(12.dp)) { CornerBox(dk) } }
-                            // 下の隅(フッターの上)と、その 1 つ上
-                            Column(Modifier.align(if (start) Alignment.BottomStart else Alignment.BottomEnd).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                cornerOf(s + "Up")?.let { CornerBox(it) }
-                                cornerOf(s)?.let { CornerBox(it) }
-                            }
+                            // 下の隅(フッターの上)
+                            cornerOf(s)?.let { dk -> Box(Modifier.align(if (start) Alignment.BottomStart else Alignment.BottomEnd).padding(12.dp)) { CornerBox(dk) } }
                         }
                     }
                     for (dk in docks.filter { it.atBottom && it.corner == null }) DockBox(dk)

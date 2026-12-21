@@ -69,12 +69,11 @@ import org.json.JSONObject
 enum class ToolbarBar(val key: String, val label: String) {
     HEADER("header", "ヘッダー"), FOOTER("footer", "フッター"),
     /**
-     * 画面の隅に浮かぶボタン(いくつでも入る。隅から画面の中ほどへ縦に積む)。上はヘッダーの下、下はフッターの上。
-     * 「1 つ上」は下の隅の積みの、もう 1 つ上に出る。鍵は前の版のまま(fabStart・fabEnd)。既定はスレ一覧の右下に「スレを立てる」、スレ表示の右下に「一番下へ」。
+     * 画面の隅に浮かぶボタン(いくつでも入る。隅から画面の中ほどへ縦に積む。下の隅は 1 つ目がいちばん下、上の隅は 1 つ目がいちばん上)。
+     * 上はヘッダーの下、下はフッターの上。鍵は前の版のまま(fabStart・fabEnd)。既定はスレ一覧の右下に「スレを立てる」、スレ表示の右下に「一番下へ」。
      * スレ表示の「先頭へ」「一番下へ」は、浮かぶボタンに置くと先頭・一番下にいないときだけ出る(帯ではいつも出る)
      */
     FAB_TOP_START("fabTopStart", "左上"), FAB_TOP_END("fabTopEnd", "右上"),
-    FAB_START_UP("fabStartUp", "左下の 1 つ上"), FAB_END_UP("fabEndUp", "右下の 1 つ上"),
     FAB_START("fabStart", "左下"), FAB_END("fabEnd", "右下");
 
     /** 浮かぶボタンの置き場 */
@@ -187,23 +186,24 @@ private val NEW_PART_DEFAULTS = mapOf("thread" to listOf(NewPart("bottom", Toolb
 /** 前にあった部品の鍵 → いまの鍵(少しの間あった「いちばん下へ」は「一番下へ」に) */
 private val RENAMED_PARTS = mapOf("thread" to mapOf("jumpBottom" to "bottom"))
 
+/** 少しの間あった「1 つ上」の置き場 → 下の隅。読むときに下の隅の後ろ(積みの上)に足す。保存はもうしない */
+private val OLD_FAB_KEYS = mapOf("fabStartUp" to ToolbarBar.FAB_START, "fabEndUp" to ToolbarBar.FAB_END)
+
 class ToolbarLayout(
     val header: List<String>, val footer: List<String>,
     val fabStart: List<String> = emptyList(), val fabEnd: List<String> = emptyList(),
     val fabTopStart: List<String> = emptyList(), val fabTopEnd: List<String> = emptyList(),
-    val fabStartUp: List<String> = emptyList(), val fabEndUp: List<String> = emptyList(),
 ) {
     fun of(bar: ToolbarBar) = when (bar) {
         ToolbarBar.HEADER -> header; ToolbarBar.FOOTER -> footer
         ToolbarBar.FAB_START -> fabStart; ToolbarBar.FAB_END -> fabEnd
         ToolbarBar.FAB_TOP_START -> fabTopStart; ToolbarBar.FAB_TOP_END -> fabTopEnd
-        ToolbarBar.FAB_START_UP -> fabStartUp; ToolbarBar.FAB_END_UP -> fabEndUp
     }
     fun with(bar: ToolbarBar, ids: List<String>) = map { b, l -> if (b == bar) ids else l }
     /** 置き場ごとに並びを変えた新しい並び */
     fun map(f: (ToolbarBar, List<String>) -> List<String>) = ToolbarLayout(
         f(ToolbarBar.HEADER, header), f(ToolbarBar.FOOTER, footer), f(ToolbarBar.FAB_START, fabStart), f(ToolbarBar.FAB_END, fabEnd),
-        f(ToolbarBar.FAB_TOP_START, fabTopStart), f(ToolbarBar.FAB_TOP_END, fabTopEnd), f(ToolbarBar.FAB_START_UP, fabStartUp), f(ToolbarBar.FAB_END_UP, fabEndUp),
+        f(ToolbarBar.FAB_TOP_START, fabTopStart), f(ToolbarBar.FAB_TOP_END, fabTopEnd),
     )
     /** どこかの置き場に入っている */
     fun placed(id: String) = ToolbarBar.entries.any { id in of(it) }
@@ -255,7 +255,7 @@ internal fun parseToolbarLayout(json: String, area: String, showRefreshFab: Bool
     val parts = toolbarPartsOf(area).associateBy { it.id }
     // 前の鍵はいまの鍵に読み替える。いまの鍵がもうどこかにあれば、前の鍵の方は捨てる(そちらの置き場を残す)
     val o2 = all.optJSONObject(area)
-    fun has(id: String) = o2 != null && ToolbarBar.entries.any { b -> o2.optJSONArray(b.key)?.let { arr -> (0 until arr.length()).any { arr.optString(it) == id } } == true }
+    fun has(id: String) = o2 != null && (ToolbarBar.entries.map { it.key } + OLD_FAB_KEYS.keys).any { k -> o2.optJSONArray(k)?.let { arr -> (0 until arr.length()).any { arr.optString(it) == id } } == true }
     val renamed = RENAMED_PARTS[area].orEmpty().mapValues { (_, to) -> if (has(to)) null else to }
     fun ids(a: JSONArray?): List<String>? = a?.let { arr -> List(arr.length()) { arr.optString(it).let { id -> if (id in renamed) renamed[id].orEmpty() else id } }.filter { it in parts } }
     if (all.optInt("v") == 2) {
@@ -264,12 +264,15 @@ internal fun parseToolbarLayout(json: String, area: String, showRefreshFab: Bool
         fun fab(k: String) = (ids(o.optJSONArray(k)) ?: emptyList()).filter { !it.startsWith("tab:") && parts[it]?.fills != true }.distinct()
         val header = ids(o.optJSONArray("header")) ?: emptyList()
         val footer = ids(o.optJSONArray("footer")) ?: emptyList()
-        var l = ToolbarLayout(header, footer, fab("fabStart"), fab("fabEnd"), fab("fabTopStart"), fab("fabTopEnd"), fab("fabStartUp"), fab("fabEndUp"))
+        var l = ToolbarLayout(header, footer, fab("fabStart"), fab("fabEnd"), fab("fabTopStart"), fab("fabTopEnd"))
+        // 前の「1 つ上」は、その下の隅の後ろ(積みの上)へ
+        for ((k, bar) in OLD_FAB_KEYS) l = l.with(bar, (l.of(bar) + fab(k)).distinct())
         // 同じ部品は 1 か所だけ(前にある置き場を残す)
         val seen = HashSet<String>()
         l = l.map { _, ids -> ids.filter { it == "spacer" || seen.add(it) } }
         // 前の版から上げた人: 右下をまだ決めていなければ既定。もうほかに置いていれば足さない(同じ部品が 2 つの箱に入らないように)
-        if (!o.has("fabEnd")) l = l.with(ToolbarBar.FAB_END, defaultFabEnd(area).filter { !l.placed(it) })
+        // (前の「1 つ上」から移したものがあれば、その後ろに)
+        if (!o.has("fabEnd")) l = l.with(ToolbarBar.FAB_END, l.fabEnd + defaultFabEnd(area).filter { !l.placed(it) })
         // 後の版で既定の置き場に入れるようにした部品: 保存したときに印がなく(known にない)、どこにもなければ既定の置き場へ。
         // 外したあとは保存で印が known に入るので戻さない
         val known = o.optJSONArray("known")?.let { arr -> List(arr.length()) { arr.optString(it) }.toSet() } ?: emptySet()
@@ -394,9 +397,9 @@ fun FabButton(def: ToolbarPartDef, onClick: () -> Unit) {
 }
 
 /**
- * 画面の隅に浮かぶボタン(設定 → ボタンの配置 の左上・右上・左下・右下・その 1 つ上)。親の Box の中に置く。
+ * 画面の隅に浮かぶボタン(設定 → ボタンの配置 の左上・右上・左下・右下)。親の Box の中に置く。
  * 上の隅はヘッダーの下(top)、下の隅はフッターの上(bottom)。どちらも帯が隠れれば一緒に動く。
- * 1 つの置き場に入れた部品は、隅から画面の中ほどへ縦に積む。「1 つ上」は下の隅の積みのさらに上
+ * 1 つの置き場に入れた部品は、隅から画面の中ほどへ縦に積む
  */
 @Composable
 fun BoxScope.FabSlots(
@@ -413,17 +416,16 @@ fun BoxScope.FabSlots(
     shown: (String) -> Boolean = { true },
     run: (String) -> Unit,
 ) {
-    val step = FAB_SIZE + FAB_GAP
     @Composable
-    fun stack(bar: ToolbarBar, start: Boolean, atTop: Boolean, lift: Int = 0) {
+    fun stack(bar: ToolbarBar, start: Boolean, atTop: Boolean) {
         val defs = layout.of(bar).mapNotNull { toolbarPart(area, it) }.filter { !it.fills && !it.tab }
         if (defs.isEmpty()) return
         val side = Modifier.padding(start = if (start) startPad else 0.dp, end = if (start) 0.dp else endPad)
         val place = if (atTop) Modifier.align(if (start) Alignment.TopStart else Alignment.TopEnd).barPadding(top = { top() + FAB_GAP.toPx() }).then(side)
-        else Modifier.align(if (start) Alignment.BottomStart else Alignment.BottomEnd).barPadding(bottom = { bottom() + lift * step.toPx() }).then(side)
+        else Modifier.align(if (start) Alignment.BottomStart else Alignment.BottomEnd).barPadding(bottom = { bottom() }).then(side)
             .graphicsLayer {
                 val f = bottomSink()
-                if (f > 0f) { translationY = f * (bottom() + lift * step.toPx() + size.height + 40.dp.toPx()); alpha = 1f - f }
+                if (f > 0f) { translationY = f * (bottom() + size.height + 40.dp.toPx()); alpha = 1f - f }
             }
         Column(place, verticalArrangement = Arrangement.spacedBy(FAB_GAP)) {
             // 隅の側から中ほどへ積む(下の隅は下から上へ)。出ていない部品の所は空けておく(ほかのボタンが動かないように)
@@ -436,7 +438,4 @@ fun BoxScope.FabSlots(
     stack(ToolbarBar.FAB_TOP_END, start = false, atTop = true)
     stack(ToolbarBar.FAB_START, start = true, atTop = false)
     stack(ToolbarBar.FAB_END, start = false, atTop = false)
-    // 1 つ上: 下の隅に入れた数だけ上げる(空でも 1 つ分。出たり消えたりする部品があっても動かない)
-    stack(ToolbarBar.FAB_START_UP, start = true, atTop = false, lift = maxOf(1, layout.fabStart.size))
-    stack(ToolbarBar.FAB_END_UP, start = false, atTop = false, lift = maxOf(1, layout.fabEnd.size))
 }

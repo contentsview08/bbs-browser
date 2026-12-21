@@ -119,7 +119,7 @@ fun ToolbarAreaPage(vm: AppViewModel, area: String) {
                 DockSpec("header", "ヘッダー", layout.header.mapNotNull(::item), fixedLeading = if (area == "list") "≡  板の名前" else "≡  スレタイ"),
                 DockSpec("footer", "フッター", layout.footer.mapNotNull(::item), emptyHint = "ここに入れる", atBottom = true),
             ) + FAB_BARS.map { b ->
-                // 隅に浮かぶボタン(左上・右上・左下・右下・その 1 つ上)。既定は右下に、スレ一覧は「スレを立てる」、スレ表示は「いちばん下へ」
+                // 隅に浮かぶボタン(左上・右上・左下・右下。隅から縦に積み、見本も画面と同じ向きに並ぶ)。既定は右下に、スレ一覧は「スレを立てる」、スレ表示は「いちばん下へ」
                 DockSpec(b.key, b.label, layout.of(b).mapNotNull(::item), corner = b.key.removePrefix("fab").replaceFirstChar { it.lowercase() })
             },
             screenMock = if (area == "list") "ここにスレが並びます" else "ここにレスが並びます",

@@ -173,6 +173,7 @@ const OBJECT_VALUE_SAMPLES: Partial<Record<keyof AppSettings, unknown>> = {
 const ENUM_VALUES: Partial<Record<keyof AppSettings, readonly string[]>> = {
   threadSort: ['subject', 'momentum', 'newest', 'count'],
   postClick: ['tree', 'none'],
+  floatingButtonShape: ['circle', 'rounded'],
 }
 
 /**

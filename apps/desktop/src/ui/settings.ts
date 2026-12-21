@@ -611,6 +611,8 @@ export interface AppSettings {
   /** ボタンの並び(画面ごとの操作 id の順。並べ替えたときだけ持つ)。スマホは PC と別 */
   barOrder: BarOrder
   mobileBarOrder: BarOrder
+  /** スレ表示に浮かせるボタン(四隅)の形。丸か角の丸い四角(PC。スマホはいつも角の丸い四角) */
+  floatingButtonShape: 'circle' | 'rounded'
   /** 設定画面で、高度な設定も見せる(オフなら、よく使う項目だけ) */
   showAdvanced: boolean
   /** 差し色(ACCENTS のキー)。空ならテーマの色 */
@@ -867,6 +869,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   mobileBarLayout: {},
   barOrder: {},
   mobileBarOrder: {},
+  floatingButtonShape: 'circle',
   showAdvanced: false,
   accent: '',
   reduceMotion: false,

@@ -34,7 +34,8 @@ import { postWebUrl, shareItems } from '../utils/share'
 import MediaGallery, { collectMedia } from './MediaGallery'
 import type { PostAccountOption } from './PostAccountMenu'
 import { ActionButtons, MOBILE_HEAD_BTN, MOBILE_HEAD_ICON, MoreMenu, useBarContextMenu, type BarAction } from './ActionBar'
-import { inBar, mobileMenuActions, orderBy, resolvePlacements } from '../utils/toolbar'
+import { inBar, mobileMenuActions, moreMenuActions, orderBy, resolvePlacements } from '../utils/toolbar'
+import { FAB_CAPSULE_H, FAB_GAP, FloatingButtons, fabSize } from './FloatingButtons'
 import ActionSheet, { type SheetItem } from './ActionSheet'
 import { onWifi } from '../utils/network'
 import { StyleDialog, type StyleTab } from './StyleMenu'
@@ -1412,6 +1413,8 @@ export default function ThreadView(props: Props) {
     ...(props.onBackToList ? [{ id: 'back', label: '一覧に戻る', icon: 'arrow_back', onClick: props.onBackToList }] : []),
     { id: 'top', label: '先頭へ', icon: 'vertical_align_top', onClick: () => jumpToTop() },
     { id: 'bottom', label: '一番下へ', icon: 'vertical_align_bottom', onClick: () => jumpToBottom() },
+    // 浮かせるボタンに置いたときは、一番下にいないときだけ出す(帯・︙ に置いたときはいつも出す)
+    { id: 'jumpBottom', label: 'いちばん下へ', icon: 'keyboard_double_arrow_down', onClick: () => jumpToBottom() },
     ...(props.onSubmitPost ? [{ id: 'reply', label: '書き込む', icon: 'edit', onClick: () => openReply() }] : []),
     ...(props.onOpenDrawer ? [{ id: 'drawer', label: 'メニュー', icon: 'menu', onClick: props.onOpenDrawer }] : []),
     { id: 'search', label: 'レス検索', icon: 'search', active: searchActive || !!query, onClick: () => setSearchActive((v) => !v) },
@@ -1524,7 +1527,9 @@ export default function ThreadView(props: Props) {
   const barOrder = (isMobile ? settings.mobileBarOrder : settings.barOrder).thread
   // その画面(PC かスマホか)で使わない操作は、︙ の中にも出さない
   const barActions = orderBy(allBarActions.filter((a) => placements[a.id] !== undefined), barOrder)
-  const headerMenu = useBarContextMenu('thread', barActions)
+  // ︙ と右クリックのメニュー(いちばん下へは、︙ の中に置いたときだけ)
+  const menuActions = moreMenuActions('thread', barActions, placements)
+  const headerMenu = useBarContextMenu('thread', menuActions)
   const refreshFab = isMobile && settings.showRefreshFab
   // スマホで書き込める掲示板は、フッターに入力欄を置くので、いつもフッターがある
   const hasFooter = barActions.some((a) => inBar(placements[a.id], 'footer')) || (isMobile && !!props.onSubmitPost)
@@ -1555,6 +1560,20 @@ export default function ThreadView(props: Props) {
     observer.observe(el)
     return () => observer.disconnect()
   }, [hasFooter])
+
+  // ── 浮かせるボタン ──
+  /** いちばん下へは、浮かせたときだけ、一番下にいるあいだ隠す */
+  const fabHidden = useCallback((a: BarAction) => a.id === 'jumpBottom' && !showJump, [showJump])
+  // 右はミニマップを出しているときはその左。上はスクロールの中のヘッダーの下、下はフッターの上(--footer-offset)
+  const fabMargin = isMobile ? 8 : 20
+  const fabInset = {
+    top: (headerInScroll ? headerHeight : 0) + fabMargin,
+    left: fabMargin,
+    right: isMobile ? (settings.showMinimap ? 45 : 8) : settings.showMinimap ? 44 : 20,
+    bottom: `calc(var(--footer-offset, 0px) + ${fabMargin}px)`,
+  }
+  const bottomCapsuleShown = !isMobile && barActions.some((a) => placements[a.id] === 'fabBottomCenter' && !fabHidden(a))
+  const topRightFabs = barActions.filter((a) => placements[a.id] === 'fabTopRight').length
 
   /** Esc を 2 回押して、選んでいるレスの印を隠しているか(選んでいる場所は残す) */
   const [cursorHidden, setCursorHidden] = useState(false)
@@ -2346,7 +2365,7 @@ export default function ThreadView(props: Props) {
               </span>
             )}
             <ActionButtons actions={barActions} placements={placements} where="header" btnClass={isMobile ? MOBILE_HEAD_BTN : ICON_BTN} iconClass={isMobile ? MOBILE_HEAD_ICON : 'text-xl'} />
-            <MoreMenu area="thread" actions={isMobile ? mobileMenuActions('thread', barActions, placements, barOrder) : barActions} btnClass={isMobile ? MOBILE_HEAD_BTN : ICON_BTN} iconClass={isMobile ? MOBILE_HEAD_ICON : 'text-xl'} />
+            <MoreMenu area="thread" actions={isMobile ? mobileMenuActions('thread', barActions, placements, barOrder) : menuActions} btnClass={isMobile ? MOBILE_HEAD_BTN : ICON_BTN} iconClass={isMobile ? MOBILE_HEAD_ICON : 'text-xl'} />
           </div>
           {headerMenu.menu}
         </header>
@@ -2549,23 +2568,15 @@ export default function ThreadView(props: Props) {
       <div className={`flex-1 min-h-0 min-w-0 flex ${replyLayout === 'right' ? 'flex-row' : 'flex-col'}`}>
       <div className="relative flex-1 min-h-0 min-w-0 flex flex-col">
       <div ref={viewRef} className="relative flex-1 min-h-0 min-w-0 flex overflow-hidden">
-      <button
-        type="button"
-        onClick={() => jumpToBottom()}
-        title="いちばん下へ"
-        className={`absolute z-20 ${isMobile ? 'w-10 h-10 min-w-[40px] min-h-[40px] rounded-xl' : 'w-11 h-11 rounded-full'} flex items-center justify-center bg-c-surface border border-c-border shadow-lg text-c-text-body hover:text-c-accent hover:border-c-accent transition-all duration-200 ${
-          showJump ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3 pointer-events-none'
-        }`}
-        // ミニマップを出しているときは、その左に置く。スマホでフッターが出ているときは、その上に置く
-        // スマホは右下の角に寄せる(ミニマップは本文に重ねてあるので、その左に)
-        style={
-          isMobile
-            ? { right: settings.showMinimap ? 45 : 8, bottom: 'calc(var(--footer-offset, 0px) + 8px)' }
-            : { right: settings.showMinimap ? 44 : 20, bottom: 'calc(var(--footer-offset, 0px) + 20px)' }
-        }
-      >
-        <span className={`material-symbols-outlined ${isMobile ? 'text-[22px]' : 'text-2xl'}`}>keyboard_double_arrow_down</span>
-      </button>
+      {/* 浮かせるボタン(ボタンの配置で四隅・上下の真ん中に置いた操作)。いちばん下へも、既定でここ(右下)に出る */}
+      <FloatingButtons
+        actions={barActions}
+        placements={placements}
+        hidden={fabHidden}
+        shape={settings.floatingButtonShape}
+        mobile={isMobile}
+        inset={fabInset}
+      />
       {/* 新着が届いたのに画面の外(下・絞り込みで隠れている)にあるとき、下から少しのあいだ出す札。押すと新着の頭へ */}
       {newToast && (
         <button
@@ -2573,7 +2584,8 @@ export default function ThreadView(props: Props) {
           type="button"
           onClick={jumpToNew}
           className="absolute left-1/2 z-20 flex items-center gap-1.5 px-4 py-2 rounded-full shadow-md text-sm font-bold badge-in hover:brightness-110"
-          style={{ background: 'var(--c-accent)', color: 'var(--c-accent-text)', bottom: 'calc(var(--footer-offset, 0px) + 20px)' }}
+          // 下中央のカプセルを出しているときは、その上に上げる
+          style={{ background: 'var(--c-accent)', color: 'var(--c-accent-text)', bottom: `calc(var(--footer-offset, 0px) + ${20 + (bottomCapsuleShown ? FAB_CAPSULE_H + FAB_GAP : 0)}px)` }}
           title="新着の頭へ飛ぶ"
         >
           <span className="material-symbols-outlined text-lg leading-none">arrow_downward</span>
@@ -2586,7 +2598,8 @@ export default function ThreadView(props: Props) {
           value={settings.liveScrollSpeed}
           onChange={(v) => props.onUpdateSetting?.('liveScrollSpeed', v)}
           onPreview={setLiveSpeedPreview}
-          style={{ top: (headerInScroll ? headerHeight : 0) + 8, right: isMobile ? (settings.showMinimap ? 45 : 8) : settings.showMinimap ? 44 : 20 }}
+          // 右上に浮かせたボタンがあれば、その下に
+          style={{ top: (headerInScroll ? headerHeight : 0) + 8 + topRightFabs * (fabSize(isMobile) + FAB_GAP), right: fabInset.right }}
         />
       )}
       <div

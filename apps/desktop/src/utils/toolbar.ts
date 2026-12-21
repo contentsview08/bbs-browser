@@ -2,18 +2,39 @@
 // どのボタンも、いつも右端の ︙ の中には出る。ヘッダーかフッターに置いたものだけ、帯にも並ぶ。
 // スマホでは画面の幅が狭いので、ヘッダーとフッターの両方を使う。置き場所は PC とは別に持ち、既定も別(mobile)。
 // スマホだけの操作(一覧に戻る・書き込む・引き出しを開くなど)もある(mobileOnly)
+// スレ表示では、本文の上に浮かせるボタン(四隅・上下の真ん中。fab…)にも置ける。いちばん下へ(jumpBottom)の既定は右下
 
-/** 置き場所。headerStart・footerStart は帯の左端(題の左)、header・footer は右端 */
-export type Placement = 'headerStart' | 'header' | 'footerStart' | 'footer' | 'menu'
+/** 浮かせるボタンの置き場所(スレ表示だけ)。四隅・四隅の下の 1 つ上・上下の真ん中(真ん中は PC だけ) */
+export type FabSlot = 'fabTopLeft' | 'fabTopCenter' | 'fabTopRight' | 'fabBottomLeftUp' | 'fabBottomRightUp' | 'fabBottomLeft' | 'fabBottomCenter' | 'fabBottomRight'
+/** 置き場所。headerStart・footerStart は帯の左端(題の左)、header・footer は右端。fab… は本文の上に浮かせるボタン */
+export type Placement = 'headerStart' | 'header' | 'footerStart' | 'footer' | 'menu' | FabSlot
+/** 浮かせるボタンの置き場所の名前。desktopOnly はスマホでは選べない(幅が狭く、真ん中は新着の札などと重なる) */
+export const FAB_SLOTS: { key: FabSlot; name: string; desktopOnly?: boolean }[] = [
+  { key: 'fabTopLeft', name: '左上' },
+  { key: 'fabTopCenter', name: '上中央', desktopOnly: true },
+  { key: 'fabTopRight', name: '右上' },
+  { key: 'fabBottomLeftUp', name: '左下の 1 つ上' },
+  { key: 'fabBottomRightUp', name: '右下の 1 つ上' },
+  { key: 'fabBottomLeft', name: '左下' },
+  { key: 'fabBottomCenter', name: '下中央', desktopOnly: true },
+  { key: 'fabBottomRight', name: '右下' },
+]
 export const PLACEMENTS: { key: Placement; name: string }[] = [
   { key: 'headerStart', name: 'ヘッダーの左' },
   { key: 'header', name: 'ヘッダーの右' },
   { key: 'footerStart', name: 'フッターの左' },
   { key: 'footer', name: 'フッターの右' },
+  ...FAB_SLOTS,
   { key: 'menu', name: '︙ の中だけ' },
 ]
 /** 帯(ヘッダーかフッター)に出ているか */
 export const inBar = (p: Placement, bar: 'header' | 'footer') => p === bar || p === `${bar}Start`
+/** 浮かせるボタンか */
+export const isFab = (p: Placement | undefined): p is FabSlot => !!p && p.startsWith('fab')
+/** その画面で使える浮かせるボタンの置き場所(スレ表示だけ。スマホは真ん中なし) */
+export function fabSlotsFor(area: BarArea, mobile: boolean): FabSlot[] {
+  return area === 'thread' ? FAB_SLOTS.filter((f) => !(mobile && f.desktopOnly)).map((f) => f.key) : []
+}
 
 export type BarArea = 'thread' | 'list'
 
@@ -29,6 +50,8 @@ export interface BarActionDef {
   mobileOnly?: boolean
   /** PC だけの操作(書き込み欄の位置など) */
   desktopOnly?: boolean
+  /** ︙ には、︙ の中だけに置いたときしか出さない(いちばん下へ: 浮かせて出す部品で、メニューの操作ではない) */
+  menuOnlyWhenPlaced?: boolean
 }
 
 /** スレ表示の操作(並べる順) */
@@ -54,6 +77,8 @@ const THREAD_ACTIONS: BarActionDef[] = [
   { id: 'style', name: '表示スタイル', icon: 'palette', placement: 'menu' },
   { id: 'fontSize', name: '文字の大きさ・余白', icon: 'format_size', placement: 'menu' },
   { id: 'refresh', name: '更新', icon: 'refresh', placement: 'header', mobile: 'footer' },
+  // 前は決め打ちで右下に出していたボタン。新しい id なので、配置を保存してある人にも既定(右下)が当たる
+  { id: 'jumpBottom', name: 'いちばん下へ(一番下にいないときだけ出る)', icon: 'keyboard_double_arrow_down', placement: 'fabBottomRight', menuOnlyWhenPlaced: true },
 ]
 
 /** スレ一覧の操作(並べる順) */
@@ -168,6 +193,18 @@ export function barActionsFor(area: BarArea, mobile: boolean): BarActionDef[] {
  */
 export function resolvePlacements(area: BarArea, saved: BarLayout | undefined, mobile = false): Record<string, Placement> {
   const out: Record<string, Placement> = {}
-  for (const a of barActionsFor(area, mobile)) out[a.id] = saved?.[area]?.[a.id] ?? (mobile ? (a.mobile ?? a.placement) : a.placement)
+  const fabs = fabSlotsFor(area, mobile)
+  // 置けない所(スレ一覧の浮かせるボタン・スマホの真ん中。読み込んだ設定などで入りうる)に保存してあれば、既定に戻す
+  const usable = (p: Placement | undefined) => p !== undefined && (!isFab(p) || fabs.includes(p))
+  for (const a of barActionsFor(area, mobile)) {
+    const s = saved?.[area]?.[a.id]
+    out[a.id] = usable(s) ? s! : mobile ? (a.mobile ?? a.placement) : a.placement
+  }
   return out
+}
+
+/** ︙ に出す操作(置き場所に関係なく全部。ただし menuOnlyWhenPlaced のものは ︙ の中に置いたときだけ) */
+export function moreMenuActions<T extends { id: string }>(area: BarArea, actions: T[], placements: Record<string, Placement>): T[] {
+  const only = new Set(BAR_ACTIONS[area].filter((a) => a.menuOnlyWhenPlaced).map((a) => a.id))
+  return actions.filter((a) => !only.has(a.id) || placements[a.id] === 'menu')
 }

@@ -62,6 +62,11 @@ export function ChipDock(props: {
    * screen: 上の帯(1 つ目の帯)・帯でない箱(タブ)・中身・下の帯(2 つ目の帯)を 1 枚の画面の枠に。card: レス・スレの札の右上に箱
    */
   mock?: { kind: 'screen' | 'card'; content: string }
+  /**
+   * 画面の見本の中身の上に置く箱(スレ表示の浮かせるボタン)。row は上(0)・下の 1 つ上(1)・下(2)、col は左(0)・真ん中(1)・右(2)。
+   * 見本(mock の screen)のときだけ描く
+   */
+  floats?: { key: string; row: 0 | 1 | 2; col: 0 | 1 | 2 }[]
 }) {
   const [drag, setDrag] = useState<Drag>()
   const [menu, setMenu] = useState<{ pos: MenuPos; items: MenuItem[] }>()
@@ -96,12 +101,14 @@ export function ChipDock(props: {
       return { dock, index: countLeftOf(dock, box) }
     }
     const inBar = new Set((props.bars ?? []).flatMap((b) => [b.left, b.right]))
+    // 箱の中に入っているものを先に(浮かせるボタンの箱は間が狭く、少しはみ出しても当たる範囲が隣と重なる)
+    for (const tol of [0, 12])
     for (const dock of props.docks) {
       if (inBar.has(dock.key) || (props.allowIn && !props.allowIn(d.item, dock.key))) continue
       const box = root.querySelector<HTMLElement>(`[data-dock="${dock.key}"]`)
       if (!box) continue
       const r = box.getBoundingClientRect()
-      if (d.x < r.left - 12 || d.x > r.right + 12 || d.y < r.top - 12 || d.y > r.bottom + 12) continue
+      if (d.x < r.left - tol || d.x > r.right + tol || d.y < r.top - tol || d.y > r.bottom + tol) continue
       let index = 0
       box.querySelectorAll<HTMLElement>('[data-dock-index]').forEach((el) => {
         const i = Number(el.dataset.dockIndex)
@@ -276,6 +283,9 @@ export function ChipDock(props: {
     )
   }
   const barDocks = new Set((props.bars ?? []).flatMap((b) => [b.left, b.right]))
+  const floatDocks = new Set((props.floats ?? []).map((f) => f.key))
+  /** 帯でも浮かせるボタンでもない箱(スレ一覧のタブ) */
+  const plainDocks = props.docks.filter((d) => !barDocks.has(d.key) && !floatDocks.has(d.key))
 
   const flat = !!props.mock
   const renderBar = (bar: NonNullable<typeof props.bars>[number]) => {
@@ -321,6 +331,52 @@ export function ChipDock(props: {
       </div>
     )
   }
+  /**
+   * 中身の上に浮かせるボタンの箱: 上の段(左上・上中央・右上)・中身の見本・下の 1 つ上の段・下の段を、実際の位置の通りに並べる。
+   * 真ん中の列の箱がなければ(スマホ)、左右の 2 列
+   */
+  const renderFloats = () => {
+    const floats = props.floats ?? []
+    const cols = floats.some((f) => f.col === 1) ? 3 : 2
+    const cell = (row: number, col: number) => {
+      const f = floats.find((x) => x.row === row && x.col === col)
+      const dock = f && props.docks.find((x) => x.key === f.key)
+      if (!dock) return <span key={`${row}:${col}`} />
+      const over = target?.dock.key === dock.key
+      return (
+        <div
+          key={dock.key}
+          data-dock={dock.key}
+          title={dock.label}
+          className={`flex flex-wrap items-center content-start gap-0.5 min-h-[3.25rem] min-w-0 p-1 rounded-lg border border-dashed transition-colors ${
+            col === 0 ? 'justify-start' : col === 2 ? 'justify-end' : 'justify-center'
+          } ${over ? 'border-c-accent border-solid bg-[var(--c-accent-wash)]' : 'border-c-border-strong'}`}
+        >
+          <span className={`w-full text-[10px] leading-tight text-c-text-muted px-0.5 ${col === 0 ? 'text-left' : col === 2 ? 'text-right' : 'text-center'}`}>{dock.label}</span>
+          {dockItems(dock)}
+        </div>
+      )
+    }
+    const row = (r: number) => (
+      <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+        {(cols === 3 ? [0, 1, 2] : [0, 2]).map((c) => cell(r, c))}
+      </div>
+    )
+    return (
+      <div className="flex flex-col gap-2 p-2">
+        {row(0)}
+        <div className="flex flex-col gap-2 px-2 py-2">
+          {[0.9, 0.6].map((w) => (
+            <span key={w} className="block h-2.5 rounded-full bg-c-surface2" style={{ width: `${w * 100}%` }} />
+          ))}
+          <span className="text-xs text-c-text-muted">{props.mock?.content}</span>
+          <span className="text-xs text-c-text-muted">点線の枠({cols === 3 ? '四隅・上下の真ん中' : '四隅'})に入れたボタンは、本文の上に浮かせて出ます</span>
+        </div>
+        {row(1)}
+        {row(2)}
+      </div>
+    )
+  }
   const mockLines = (
     <div className="flex flex-col gap-2 px-4 py-4">
       {[0.9, 0.6, 0.8].map((w) => (
@@ -336,8 +392,8 @@ export function ChipDock(props: {
         // 実際の画面の見本: 上の帯・タブ・中身・下の帯
         <div className="rounded-2xl border-2 border-c-border-strong overflow-hidden bg-c-base mb-2">
           {props.bars?.[0] && renderBar(props.bars[0])}
-          {props.docks.filter((d) => !barDocks.has(d.key)).map((d) => renderDock(d))}
-          {mockLines}
+          {plainDocks.map((d) => renderDock(d))}
+          {props.floats?.length ? renderFloats() : mockLines}
           {props.bars?.[1] && renderBar(props.bars[1])}
         </div>
       )}
@@ -375,7 +431,7 @@ export function ChipDock(props: {
           </div>
         )
       })}
-      {!props.mock && props.docks.filter((d) => !barDocks.has(d.key)).map((dock) => {
+      {!props.mock && plainDocks.map((dock) => {
         const over = target?.dock.key === dock.key
         return (
           <div key={dock.key}>

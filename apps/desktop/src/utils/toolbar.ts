@@ -2,7 +2,8 @@
 // どのボタンも、いつも右端の ︙ の中には出る。ヘッダーかフッターに置いたものだけ、帯にも並ぶ。
 // スマホでは画面の幅が狭いので、ヘッダーとフッターの両方を使う。置き場所は PC とは別に持ち、既定も別(mobile)。
 // スマホだけの操作(一覧に戻る・書き込む・引き出しを開くなど)もある(mobileOnly)
-// スレ表示では、本文の上に浮かせるボタン(四隅・上下の真ん中。fab…)にも置ける。いちばん下へ(jumpBottom)の既定は右下
+// スレ表示では、本文の上に浮かせるボタン(四隅・上下の真ん中。fab…)にも置ける。一番下へ(bottom)の既定は右下。
+// 先頭へ・一番下へは、浮かせたときだけ、もう先頭・一番下にいるあいだ隠す(fabShown)
 
 /** 浮かせるボタンの置き場所(スレ表示だけ)。四隅・四隅の下の 1 つ上・上下の真ん中(真ん中は PC だけ) */
 export type FabSlot = 'fabTopLeft' | 'fabTopCenter' | 'fabTopRight' | 'fabBottomLeftUp' | 'fabBottomRightUp' | 'fabBottomLeft' | 'fabBottomCenter' | 'fabBottomRight'
@@ -50,7 +51,7 @@ export interface BarActionDef {
   mobileOnly?: boolean
   /** PC だけの操作(書き込み欄の位置など) */
   desktopOnly?: boolean
-  /** ︙ には、︙ の中だけに置いたときしか出さない(いちばん下へ: 浮かせて出す部品で、メニューの操作ではない) */
+  /** PC の ︙ にも、︙ の中に置いたときしか出さない(先頭へ・一番下へ。浮かせたり帯に置いたりして使う操作) */
   menuOnlyWhenPlaced?: boolean
 }
 
@@ -63,8 +64,10 @@ const THREAD_ACTIONS: BarActionDef[] = [
   { id: 'findNext', name: '次スレを探す', icon: 'skip_next', placement: 'menu' },
   { id: 'gallery', name: '画像一覧', icon: 'photo_library', placement: 'menu' },
   { id: 'autoScroll', name: '実況モード', icon: 'live_tv', placement: 'menu' },
-  { id: 'top', name: '先頭へ', icon: 'vertical_align_top', placement: 'menu', mobileOnly: true },
-  { id: 'bottom', name: '一番下へ', icon: 'vertical_align_bottom', placement: 'menu', mobileOnly: true },
+  // 浮かせたときは、先頭・一番下にいないときだけ出す(帯・︙ に置いたときはいつも出す)
+  { id: 'top', name: '先頭へ', icon: 'vertical_align_top', placement: 'menu', menuOnlyWhenPlaced: true },
+  // 前は決め打ちで右下に出していたボタンを兼ねる。既定は右下(前の配置は migrateBarLayout で読み替える)
+  { id: 'bottom', name: '一番下へ', icon: 'vertical_align_bottom', placement: 'fabBottomRight', menuOnlyWhenPlaced: true },
   { id: 'reply', name: '書き込む', icon: 'edit', placement: 'menu', mobile: 'footer', mobileOnly: true },
   { id: 'replyToggle', name: '書き込み欄を出す・しまう', icon: 'keyboard_hide', placement: 'header', desktopOnly: true },
   { id: 'replyLayout', name: '書き込み欄の位置', icon: 'view_sidebar', placement: 'header', desktopOnly: true },
@@ -77,8 +80,6 @@ const THREAD_ACTIONS: BarActionDef[] = [
   { id: 'style', name: '表示スタイル', icon: 'palette', placement: 'menu' },
   { id: 'fontSize', name: '文字の大きさ・余白', icon: 'format_size', placement: 'menu' },
   { id: 'refresh', name: '更新', icon: 'refresh', placement: 'header', mobile: 'footer' },
-  // 前は決め打ちで右下に出していたボタン。新しい id なので、配置を保存してある人にも既定(右下)が当たる
-  { id: 'jumpBottom', name: 'いちばん下へ(一番下にいないときだけ出る)', icon: 'keyboard_double_arrow_down', placement: 'fabBottomRight', menuOnlyWhenPlaced: true },
 ]
 
 /** スレ一覧の操作(並べる順) */
@@ -207,4 +208,28 @@ export function resolvePlacements(area: BarArea, saved: BarLayout | undefined, m
 export function moreMenuActions<T extends { id: string }>(area: BarArea, actions: T[], placements: Record<string, Placement>): T[] {
   const only = new Set(BAR_ACTIONS[area].filter((a) => a.menuOnlyWhenPlaced).map((a) => a.id))
   return actions.filter((a) => !only.has(a.id) || placements[a.id] === 'menu')
+}
+
+/**
+ * 一番下へ(bottom)の既定を右下に浮かせるボタンへ改めたときの読み替え(起動のとき 1 度だけ。settings の barLayoutFabMigrated)。
+ * 帯(ヘッダー・フッター)に置いていた人はそのまま。︙ の中だけ(前の既定)に置いていた人は、保存を消して既定の右下にする。
+ * 試しの版の jumpBottom(決め打ちだった右下のボタンを部品にしたもの)は、今は bottom が兼ねるので消す
+ */
+export function migrateBarLayout(layout: BarLayout): BarLayout {
+  const out: BarLayout = {}
+  for (const [area, rec] of Object.entries(layout) as [BarArea, Record<string, Placement> | undefined][]) {
+    if (!rec) continue
+    const next = { ...rec }
+    delete next.jumpBottom
+    if (area === 'thread' && next.bottom === 'menu') delete next.bottom
+    out[area] = next
+  }
+  return out
+}
+
+/** 浮かせたボタンを、いま出すか(先頭へは先頭にいないとき、一番下へは一番下にいないときだけ。ほかはいつも) */
+export function fabShown(id: string, away: { top: boolean; bottom: boolean }): boolean {
+  if (id === 'top') return away.top
+  if (id === 'bottom') return away.bottom
+  return true
 }

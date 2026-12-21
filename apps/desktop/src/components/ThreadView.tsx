@@ -34,7 +34,7 @@ import { postWebUrl, shareItems } from '../utils/share'
 import MediaGallery, { collectMedia } from './MediaGallery'
 import type { PostAccountOption } from './PostAccountMenu'
 import { ActionButtons, MOBILE_HEAD_BTN, MOBILE_HEAD_ICON, MoreMenu, useBarContextMenu, type BarAction } from './ActionBar'
-import { inBar, mobileMenuActions, moreMenuActions, orderBy, resolvePlacements } from '../utils/toolbar'
+import { fabShown, inBar, mobileMenuActions, moreMenuActions, orderBy, resolvePlacements } from '../utils/toolbar'
 import { FAB_CAPSULE_H, FAB_GAP, FloatingButtons, fabSize } from './FloatingButtons'
 import ActionSheet, { type SheetItem } from './ActionSheet'
 import { onWifi } from '../utils/network'
@@ -1282,6 +1282,7 @@ export default function ThreadView(props: Props) {
     jumpToTop,
     page,
     showJump,
+    showJumpTop,
     flashNos,
     jumpFlash,
     pinCenter,
@@ -1413,8 +1414,6 @@ export default function ThreadView(props: Props) {
     ...(props.onBackToList ? [{ id: 'back', label: '一覧に戻る', icon: 'arrow_back', onClick: props.onBackToList }] : []),
     { id: 'top', label: '先頭へ', icon: 'vertical_align_top', onClick: () => jumpToTop() },
     { id: 'bottom', label: '一番下へ', icon: 'vertical_align_bottom', onClick: () => jumpToBottom() },
-    // 浮かせるボタンに置いたときは、一番下にいないときだけ出す(帯・︙ に置いたときはいつも出す)
-    { id: 'jumpBottom', label: 'いちばん下へ', icon: 'keyboard_double_arrow_down', onClick: () => jumpToBottom() },
     ...(props.onSubmitPost ? [{ id: 'reply', label: '書き込む', icon: 'edit', onClick: () => openReply() }] : []),
     ...(props.onOpenDrawer ? [{ id: 'drawer', label: 'メニュー', icon: 'menu', onClick: props.onOpenDrawer }] : []),
     { id: 'search', label: 'レス検索', icon: 'search', active: searchActive || !!query, onClick: () => setSearchActive((v) => !v) },
@@ -1527,7 +1526,7 @@ export default function ThreadView(props: Props) {
   const barOrder = (isMobile ? settings.mobileBarOrder : settings.barOrder).thread
   // その画面(PC かスマホか)で使わない操作は、︙ の中にも出さない
   const barActions = orderBy(allBarActions.filter((a) => placements[a.id] !== undefined), barOrder)
-  // ︙ と右クリックのメニュー(いちばん下へは、︙ の中に置いたときだけ)
+  // ︙ と右クリックのメニュー(先頭へ・一番下へは、︙ の中に置いたときだけ)
   const menuActions = moreMenuActions('thread', barActions, placements)
   const headerMenu = useBarContextMenu('thread', menuActions)
   const refreshFab = isMobile && settings.showRefreshFab
@@ -1562,8 +1561,8 @@ export default function ThreadView(props: Props) {
   }, [hasFooter])
 
   // ── 浮かせるボタン ──
-  /** いちばん下へは、浮かせたときだけ、一番下にいるあいだ隠す */
-  const fabHidden = useCallback((a: BarAction) => a.id === 'jumpBottom' && !showJump, [showJump])
+  /** 先頭へ・一番下へは、浮かせたときだけ、先頭・一番下にいるあいだ隠す */
+  const fabHidden = useCallback((a: BarAction) => !fabShown(a.id, { top: showJumpTop, bottom: showJump }), [showJump, showJumpTop])
   // 右はミニマップを出しているときはその左。上はスクロールの中のヘッダーの下、下はフッターの上(--footer-offset)
   const fabMargin = isMobile ? 8 : 20
   const fabInset = {
@@ -2568,7 +2567,7 @@ export default function ThreadView(props: Props) {
       <div className={`flex-1 min-h-0 min-w-0 flex ${replyLayout === 'right' ? 'flex-row' : 'flex-col'}`}>
       <div className="relative flex-1 min-h-0 min-w-0 flex flex-col">
       <div ref={viewRef} className="relative flex-1 min-h-0 min-w-0 flex overflow-hidden">
-      {/* 浮かせるボタン(ボタンの配置で四隅・上下の真ん中に置いた操作)。いちばん下へも、既定でここ(右下)に出る */}
+      {/* 浮かせるボタン(ボタンの配置で四隅・上下の真ん中に置いた操作)。一番下へも、既定でここ(右下)に出る */}
       <FloatingButtons
         actions={barActions}
         placements={placements}

@@ -33,6 +33,7 @@ const NOT_EXPORTED: readonly (keyof AppSettings)[] = [
   'tabGroups',
   'keywordBandsCollapsed',
   'keywordRulesMigrated',
+  'barLayoutFabMigrated',
   'lastBoardUrl',
   'backgroundImage',
   'notifySoundPath',

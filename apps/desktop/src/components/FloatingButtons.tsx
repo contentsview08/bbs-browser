@@ -15,7 +15,7 @@ export const FAB_CAPSULE_H = 46
 export function FloatingButtons(props: {
   actions: BarAction[]
   placements: Record<string, Placement>
-  /** いまは隠しておくか(いちばん下へは、一番下にいるときは隠す) */
+  /** いまは隠しておくか(先頭へ・一番下へは、先頭・一番下にいるときは隠す) */
   hidden: (a: BarAction) => boolean
   shape: 'circle' | 'rounded'
   mobile: boolean

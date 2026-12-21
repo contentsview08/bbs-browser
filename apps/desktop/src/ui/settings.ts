@@ -16,7 +16,7 @@ import { todayDateString, type NgRule } from '../utils/ng'
 import type { Keymap } from '../utils/keymap'
 import { clampLiveRefresh, clampLiveSpeed, LIVE_REFRESH_DEFAULT, LIVE_SPEED_DEFAULT } from '../utils/autoScroll'
 import { backgroundError } from '../utils/backgroundError'
-import type { BarLayout, BarOrder } from '../utils/toolbar'
+import { migrateBarLayout, type BarLayout, type BarOrder } from '../utils/toolbar'
 import { DEFAULT_UPLOAD_HOST, migrateUploadHost, type UploadHost } from '../host/uploader'
 import { broadcast, onBroadcast } from '../host/crossWindow'
 import { migrateLegacyKeywords, type KeywordRule } from '../utils/keywords'
@@ -613,6 +613,8 @@ export interface AppSettings {
   mobileBarOrder: BarOrder
   /** スレ表示に浮かせるボタン(四隅)の形。丸か角の丸い四角(PC。スマホはいつも角の丸い四角) */
   floatingButtonShape: 'circle' | 'rounded'
+  /** 一番下へ(bottom)の既定を右下に浮かせるボタンへ改めたときの、配置の読み替え(utils/toolbar.ts の migrateBarLayout)を済ませた(端末ごと) */
+  barLayoutFabMigrated: boolean
   /** 設定画面で、高度な設定も見せる(オフなら、よく使う項目だけ) */
   showAdvanced: boolean
   /** 差し色(ACCENTS のキー)。空ならテーマの色 */
@@ -870,6 +872,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   barOrder: {},
   mobileBarOrder: {},
   floatingButtonShape: 'circle',
+  barLayoutFabMigrated: false,
   showAdvanced: false,
   accent: '',
   reduceMotion: false,
@@ -1325,6 +1328,7 @@ export function useSettings(store: LogStore | undefined, opts: { font?: boolean 
       }
       setSettings((s) => {
         const next = { ...s, ...known, ...migrateOld(saved as Record<string, unknown>) }
+        const savedAny = saved as Record<string, unknown>
         // 前の形のキーワード(言葉の並び)を 1 度だけ keywordRules へ写す(写したあとに全部消しても、また写さないように印を残す)
         if (!next.keywordRulesMigrated) {
           if (next.keywordRules.length === 0) {
@@ -1337,8 +1341,17 @@ export function useSettings(store: LogStore | undefined, opts: { font?: boolean 
           next.keywordRulesMigrated = true
           void store.setSetting('keywordRulesMigrated', true)
         }
+        // 一番下へを右下に浮かせるのを既定にした。︙ の中だけ(前の既定)に置いていた人も右下へ、帯に置いていた人はそのまま(1 度だけ。あとで ︙ に戻せるように)
+        if (!next.barLayoutFabMigrated) {
+          for (const k of ['barLayout', 'mobileBarLayout'] as const) {
+            if (!(k in savedAny)) continue
+            next[k] = migrateBarLayout(next[k])
+            void store.setSetting(k, next[k])
+          }
+          next.barLayoutFabMigrated = true
+          void store.setSetting('barLayoutFabMigrated', true)
+        }
         // 自分の帯の側(ownStyle)は migrateOld で前の決め方から写す。保存しておかないと起動のたびに写し直し、あとで人気の側を変えたときに自分の帯まで動くので 1 度書く
-        const savedAny = saved as Record<string, unknown>
         if (!('ownStyle' in savedAny) || savedAny.ownStyle === 'auto') void store.setSetting('ownStyle', next.ownStyle)
         // 左のメニューの既定を改めた(未読・スレ検索を下に固定、URL を開くを隠す)。一度でも変えた人には、保存していない分を前の既定で書き留め、見え方を変えない
         if (SIDEBAR_LAYOUT_KEYS.some((k) => k in savedAny)) {

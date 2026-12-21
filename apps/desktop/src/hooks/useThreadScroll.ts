@@ -976,11 +976,14 @@ export function useThreadScroll(o: Options) {
 
   // ── 見張り ──
 
-  // 一番下へ飛ぶ丸いボタン。一番下から 1 画面ぶん以上離れているときだけ出す
+  // 浮かせた一番下へ・先頭へのボタン。一番下(先頭)から 1 画面ぶん以上離れているときだけ出す
   const [showJump, setShowJump] = useState(false)
+  const [showJumpTop, setShowJumpTop] = useState(false)
   const updateJump = useCallback(() => {
     const root = rootRef.current
-    if (root) setShowJump(root.scrollHeight - root.scrollTop - root.clientHeight > root.clientHeight)
+    if (!root) return
+    setShowJump(root.scrollHeight - root.scrollTop - root.clientHeight > root.clientHeight)
+    setShowJumpTop(root.scrollTop > root.clientHeight)
   }, [rootRef])
   useLayoutEffect(updateJump, [log.posts.length, updateJump])
 
@@ -1006,6 +1009,7 @@ export function useThreadScroll(o: Options) {
       const rest = root.scrollHeight - root.scrollTop - root.clientHeight
       atBottom.current = rest < BOTTOM_PX
       setShowJump(rest > root.clientHeight)
+      setShowJumpTop(root.scrollTop > root.clientHeight)
       // 自分で直した分のスクロールなら、基準はそのまま
       const ours = Math.abs(root.scrollTop - (anchor.current?.written ?? NaN)) < 1
       fixAnchor()
@@ -1094,6 +1098,7 @@ export function useThreadScroll(o: Options) {
     stepPost,
     page,
     showJump,
+    showJumpTop,
     flashNos,
     /** 飛んだ先として光らせるレス(番号と回数) */
     jumpFlash,

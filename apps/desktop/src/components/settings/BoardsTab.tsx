@@ -54,7 +54,7 @@ export function BoardsTab(
 
   return (
     <>
-      {part !== 'menus' && <Section title="板とフォルダ" note="お気に入りと、自分で作ったフォルダです。≡ をつかんでほかのフォルダへ動かすと移ります(Ctrl を押しながら離すと、元にも残して両方に入れます)。同じフォルダの中なら並べ替え。1 つの板をいくつのフォルダにも入れられます。フォルダの並び・左のメニューに出すか・下に固定するかは「ボタンの配置 → 左のメニューの項目」で決めます。下の欄は、板の URL を貼ってお気に入りに足します">
+      {part !== 'menus' && <Section title="板とフォルダ" note="≡ をつかんで並べ替え・移動(Ctrl を押しながらで両方に入れる)。下の欄は板の URL を貼って足します">
         <div className="mb-3">
           <BoardOrganizer {...props} metaOf={metaOf} setMeta={setMeta} />
         </div>
@@ -84,7 +84,7 @@ export function BoardsTab(
 
       {part !== 'menus' && (
         <>
-          <Section title="フォルダを作る" note="お気に入りのほかに、板をまとめるフォルダを作れます。1 つの板をいくつのフォルダにも入れられます。左のメニューでの並び・下に固定・出さないは「ボタンの配置 → 左のメニューの項目」で決めます">
+          <Section title="フォルダを作る" note="板をまとめるフォルダを作れます。並びは「ボタンの配置 → 左のメニューの項目」で">
             <form
               className="flex gap-2"
               onSubmit={(e) => {
@@ -104,7 +104,7 @@ export function BoardsTab(
         </>
       )}
 
-      {part !== 'favorites' && <Section title="BBS メニュー" note="掲示板の板一覧(bbsmenu.html か bbsmenu.json)です。hono-bbs は web の板の一覧の URL(https://〜/boards)を入れます。「板一覧を見る」から、お気に入りに登録する板を探せます">
+      {part !== 'favorites' && <Section title="BBS メニュー" note="板一覧(bbsmenu.html・bbsmenu.json)の URL。hono-bbs は https://〜/boards">
         <div className="divide-y divide-c-border border border-c-border rounded-[var(--card-radius)] mb-3">
           {props.sites.map((s) => (
             <div key={s.menuUrl}>

@@ -41,21 +41,21 @@ export function AboutTab({ settings: s, update }: Pick<SettingsProps, 'settings'
         </Section>
       )}
       <Section title="商標">
-        <p className="text-xs text-c-text-muted leading-relaxed">5ちゃんねる・エッヂ・ふたば・したらば・まちBBS、imgur・imgbb・catbox・imgbox は各サービスの商標で、OBB はどのサービスとも提携・承認の関係にありません。OBB は個人が作っている無料のアプリです。</p>
+        <p className="text-xs text-c-text-muted leading-relaxed">5ちゃんねる・エッヂ・ふたば・したらば・まちBBS、Pixhost・ただのうｐろだ・imgur・imgbb・catbox・imgbox は各サービスの商標で、OBB はどのサービスとも提携・承認の関係にありません。OBB は個人が作っている無料のアプリです。</p>
       </Section>
       <Section title="掲示板" note="要望や不具合は、運営要望板か GitHub の Issues へ">
         <OpenRow label="運営要望板を開く" value="red-edge.net" onOpen={() => void broadcast('open-in-app', OPERATION_BOARD_URL)} />
       </Section>
-      <Section title="ライセンス" note="このアプリに入っているオープンソースのソフトウェアと、そのライセンスを見られます">
+      <Section title="ライセンス" note="入っているオープンソースのソフトウェアとライセンス">
         <OpenRow label="使っているソフトウェア" onOpen={() => setLicensesOpen(true)} />
         {licensesOpen && <LicensesDialog onClose={() => setLicensesOpen(false)} />}
       </Section>
-      <Section desktopOnly title="データの保存場所" note={paths?.portable ? 'ZIP 版: 展開したフォルダの data に置きます。フォルダごと消せばまっさらになり、別の場所に展開すれば別のデータになります' : undefined}>
+      <Section desktopOnly title="データの保存場所" note={paths?.portable ? 'ZIP 版: 展開したフォルダの data に置きます' : undefined}>
         <p className="text-sm font-mono text-c-text-body break-all">{paths?.db ?? '%APPDATA%\\io.github.contentsview08.obb\\bbs-browser.db'}</p>
         <p className="text-xs text-c-text-muted mt-1">ログ・既読位置・設定はすべてこのファイルに入っています</p>
         <p className="text-sm font-mono text-c-text-body break-all mt-3">{paths?.backups ?? '%APPDATA%\\io.github.contentsview08.obb\\backups\\'}</p>
         <p className="text-xs text-c-text-muted mt-1">
-          DB の形が変わる版に上げたとき、上げる前の DB の写しを自動で置きます(新しいものから 3 つ)。困ったときは、設定 → バックアップ の「バックアップから戻す」で、ここのファイルを選んで戻せます
+          DB の形が変わる版に上げる前の写し(3 つまで)。「バックアップから戻す」で戻せます
         </p>
       </Section>
       <DisplayCheck />
@@ -104,7 +104,7 @@ function DisplayCheck() {
   const rootSize = typeof document !== 'undefined' ? getComputedStyle(document.documentElement).fontSize : '-'
   const fontLoaded = typeof document !== 'undefined' ? document.fonts.check('16px "Noto Sans JP Variable"') : false
   return (
-    <Section title="表示の確かめ" note="余白・文字・アイコンの大きさが崩れて見えるときに、どこがずれているかを調べるためのものです。開いた画面を撮って送ってください">
+    <Section title="表示の確かめ" note="表示が崩れて見えるときに、画面を撮って送ってください">
       {!open ? (
         <button type="button" className={BTN_PRIMARY} onClick={() => setOpen(true)}>
           表示の値を出す
@@ -202,15 +202,15 @@ function UpdateSection(props: { version?: string; selfUpdate?: boolean; autoUpda
   }
   const release = state.kind === 'found' || state.kind === 'latest' ? state.release : undefined
   return (
-    <Section title="更新" note={canInstall ? 'GitHub の最新のリリースと比べます。新しい版があれば、署名を確かめてから入れ替えて起動し直します' : 'GitHub の最新のリリースと比べます。新しい版があれば、ダウンロードのページを開けます'}>
+    <Section title="更新" note={canInstall ? '新しい版があれば、署名を確かめてから入れ替えます' : '新しい版があれば、ダウンロードのページを開けます'}>
       {props.selfUpdate === false ? (
-        <p className="mb-2 text-sm text-c-text-muted">この入れ方(ZIP 版・.deb)は自動で更新しません。新しい版があれば通知で知らせます</p>
+        <p className="mb-2 text-sm text-c-text-muted">この入れ方(ZIP 版・.deb)は自動で更新せず、通知で知らせます</p>
       ) : (
         <Toggle
           checked={props.autoUpdate}
           onChange={props.onAutoUpdate}
           label="自動で更新する"
-          note="起動時に新しい版があれば、入れ替えて起動し直します。オフのときは通知で知らせるだけです"
+          note="起動時に入れ替えます。オフなら通知で知らせるだけ"
         />
       )}
       <div className="flex flex-wrap items-center gap-2">

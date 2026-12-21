@@ -14,7 +14,7 @@ export function NotifyTab({ settings: s, update }: Pick<SettingsProps, 'settings
     <>
       <Section
         title="OS の通知"
-        note="オンにすると、お気に入りの新着・キーワードに合うスレ・自分への返信・新しい版の知らせを、アプリを見ていないときに OS の通知(Windows の通知・Android の通知の欄)にも出します。Windows では通知を押すとそのスレを開きます。アプリを完全に閉じている間は、新着を確かめられないので知らせません"
+        note="アプリを見ていないとき OS の通知にも出します(閉じている間は知らせません)"
       >
         <Toggle
           checked={s.osNotify}
@@ -27,7 +27,7 @@ export function NotifyTab({ settings: s, update }: Pick<SettingsProps, 'settings
         />
       </Section>
       {!isMobile && (
-        <Section title="通知音" note="知らせのときに鳴らします。自分の音(wav・mp3・ogg・flac・m4a)を選ぶと、アプリのフォルダにコピーして使います">
+        <Section title="通知音" note="知らせのときに鳴らします(自分の音はアプリのフォルダにコピーします)">
           <Toggle checked={s.notifySound} onChange={(v) => update('notifySound', v)} label="通知音を鳴らす" />
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <button
@@ -57,7 +57,7 @@ export function NotifyTab({ settings: s, update }: Pick<SettingsProps, 'settings
           <Toggle key={k.key} checked={s.notifyKinds[k.key] !== false} onChange={(v) => update('notifyKinds', { ...s.notifyKinds, [k.key]: v })} label={k.name} note={k.note} />
         ))}
       </Section>
-      <Section title="キーワードに合うスレが立ったら知らせる" note="お気に入り板のスレ一覧をこの間隔で見に行き、「スレ一覧 → キーワード」に合うスレが立っていたら知らせます">
+      <Section title="キーワードに合うスレが立ったら知らせる" note="お気に入り板をこの間隔で見に行き、キーワードに合うスレを知らせます">
         <NumberField value={s.keywordWatchMin} min={0} max={1440} unit="分ごと" zeroLabel="知らせない" presets={[0, 5, 10, 30, 60]} onChange={(v) => update('keywordWatchMin', v)} />
       </Section>
     </>

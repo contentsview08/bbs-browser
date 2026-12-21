@@ -168,7 +168,7 @@ export function ToolbarsTab({ settings: s, update, folders }: Pick<SettingsProps
   }
   return (
     <div>
-      <p className="text-xs text-c-text-muted mb-4">画面のヘッダー・フッターや操作バーに出すボタンと、その並びを決めます。変えたい画面を選んでください</p>
+      <p className="text-xs text-c-text-muted mb-4">ヘッダー・フッターや操作バーのボタンと並びを決めます</p>
       <div className="grid grid-cols-2 gap-3 mb-6">
         {shown.map((p) => (
           <button key={p.id} type="button" onClick={() => setScreen(p.id)} className="flex flex-col items-center gap-2 p-3 rounded-xl border border-c-border bg-c-surface hover:border-c-accent text-left">
@@ -180,7 +180,7 @@ export function ToolbarsTab({ settings: s, update, folders }: Pick<SettingsProps
       {!isMobile && (
         <Section
           title="左のメニューの項目"
-          note="サイドバーの項目(自分で作った板のフォルダも)の並びと、出す出さない。「下に固定」に入れた項目は通知・設定のすぐ上に置かれ、お気に入り板が増えても隠れません。通知と設定はいつも一番下です(スマホの左のメニューと同じ)"
+          note="サイドバーの項目の並びと出す出さない。「下に固定」は通知・設定のすぐ上に置きます"
         >
           {/* 「URL を開く」は PC では出さない(上に URL 欄の帯がある)ので、ここにも並べない */}
           <SidebarItemsEditor

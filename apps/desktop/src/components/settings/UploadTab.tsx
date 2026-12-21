@@ -32,7 +32,7 @@ function UploadHostDialog({ host, settings: s, update, onClose }: Pick<SettingsP
               <button type="button" className="text-c-link hover:underline" onClick={() => void openUrl('https://api.imgbb.com/')}>
                 imgbb でアカウントを作って API キーを発行し
               </button>
-              、ここに入れます。キーはこのパソコンの中に保存し、imgbb に送るときだけ使います。消すときは imgbb の削除ページを開きます(API にはありません)
+              、ここに入れます。キーはこのパソコンに保存し、imgbb に送るときだけ使います
             </p>
           </>
         )}
@@ -45,7 +45,7 @@ function UploadHostDialog({ host, settings: s, update, onClose }: Pick<SettingsP
               <button type="button" className="text-c-link hover:underline" onClick={() => void openUrl('https://tadaup.jp/api/')}>
                 ただのうｐろだの API の仕様ページ
               </button>
-              で配られている共通の鍵が変わったときに、新しい鍵をここに入れます
+              の共通の鍵が変わったときだけ入れます
             </p>
           </>
         )}
@@ -67,7 +67,7 @@ export function UploadTab({ settings: s, update }: Pick<SettingsProps, 'settings
     <>
       <Section
         title="上げ先"
-        note="書き込み欄の画像ボタン・貼り付け・ドラッグで画像を置き場に上げ、本文に URL を入れます。上げた画像は誰でも見られます。どの置き場も、そのサイトが公開している API だけで上げ、消します(API のない imgur は画面を開くだけ)。hono-bbs の板はいつもその掲示板の置き場に上げます。Pixhost・imgur・imgbb・ただのうｐろだ は各サービスの商標で、OBB はどのサービスとも提携・承認の関係にありません。"
+        note="画像を置き場に上げ、本文に URL を入れます。上げた画像は誰でも見られます"
       >
         <div className="divide-y divide-c-border border border-c-border rounded-[var(--card-radius)]">
           {UPLOAD_HOSTS.map((h) => {
@@ -103,13 +103,13 @@ export function UploadTab({ settings: s, update }: Pick<SettingsProps, 'settings
           })}
         </div>
         <ul className="mt-2 text-[11px] text-c-text-muted leading-relaxed list-disc pl-4 space-y-0.5">
-          <li>Pixhost に上げられない動画と 10MB を超える画像は、ただのうｐろだに上げます(上げたときに知らせます)</li>
-          <li>成人向けの画像は、上げる前の確かめで「成人向けの画像として上げる」を付けてください(Pixhost・ただのうｐろだ の決まりで分類します)</li>
-          <li>Pixhost に上げた画像は、アップロード履歴やサムネイルの右クリックから置き場ごと消せます。ただのうｐろだ と imgbb は削除ページを開いて消します(ただのうｐろだ は削除パスをコピーしてから開きます)</li>
-          <li>imgur は API の登録(Client-ID)が今はできないので、ブラウザでアップロードの画面を開くだけです。上げたら、出てきたリンクを本文に貼ってください</li>
+          <li>動画と 10MB を超える画像は、ただのうｐろだに上げます</li>
+          <li>成人向けの画像は、上げる前の確かめで「成人向け」を付けてください</li>
+          <li>Pixhost の画像は、アップロード履歴やサムネイルの右クリックから消せます</li>
+          <li>imgur はブラウザで上げる画面を開くだけです(リンクは本文に貼る)</li>
         </ul>
       </Section>
-      <Section advanced title="上げる前に" note="JPEG・PNG・WebP は描き直して、位置情報など(EXIF)をいつも取り除きます。HEIC・AVIF などは JPEG に描き直します。動画(MP4・MOV)は撮影場所だけを消します。GIF は描き直すとアニメが崩れるので、そのまま上げます">
+      <Section advanced title="上げる前に" note="位置情報など(EXIF)はいつも取り除きます(GIF はそのまま)">
         <div className="mt-3">
           <p className="text-sm text-c-text-body mb-1.5">大きい画像を縮めて上げる(長い辺)</p>
           <Choice
@@ -118,7 +118,7 @@ export function UploadTab({ settings: s, update }: Pick<SettingsProps, 'settings
             onChange={(v) => update('uploadMaxDimension', v)}
           />
           <p className="text-[10px] text-c-text-muted mt-1">
-            アップローダーの負担を減らすため、ほどほどの大きさにしてから上げます(JPEG・PNG・WebP)。まとめて貼られても 1 枚ずつ、一度に 10 枚まで上げます
+            JPEG・PNG・WebP を縮めてから上げます。一度に 10 枚まで
           </p>
         </div>
       </Section>

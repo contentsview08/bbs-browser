@@ -158,7 +158,7 @@ function SchemeStep({ settings: s, update }: { settings: AppSettings; update: Up
   }
   return (
     <>
-      <Lead>配色を選んでください。見本がその場で変わります。あとから「設定 → 表示」で、スキンも含めて変えられます</Lead>
+      <Lead>配色を選んでください。あとから「設定 → 表示」で変えられます</Lead>
       <div className="mb-4">
         <Toggle checked={s.followOsTheme} onChange={(v) => update('followOsTheme', v)} label="OS のダーク・ライトに合わせる" note="暗い配色と明るい配色を 1 つずつ選びます" />
       </div>
@@ -192,7 +192,7 @@ function StyleStep({ settings: s, update }: { settings: AppSettings; update: Upd
   const cur = effectivePostStyle(s)
   return (
     <>
-      <Lead>レスの見た目を選んでください。細かい設定は、あとから「設定 → 表示」と「設定 → レス表示」で</Lead>
+      <Lead>レスの見た目を選んでください。あとから「設定 → 表示」で変えられます</Lead>
       <div className="flex flex-col gap-2">
         {POST_STYLES.map((p) => (
           <ChoiceCard key={p.key} name={p.name} note={p.note} on={cur === p.key} onClick={() => update('postStyle', p.key)} />
@@ -206,7 +206,7 @@ function DetailStep({ settings: s, update }: { settings: AppSettings; update: Up
   const label = (t: string) => <p className="text-xs font-bold text-c-text-muted mt-3 mb-1.5">{t}</p>
   return (
     <>
-      <Lead>細かい表示です。名前・ID・日時の出し方、人気のレスと自分の書き込みの帯などを選んでください。あとからでも「設定 → レス表示」で変えられます</Lead>
+      <Lead>名前・ID・日時の出し方や、人気のレスの帯などを選んでください</Lead>
       <div className="flex flex-col gap-2">
         <Toggle checked={s.omitNoname} onChange={(v) => update('omitNoname', v)} label="名無しの名前を省く" />
         <Toggle checked={s.nameSubtle} onChange={(v) => update('nameSubtle', v)} label="名前欄を薄く" />
@@ -300,7 +300,7 @@ function LayoutStep({ settings: s, update }: { settings: AppSettings; update: Up
   }
   return (
     <>
-      <Lead>ヘッダー・フッターのボタンの置き方を選んでください。上の見本のヘッダーとフッターが変わります。1 つずつの並びは、あとから「設定 → ボタンの配置」で動かせます</Lead>
+      <Lead>ボタンの置き方を選んでください。あとから「設定 → ボタンの配置」で動かせます</Lead>
       <div className="flex flex-col gap-2">
         {LAYOUT_PRESETS.map((p) => (
           <ChoiceCard

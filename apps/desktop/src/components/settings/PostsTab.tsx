@@ -30,12 +30,12 @@ export function PostsTab({ settings: s, update }: Pick<SettingsProps, 'settings'
           onChange={(v) => update('openPosition', v)}
         />
         <div className="mt-3">
-          <Toggle checked={s.showNextCandidatesAtEnd} onChange={(v) => update('showNextCandidatesAtEnd', v)} label="次スレの候補" note="スレが終わったら一番下に出します。「次スレを探す」でも探せます" />
+          <Toggle checked={s.showNextCandidatesAtEnd} onChange={(v) => update('showNextCandidatesAtEnd', v)} label="次スレの候補" note="スレが終わったら一番下に出します" />
           <Toggle checked={s.showNextUnreadAtEnd} onChange={(v) => update('showNextUnreadAtEnd', v)} label="次の未読スレへのボタン" note="一番下に、いまのスレ一覧で次に未読のあるスレへ" />
         </div>
       </Section>
       <Section title="名前と ID" note="名前の省き方は、板ごとにも変えられます(掲示板ごとの設定)">
-        <Toggle checked={s.omitNoname} onChange={(v) => update('omitNoname', v)} label="名無しの名前を省く" note="そのスレで一番多い名前(3 割以上)と、板の既定の名前。後ろのトリップなどは残します" />
+        <Toggle checked={s.omitNoname} onChange={(v) => update('omitNoname', v)} label="名無しの名前を省く" note="そのスレで一番多い名前と、板の既定の名前" />
         <Toggle checked={s.nameSubtle} onChange={(v) => update('nameSubtle', v)} label="名前欄を薄く" note="日付や ID と同じ色・同じ大きさに" />
         <Toggle checked={s.watchoiShort} onChange={(v) => update('watchoiShort', v)} label="ワッチョイを短く" note="(ワッチョイ 1a2b-3c4d) → (1a2b-3c4d)" />
         <Toggle checked={s.idShort} onChange={(v) => update('idShort', v)} label="ID を短く" note="先頭の 6 文字だけ。数えるのと色は ID 全体で" />
@@ -60,9 +60,9 @@ export function PostsTab({ settings: s, update }: Pick<SettingsProps, 'settings'
             onChange={(v) => update('iconFromWatchoi', v === 'watchoi')}
           />
         </div>
-        <p className="text-[10px] text-c-text-muted mt-1">ワッチョイは週ごとなので、同じ人が同じアイコンで続きます(ID は日ごと)</p>
+        <p className="text-[10px] text-c-text-muted mt-1">ワッチョイは週ごと、ID は日ごとに変わります</p>
         <div className="mt-3">
-          <Toggle checked={s.highlightOp} onChange={(v) => update('highlightOp', v)} label="スレ主の印" note=">>1 と同じ ID のレスに「主」(ID のない板では付きません)" />
+          <Toggle checked={s.highlightOp} onChange={(v) => update('highlightOp', v)} label="スレ主の印" note=">>1 と同じ ID のレスに「主」" />
         </div>
       </Section>
       <Section title="日時" note="元の形は、日時にマウスを乗せると出ます">
@@ -101,10 +101,10 @@ export function PostsTab({ settings: s, update }: Pick<SettingsProps, 'settings'
         />
       </Section>
       <Section title="リンクと本文">
-        <Toggle checked={s.showLinkPreview} onChange={(v) => update('showLinkPreview', v)} label="リンクのカード" note="画像でも動画でもないリンクに、ページの題・説明・画像を本文の下に(見えたときに取りに行きます)" />
-        <Toggle checked={s.openLinksInApp} onChange={(v) => update('openLinksInApp', v)} label="リンクをアプリの中で開く" note="画像ビューアーのように、今の画面の上に重ねたパネルでページを開きます。オフ: OS のブラウザで開く" />
-        <Toggle checked={s.urlShorten} onChange={(v) => update('urlShorten', v)} label="URL を短く" note="https:// を外し、長いものは後ろを省きます。画像の URL は「画像」の札に(押すと元の URL)" />
-        <Toggle checked={s.tidyBlankLines} onChange={(v) => update('tidyBlankLines', v)} label="空行を整える" note="3 行以上続いた空行を 1 行に。本文の最後の空行は消します" />
+        <Toggle checked={s.showLinkPreview} onChange={(v) => update('showLinkPreview', v)} label="リンクのカード" note="ページの題と画像を、本文の下に小さく" />
+        <Toggle checked={s.openLinksInApp} onChange={(v) => update('openLinksInApp', v)} label="リンクをアプリの中で開く" note="オフ: OS のブラウザで開く" />
+        <Toggle checked={s.urlShorten} onChange={(v) => update('urlShorten', v)} label="URL を短く" note="https:// を外し、画像の URL は「画像」の札に" />
+        <Toggle checked={s.tidyBlankLines} onChange={(v) => update('tidyBlankLines', v)} label="空行を整える" note="3 行以上続いた空行を 1 行に" />
       </Section>
       <Section title="ミニマップ">
         <Toggle checked={s.showMinimap} onChange={(v) => update('showMinimap', v)} label="ミニマップ" note="右端に、人気レス・自分のレス・画像の位置と、未読の始まり" />
@@ -119,7 +119,7 @@ export function PostsTab({ settings: s, update }: Pick<SettingsProps, 'settings'
           onChange={(v) => update('anchorPopup', v)}
         />
       </Section>
-      <Section desktopOnly title="レスを 1 回押したとき" note="「何もしない」にすると、うっかり押してもアンカーツリーが出ません。ツリーはダブルクリックで出します(下の「ダブルクリックしたとき」がなしなら、アンカーツリーにします)">
+      <Section desktopOnly title="レスを 1 回押したとき" note="「何もしない」なら、ツリーはダブルクリックで出します">
         <Choice
           value={s.postClick}
           options={[
@@ -132,10 +132,10 @@ export function PostsTab({ settings: s, update }: Pick<SettingsProps, 'settings'
           }}
         />
       </Section>
-      <Section desktopOnly title="レスをダブルクリックしたとき" note="ダブルクリックに操作を割り当てると、1 回押したときのアンカーツリーは少し遅れて出ます(2 回目を待つため)">
+      <Section desktopOnly title="レスをダブルクリックしたとき" note="割り当てると、1 回押したときのツリーが少し遅れて出ます">
         <Choice value={s.postDoubleClick} options={POST_DOUBLE_CLICKS} onChange={(v) => update('postDoubleClick', v)} />
       </Section>
-      <Section title="文字の大きさ・余白" note="スレ表示の ︙ の「文字の大きさ・余白」でも、見ながら変えられます。基本の文字の大きさは「表示」にあります">
+      <Section title="文字の大きさ・余白" note="スレ表示の ︙ の「文字の大きさ・余白」でも変えられます">
         <PostFontSliders settings={s} update={update} />
       </Section>
       <Section title="画像とサムネイル" note="本文中の画像 URL(jpg・png・gif・webp)と動画を小さく出します">
@@ -152,7 +152,7 @@ export function PostsTab({ settings: s, update }: Pick<SettingsProps, 'settings'
           onChange={(v) => update('thumbLoad', v)}
         />
         <p className="text-xs text-c-text-muted mt-1">
-          読み込まないときは、サムネイルの枠だけを出します。押すと読み込み、もう一度押すと大きく見られます
+          読み込まないときは枠だけを出し、押すと読み込みます
         </p>
         <div className="mt-4">
         <ThumbSample kind="post" />
@@ -189,7 +189,7 @@ export function PostsTab({ settings: s, update }: Pick<SettingsProps, 'settings'
           checked={s.blurGross}
           onChange={(v) => update('blurGross', v)}
           label="グロ注意の画像をぼかす"
-          note="下の言葉を含む返信が付いたレス(画像を貼った本人がそう書いたレスも)の、サムネイルと画像一覧をぼかします。押せばいつもどおり開けます"
+          note="下の言葉を含むレスと、そのアンカー先の画像を、押すまでぼかします"
         />
         {s.blurGross && (
           <div className="pl-1 mt-1 mb-3">
@@ -198,10 +198,10 @@ export function PostsTab({ settings: s, update }: Pick<SettingsProps, 'settings'
           </div>
         )}
       </Section>
-      <Section desktopOnly title="画像ビューワーを閉じるボタン" note="画像ビューワーの上でこのボタンを押すと閉じます。Esc・背景のクリックでも閉じます">
+      <Section desktopOnly title="画像ビューワーを閉じるボタン" note="画像ビューワーの上でこのボタンを押すと閉じます">
         <Choice value={s.lightboxCloseClick} options={LIGHTBOX_CLOSE_CLICKS} onChange={(v) => update('lightboxCloseClick', v)} />
       </Section>
-      <Section advanced desktopOnly title="画像の保存先" note="画像ビューワーの保存ボタンで、このフォルダの下へ保存します。空のときはダウンロードフォルダです。フォルダとファイル名は、板・スレの名前や日付で分けられます">
+      <Section advanced desktopOnly title="画像の保存先" note="画像ビューワーの保存先(空ならダウンロード)。板・スレの名前や日付で分けられます">
         <div className="flex items-center gap-2">
           <TextSetting value={s.imageSaveDir} onChange={(v) => update('imageSaveDir', v)} placeholder="ダウンロードフォルダ" className="flex-1" />
           <button

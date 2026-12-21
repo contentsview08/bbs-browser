@@ -267,7 +267,7 @@ export function ListEditor(props: {
       )}
       {bulk !== undefined && (
         <ManagerDialog title={`${props.noun}をまとめて編集`} onClose={() => setBulk(undefined)} dirty={bulk !== items.join('\n')}>
-          <p className="text-xs text-c-text-muted mb-2">1 行に 1 つ。ほかのアプリから貼り付けたり、ここからコピーして写したりできます(空の行と、同じものは除きます)</p>
+          <p className="text-xs text-c-text-muted mb-2">1 行に 1 つ。貼り付け・コピーで写せます</p>
           <textarea value={bulk} onChange={(e) => setBulk(e.target.value)} rows={12} className={`${INPUT} w-full font-mono`} spellCheck={false} />
           <div className="mt-3 flex justify-end gap-2">
             <button type="button" className={BTN_SECONDARY} onClick={() => setBulk(undefined)}>

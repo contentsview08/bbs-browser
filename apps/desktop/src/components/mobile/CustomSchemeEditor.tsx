@@ -226,7 +226,7 @@ export default function CustomSchemeEditor(props: {
             ))}
           </div>
           <p className="mt-5 mb-1 text-xs font-bold text-c-accent tracking-wide">細かい色</p>
-          <p className="mb-2 text-[11px] text-c-text-muted">選んでいない色は、6 色から作った色(人気・印などは配色の決まりの色)です。選んだ色は「戻す」で元に戻せます{extraCount(def) > 0 ? `(${extraCount(def)} 色を選んでいます)` : ''}</p>
+          <p className="mb-2 text-[11px] text-c-text-muted">選んでいない色は 6 色から作ります。「戻す」で元に戻せます{extraCount(def) > 0 ? `(${extraCount(def)} 色を選んでいます)` : ''}</p>
           {[...new Set(EXTRA_COLORS.map((e) => e.group))].map((g) => (
             <div key={g} className="mb-3">
               <p className="px-0.5 pb-1 text-[11px] font-bold text-c-text-muted">{g}</p>
@@ -307,7 +307,7 @@ export default function CustomSchemeEditor(props: {
       </button>
       {moreOpen && (
         <>
-          <p className="px-4 pb-1 text-[12px] text-c-text-muted">選んでいない色は、6 色から作った色(人気・印などは配色の決まりの色)です。選んだ色は「戻す」で元に戻せます</p>
+          <p className="px-4 pb-1 text-[12px] text-c-text-muted">選んでいない色は 6 色から作ります。「戻す」で元に戻せます</p>
           {[...new Set(EXTRA_COLORS.map((e) => e.group))].map((g) => (
             <div key={g}>
               <p className="px-4 pt-2.5 pb-1 text-[12px] font-bold text-c-text-muted">{g}</p>

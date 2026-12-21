@@ -37,7 +37,7 @@ function MouseGestureSettings({ settings: s, update, favorites }: Pick<SettingsP
   return (
     <Section
       title="マウスジェスチャー"
-      note="Ctrl(または右ボタン)を押しながらマウスを少し動かすと、そこを中心に 8 方向の円盤が出ます。向けた区画の操作が、離したときに実行されます(中心に戻して離せば何もしません)。操作はキー操作と同じで、キーを受け取っている方に効きます"
+      note="Ctrl か右ボタンを押しながら動かすと円盤が出て、向けた操作を離したときに実行します"
     >
       <Toggle checked={s.mouseGestureEnabled} onChange={(v) => update('mouseGestureEnabled', v)} label="マウスジェスチャーを使う" />
       {s.mouseGestureEnabled && (
@@ -50,7 +50,7 @@ function MouseGestureSettings({ settings: s, update, favorites }: Pick<SettingsP
         checked={s.mouseGesturePie}
         onChange={(v) => update('mouseGesturePie', v)}
         label="円盤を画面に出す"
-        note="オフにしても、向きを決めて離せば操作は実行されます(円盤の形を覚えている人向け)"
+        note="オフでも、向きを決めて離せば実行します"
       />
       <div className="flex flex-wrap gap-6 items-start">
         <MouseGesturePie labels={labels} active={picked} onPick={setPicked} className="flex-shrink-0" />
@@ -160,7 +160,7 @@ export function KeysTab({ settings: s, update, favorites }: Pick<SettingsProps, 
     <>
       <Section
         title="キーの割り当て"
-        note="キーを受け取っている方(2 画面なら上に線が出ている方。既定では Ctrl+E で入れ替え)で効きます。入力欄の中では Ctrl・Alt 付きのキーと F キーだけ効きます(文字の編集と日本語入力のキー(Ctrl+A・Ctrl+Z・Ctrl+T・F6〜F10 など)と、変換中のキーは除く)。「+」を押してから、割り当てたいキーを押してください(Esc でやめる)"
+        note="「+」を押してから、割り当てたいキーを押します(Esc でやめる)。入力欄では Ctrl・Alt 付きと F キーだけ効きます"
       >
         {notice && (
           <p className="mb-3 px-3 py-2 text-xs rounded-lg border border-c-border bg-c-surface2 text-c-text-body flex items-center gap-2">

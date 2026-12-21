@@ -307,7 +307,7 @@ export function BoardMetaEditor({ board, meta, onChange }: { board: Board; meta:
             {meta.bgImage !== 'none' && <button type="button" className="text-c-text-muted hover:underline" onClick={() => onChange({ ...meta, bgImage: 'none' })}>この板では出さない</button>}
             {meta.bgImage && <button type="button" className="text-c-text-muted hover:underline" onClick={() => onChange({ ...meta, bgImage: undefined, bgAlpha: undefined, bgListAlpha: undefined, bgOnList: undefined })}>全体に合わせる</button>}
           </div>
-          <p className="text-[10px] text-c-text-muted mt-0.5">透け具合とスレ一覧に出すかは、その板を開いて 表示スタイル の「この板の背景画像」で</p>
+          <p className="text-[10px] text-c-text-muted mt-0.5">透け具合は、その板の 表示スタイル で</p>
         </div>
       </div>
     </div>

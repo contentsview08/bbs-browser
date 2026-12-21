@@ -26,13 +26,13 @@ export function ThreadsTab({ settings: s, update, onPruneLogs, favorites }: Pick
     <>
       <Section
         title="キーワード"
-        note="スレタイの言葉(正規表現も)や立てた人で、スレをスレ一覧の上に帯でまとめます。正規表現には別名を付けて帯に出せます。板ごとにもできます。帯を右クリックすると直せます。上に並んでいるキーワードほど先に出ます"
+        note="スレタイの言葉(正規表現も)や立てた人で、スレを一覧の上に帯でまとめます"
       >
         <Toggle
           checked={s.keywordBands}
           onChange={(v) => update('keywordBands', v)}
           label="キーワードに当たるスレを帯で上にまとめる"
-          note="切ると、ふだんの並びのまま出します。キーワードに当たるスレだけを見るには、タブに「キーワード」を出します"
+          note="切ると、ふだんの並びのまま出します(タブの「キーワード」で絞れます)"
         />
         {/* PC: 増えると設定の中では見にくいので、管理表は自分のウィンドウに出す(件数だけここに。NG と同じ) */}
         {canOpenToolWindow && !isMobile ? (
@@ -41,14 +41,14 @@ export function ThreadsTab({ settings: s, update, onPruneLogs, favorites }: Pick
           <KeywordManager rules={s.keywordRules} favorites={favorites.map((b) => ({ url: b.url, name: b.name }))} onChange={(v) => update('keywordRules', v)} />
         )}
       </Section>
-      <Section title="履歴の 1 ページの件数" note="閲覧履歴・未読・お気に入りのスレの一覧をページに分けて出します(板のスレ一覧は分けません)。絞り込み・検索はページをまたいで当たります">
+      <Section title="履歴の 1 ページの件数" note="閲覧履歴・未読・お気に入りのスレの一覧をページに分けます">
         <Choice
           value={s.listPageSize}
           options={[50, 100, 200, 500, 0].map((n) => ({ key: n, name: n === 0 ? 'すべて(分けない)' : `${n} スレ` }))}
           onChange={(v) => update('listPageSize', v)}
         />
       </Section>
-      <Section title="文字の大きさ・余白" note="スレ一覧の ︙ の「文字の大きさ・余白」でも、見ながら変えられます">
+      <Section title="文字の大きさ・余白" note="スレ一覧の ︙ の「文字の大きさ・余白」でも変えられます">
         <ListFontSliders settings={s} update={update} />
       </Section>
       <Section title="行の形">
@@ -78,7 +78,7 @@ export function ThreadsTab({ settings: s, update, onPruneLogs, favorites }: Pick
           checked={s.unreadFirst}
           onChange={(v) => update('unreadFirst', v)}
           label="未読を上に"
-          note="一度見たことがあり、新着レスのあるスレを今の並びのまま一覧の上にまとめます。見たことのないスレは入りません"
+          note="見たことがあり新着のあるスレを、一覧の上にまとめます"
         />
       </Section>
       <Section title="ログの削除">
@@ -86,12 +86,12 @@ export function ThreadsTab({ settings: s, update, onPruneLogs, favorites }: Pick
           checked={s.confirmDeleteLog}
           onChange={(v) => update('confirmDeleteLog', v)}
           label="ログを消す前に確かめる"
-          note="確かめる画面で「次回から表示しない」を選ぶとオフになります。ここで戻せます"
+          note="確かめる画面で「次回から表示しない」を選ぶとオフになります"
         />
       </Section>
       <Section
         title="閲覧履歴(ログ)を残す日数"
-        note="この日数より長く開いていないスレのログを、起動したときに消します。お気に入りのスレ・自分が書き込んだスレ・開いているタブは残します"
+        note="この日数より長く開いていないスレのログを起動時に消します。お気に入り・自分が書き込んだスレ・開いているタブは残します"
       >
         <NumberField
           value={s.logRetentionDays}
@@ -139,7 +139,7 @@ function MediaCacheSection() {
     mediaCacheUsage().then(setUsage, (e: unknown) => setError(e instanceof Error ? e.message : String(e)))
   }, [])
   return (
-    <Section title="画像のキャッシュ" note="一度読んだ画像を手元に置き、表示と保存で取り直しません。1 GB を超えると古いものから消します。動画は入りません">
+    <Section title="画像のキャッシュ" note="一度読んだ画像を手元に置きます。1 GB を超えると古いものから消えます">
       <p className="text-sm text-c-text-body tabular-nums">{usage ? `${formatBytes(usage.bytes)}(${usage.files} 枚)` : '数えています…'}</p>
       <button
         type="button"

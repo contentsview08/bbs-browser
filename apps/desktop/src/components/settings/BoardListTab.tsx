@@ -87,7 +87,7 @@ export function BoardListTab(props: {
         </button>
       </div>
       <SearchInput value={query} onValue={setQuery} placeholder="板の名前やカテゴリで絞り込む" wrapClassName="w-full mb-1" className={`${INPUT} w-full`} />
-      <p className="text-xs text-c-text-muted mb-2">☆ でお気に入りに登録・解除、板の名前を押すとその板を開きます</p>
+      <p className="text-xs text-c-text-muted mb-2">☆ でお気に入り、名前を押すとその板を開きます</p>
       {message && <p className="text-sm text-c-heat-very-hot mb-2">{message}</p>}
       <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar border border-c-border rounded-[var(--card-radius)]">
         {!boards && busy && <p className="px-3 py-2 text-sm text-c-text-muted">読み込み中…</p>}

@@ -18,7 +18,7 @@ export function GestureSettings({ settings: s, update }: Pick<SettingsProps, 'se
     const map = s.swipeGestures[key]
     const assigned = [...new Set(Object.values(map).filter(Boolean))]
     return (
-      <Section title={title} note="操作の行の ＋ を押して、実際になぞった形を割り当てます。左の端から右へなぞると、いつもメニュー(引き出し)が開きます">
+      <Section title={title} note="＋ を押して、なぞった形を割り当てます。左の端から右へなぞるとメニューが開きます">
         <div className="flex flex-col">
           {assigned.map((action) => (
             <div key={action} className="settings-row flex items-center gap-3 py-3">

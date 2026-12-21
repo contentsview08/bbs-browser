@@ -448,7 +448,7 @@ export function SkinDialog(props: Props & { onClose: () => void; onEditColors?: 
           <button type="button" className={BTN} disabled={!editName.trim()} onClick={() => saveEdited(editName)}>
             {name ? '別の名前で保存' : 'スキンとして保存'}
           </button>
-          {name && <span className="text-[11px] text-c-text-muted">入れたスキンを編集して保存すると、配る側が新しくしても自動では入れ替わらなくなります</span>}
+          {name && <span className="text-[11px] text-c-text-muted">編集して保存すると、自動では新しくならなくなります</span>}
         </div>
         {notice && <p className="mt-2 text-xs text-c-text-muted">{notice}</p>}
       </ManagerDialog>
@@ -458,7 +458,7 @@ export function SkinDialog(props: Props & { onClose: () => void; onEditColors?: 
   return (
     <ManagerDialog title="スキン" onClose={props.onClose} wide>
       <p className="text-xs text-c-text-muted mb-3">
-        配色は色だけ、スキンは配色とレスの見た目(と細かい表示・文字と余白)をまとめたものです。押すとその場で切り替わります。札の ⋯ から、編集・消す
+        配色は色だけ、スキンはレスの見た目なども含みます。札の ⋯ から編集・消す
       </p>
       {s.followOsTheme ? (
         <>
@@ -466,7 +466,7 @@ export function SkinDialog(props: Props & { onClose: () => void; onEditColors?: 
           <div className={GRID}>{schemeCards(plain.filter((c) => isDarkScheme(c.key)), (k) => s.darkScheme === k)}</div>
           <Heading>ライトのとき</Heading>
           <div className={GRID}>{schemeCards(plain.filter((c) => !isDarkScheme(c.key)), (k) => s.lightScheme === k)}</div>
-          <p className="mt-1.5 text-[11px] text-c-text-muted">OS のダーク・ライトに合わせているので、暗い配色と明るい配色を 1 つずつ選びます(設定 → 表示 で切れます)</p>
+          <p className="mt-1.5 text-[11px] text-c-text-muted">OS に合わせているので、暗い配色と明るい配色を 1 つずつ選びます</p>
         </>
       ) : (
         <>
@@ -513,7 +513,7 @@ export function SkinDialog(props: Props & { onClose: () => void; onEditColors?: 
           />
         ))}
       </div>
-      <p className="mt-1.5 text-[11px] text-c-text-muted">前の方が同梱のスキン、後ろが入れた・保存したスキン。長い名前は札の下に出ます</p>
+      <p className="mt-1.5 text-[11px] text-c-text-muted">前の方が同梱、後ろが入れた・保存したスキンです</p>
 
       {/* 配っているスキンの一覧(もっと探す)。配り場が整うまで出さない(SKIN_CATALOG_ENABLED) */}
       {SKIN_CATALOG_ENABLED && (
@@ -551,7 +551,7 @@ export function SkinDialog(props: Props & { onClose: () => void; onEditColors?: 
           })}
         </div>
       )}
-      <p className="mt-1.5 text-[11px] text-c-text-muted">入れたスキンは、配っている側が新しくすると自動で入れ替わります</p>
+      <p className="mt-1.5 text-[11px] text-c-text-muted">入れたスキンは自動で新しくなります</p>
         </>
       )}
 
@@ -576,7 +576,7 @@ export function SkinDialog(props: Props & { onClose: () => void; onEditColors?: 
             <button type="button" className={BTN} onClick={() => setSaving(false)}>
               やめる
             </button>
-            <span className="text-[11px] text-c-text-muted">いまの配色・レスの見た目・細かい表示・文字と余白を、この名前で。同じ名前があれば入れ替えます</span>
+            <span className="text-[11px] text-c-text-muted">いまの見た目をこの名前で保存します。同じ名前は入れ替えます</span>
           </>
         ) : (
           <button type="button" className={BTN} onClick={() => setSaving(true)}>

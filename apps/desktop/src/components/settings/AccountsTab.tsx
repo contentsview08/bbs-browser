@@ -199,10 +199,10 @@ export function AccountsTab(
   return (
     <>
       <p className="mb-5 text-xs text-c-text-muted leading-relaxed">
-        ほかの分類の設定はすべての掲示板に効きます。ここでは、サイトごと・板ごとに変えたいものだけを決めます。決めていないものは全体の設定のままです。
+        サイトごと・板ごとに変えたいものだけを決めます。ほかは全体の設定のままです。
       </p>
       {sites.length > 0 && (
-        <Section title="サイトごとの設定" note="BBS メニュー・板・お気に入り・開いたスレの URL から、サイトを自動で並べます(サブドメインはまとめます)。アカウントのあるサイトは、ログインするとそのサイトに書き込むときに自動で使われます(5ch の BE なら、BE に対応した板でアイコンやポイントが付きます)。パスワードはこのアプリの DB にそのまま保存します">
+        <Section title="サイトごとの設定" note="開いたことのあるサイトが並びます。ログインすると書き込みに使い、パスワードはそのまま保存します">
           {/* サイトは行で並べ、押すとそのサイトのポップアップ(アカウントと、そのサイトの板)を開く */}
           <div className="space-y-2">
             {sites.map(({ domain, name, list }) => (
@@ -241,7 +241,7 @@ export function AccountsTab(
                   onDelete={() => props.onDeleteAccount(c.id, kind.id)}
                 />
                 <p className="mt-2 text-xs text-c-text-muted">
-                  ログインで受け取った Cookie は、ふだんの通信の Cookie と一緒に保存されます。保存したものを消しても、受け取った Cookie はその期限まで残ります。
+                  消しても、受け取った Cookie は期限まで残ります。
                 </p>
               </div>
             ))}
@@ -255,7 +255,7 @@ export function AccountsTab(
           </div>
         </ManagerDialog>
       )}
-      <Section title="板ごとの設定" note="別名・名前欄とメール欄の既定値・名無しの扱いを、板ごとに決めます。お気に入りの板と、設定のある板が並びます">
+      <Section title="板ごとの設定" note="別名・名前欄・メール欄・名無しの扱いを板ごとに決めます">
         {boards.length > 8 && (
           <SearchInput type="search" value={query} onValue={setQuery} placeholder={`${boards.length} 板から絞り込む`} wrapClassName="w-full mb-2" className={`${INPUT} w-full`} />
         )}
@@ -302,7 +302,7 @@ function CookieSection() {
   return (
     <Section
       title="Cookie"
-      note="書き込みとログインで掲示板から受け取った Cookie(5ch の書き込みの認証、エッヂの認証、BE のログインなど)。消すと、その掲示板では次の書き込みで認証からやり直しになります。画面の中で開いたページの Cookie は含みません"
+      note="掲示板から受け取った Cookie。消すと、次の書き込みで認証からやり直しです"
     >
       {!domains ? (
         <p className="text-sm text-c-text-muted">読んでいます…</p>

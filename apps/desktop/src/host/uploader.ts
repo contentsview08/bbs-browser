@@ -77,9 +77,9 @@ export interface UploadHostDef {
 }
 /** 設定に出す上げ先(スマホ版の設定と同じ並び・言葉) */
 export const UPLOAD_HOSTS: UploadHostDef[] = [
-  { key: 'tadaup', name: 'ただのうｐろだ(tadaup)', note: '登録なし。画像・動画(100MB まで)。国内。削除はページで(削除パスをコピーして開く)' },
-  { key: 'pixhost', name: 'Pixhost', note: '登録なし。画像だけ(10MB まで)。消えない。アプリから消せる。動画はただのうｐろだへ' },
-  { key: 'imgur', name: 'imgur', openPage: IMGUR_UPLOAD_PAGE, note: 'ブラウザでアップロードの画面を開くだけ。上げたら出てきたリンクを本文に貼る(API の登録が今はできないため)' },
+  { key: 'tadaup', name: 'ただのうｐろだ(tadaup)', note: '登録なし。画像・動画(100MB まで)。削除はページで' },
+  { key: 'pixhost', name: 'Pixhost', note: '登録なし。画像だけ(10MB まで)。アプリから消せる' },
+  { key: 'imgur', name: 'imgur', openPage: IMGUR_UPLOAD_PAGE, note: 'ブラウザで上げる画面を開くだけ。リンクは本文に貼る' },
   { key: 'imgbb', name: 'imgbb', setting: 'imgbbApiKey', settingName: 'API キー', note: 'API キーを登録して使う。画像だけ。削除はページで' },
 ]
 export const DEFAULT_UPLOAD_HOST: UploadHost = 'tadaup'

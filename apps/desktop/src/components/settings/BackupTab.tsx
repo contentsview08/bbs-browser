@@ -81,7 +81,7 @@ export function BackupTab({
           {message.text}
         </p>
       )}
-      <Section title="NG" note={`NG(いま ${s.ngRules.length} 件)を JSON に書き出します。読み込むと、いまの NG に足します(同じものは重ねません)`}>
+      <Section title="NG" note={`NG(いま ${s.ngRules.length} 件)を JSON で書き出し・読み込みます(読み込むと足します)`}>
         <div className="flex gap-2">
           <button type="button" className={BTN_PRIMARY} disabled={busy} onClick={() => act(async () => ((await saveJson('ng', ngFile(s.ngRules))) ? '書き出しました' : undefined))}>
             書き出す
@@ -91,7 +91,7 @@ export function BackupTab({
           </button>
         </div>
       </Section>
-      <Section title="自分の配色" note="表示 → 自分の配色で作った 6 色と、選んでいる差し色を JSON に書き出します。読み込むと、その配色に切り替えます(Android 版で書き出したものも読めます)">
+      <Section title="自分の配色" note="自分の配色と差し色を JSON で書き出し・読み込みます(Android 版と同じ形)">
         <div className="flex gap-2">
           <button
             type="button"
@@ -110,7 +110,7 @@ export function BackupTab({
       {onImportChmate && (
         <Section
           title="ほかのアプリから取り込む"
-          note="ChMate(Android の専ブラ)の「バックアップ」で書き出した ZIP から、スレのログと既読・自分の書き込みの印・お気に入りのスレ・NG・書き込みの履歴・スレタイのキーワードを取り込みます。今あるものに足し、同じものは重ねません。見た目などの設定は取り込みません。板のサーバーが分からないスレや、OBB が対応していない掲示板のスレは読みません"
+          note="ChMate で書き出した ZIP から、ログ・既読・お気に入り・NG・書き込み履歴などを足します"
         >
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" className={BTN_PRIMARY} disabled={busy} onClick={() => act(onImportChmate)}>
@@ -135,7 +135,7 @@ export function BackupTab({
       )}
       <Section
         title="まるごとバックアップ"
-        note="ログ・既読・お気に入り・書き込み履歴・設定・NG を含む DB 全体と、書き込みの認証の状態(Cookie)を 1 つの ZIP に書き出します。使っている最中でもそのまま書き出せます。アカウントのパスワードや認証の状態も入るので、ファイルの置き場所に気をつけてください。戻すときは、前の版で書き出した .db も選べます"
+        note="ログ・設定・アカウントなどを 1 つの ZIP に書き出します。パスワードも入るので置き場所に注意"
       >
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className={BTN_PRIMARY} disabled={busy} onClick={() => act(async () => ((await onBackupDb()) ? 'バックアップを書き出しました' : undefined))}>
@@ -174,7 +174,7 @@ export function BackupTab({
           )}
         </div>
       </Section>
-      <Section title="はじめの状態に戻す" note="ログ・既読・お気に入り・書き込み履歴・設定・NG・アカウント・画像のキャッシュをすべて消し、入れたばかりの状態でアプリを起動し直します。いまの DB は消さずに「bbs-browser.before-reset-時刻.db」として設定のフォルダに残すので、まるごとバックアップの「バックアップから戻す」で戻せます">
+      <Section title="はじめの状態に戻す" note="すべてのデータを消し、入れたばかりの状態で起動し直します。いまの DB は残すので「バックアップから戻す」で戻せます">
         <div className="flex flex-wrap items-center gap-2">
           {!confirmReset ? (
             <button

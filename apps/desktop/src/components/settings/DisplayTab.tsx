@@ -40,14 +40,14 @@ function StyleOptionSection({ settings: s, update }: Pick<SettingsProps, 'settin
   const o = styleOptionsOf(s, style)
   const set = <K extends keyof typeof o>(key: K, value: (typeof o)[K]) => update('styleOptions', withStyleOption(s, style, key, value))
   return (
-    <Section title={`${postStyleName(style)}の設定`} note="見た目ごとに別々に覚えます(ほかの見た目に切り替えても、こちらは変わりません)">
+    <Section title={`${postStyleName(style)}の設定`} note="見た目ごとに別々に覚えます">
       {TREE_STYLES.has(style) && (
         <>
           <Toggle
             checked={o.tree}
             onChange={(v) => set('tree', v)}
             label="ツリー表示"
-            note="返信を、最初のアンカー先のレスの下に字下げして並べます。実況モード・レス検索・絞り込みの間は番号の順です"
+            note="返信を、アンカー先のすぐ下に字下げして並べます(検索・実況の間は番号順)"
           />
           {o.tree && <DepthSlider value={o.treeDepth} onChange={(v) => set('treeDepth', v)} fixedSize />}
         </>
@@ -59,7 +59,7 @@ function StyleOptionSection({ settings: s, update }: Pick<SettingsProps, 'settin
             <Segmented label="返信先の引用" value={o.quote} options={QUOTE_STYLES} onChange={(v) => set('quote', v)} />
           </div>
           <div className="mt-3">
-            <Toggle checked={o.groupRuns} onChange={(v) => set('groupRuns', v)} label="続けて書いたレスをまとめる" note="同じ人が続けて書いたレスの、名前とアイコンを省きます" />
+            <Toggle checked={o.groupRuns} onChange={(v) => set('groupRuns', v)} label="続けて書いたレスをまとめる" note="同じ人が続けて書いたレスの名前・アイコンを省きます" />
           </div>
         </>
       )}
@@ -132,7 +132,7 @@ function BackgroundDialog({ settings: s, update, onClose }: Pick<SettingsProps, 
             style={s.backgroundImage ? { backgroundImage: `url("${backgroundImageUrl(s.backgroundImage)}")` } : undefined}
           />
           <div className="flex-1 space-y-2">
-            <p className="text-xs text-c-text-muted">パネルの後ろに置きます。選んだ画像はアプリのフォルダにコピーして使います</p>
+            <p className="text-xs text-c-text-muted">パネルの後ろに置きます(画像はアプリのフォルダにコピーします)</p>
             <div className="flex gap-2">
               <button
                 type="button"
@@ -159,12 +159,12 @@ function BackgroundDialog({ settings: s, update, onClose }: Pick<SettingsProps, 
         <div>
           <p className="text-sm text-c-text-body mb-0.5">スレ表示のパネルの不透明度</p>
           <p className="text-xs text-c-text-muted mb-2">
-            {s.backgroundImage ? 'スレ表示・スレのヘッダー・書き込み欄。背景色だけを透かします(文字は透けません)。0 で透かしきる(LINE 風なら吹き出しが画像の上に載る)、100 で透かさない' : '画像を選ぶと効きます'}
+            {s.backgroundImage ? 'スレ表示・ヘッダー・書き込み欄の背景色を透かします。0 で透かしきり、100 で透かしません' : '画像を選ぶと効きます'}
           </p>
           <NumberField value={pct(s.panelOpacity)} min={0} max={100} unit="%" presets={[100, 80, 60, 40, 0]} disabled={!s.backgroundImage} onChange={(v) => update('panelOpacity', v / 100)} />
         </div>
         <div>
-          <Toggle checked={s.backgroundOnList} onChange={(v) => update('backgroundOnList', v)} label="スレ一覧・サイドバーの側にも見せる" note="オフにすると、その側のパネルは透かしません(スレ表示だけ背景が見えます)" />
+          <Toggle checked={s.backgroundOnList} onChange={(v) => update('backgroundOnList', v)} label="スレ一覧・サイドバーの側にも見せる" note="オフなら、スレ表示だけに背景を見せます" />
         </div>
         {s.backgroundOnList && (
           <div>
@@ -172,7 +172,7 @@ function BackgroundDialog({ settings: s, update, onClose }: Pick<SettingsProps, 
             <NumberField value={pct(s.backgroundListOpacity)} min={0} max={100} unit="%" presets={[100, 80, 60, 40, 0]} disabled={!s.backgroundImage} onChange={(v) => update('backgroundListOpacity', v / 100)} />
           </div>
         )}
-        <p className="text-xs text-c-text-muted">板ごとに別の画像にするには、掲示板ごとの設定か、その板を開いて 表示スタイル → 細かい表示(スレ一覧からは スタイル)の「この板の背景画像」で</p>
+        <p className="text-xs text-c-text-muted">板ごとの画像は、掲示板ごとの設定か、その板の 表示スタイル で決めます</p>
       </div>
     </ManagerDialog>
   )
@@ -187,18 +187,18 @@ export function DisplayTab({ settings: s, update, onOpenCustomScheme }: Pick<Set
   return (
     <>
       <div className="mb-4">
-        <OpenRow label="クイックセットアップ" note="配色・レスの見た目・細かい表示・ボタンの配置を、見本を見ながら順に選びます" onOpen={() => setSetupOpen(true)} />
+        <OpenRow label="クイックセットアップ" note="配色・レスの見た目・ボタンの配置を、見本を見ながら選びます" onOpen={() => setSetupOpen(true)} />
       </div>
       {setupOpen && <QuickSetupDialog settings={s} update={update} onClose={() => setSetupOpen(false)} />}
       <StickySample settings={s} />
-      <Section title="スキン" note="配色・レスの見た目・細かい表示・文字と余白をまとめたものがスキンです。同梱の配色も、入れたスキンも、同じ窓から選びます">
+      <Section title="スキン" note="配色・レスの見た目などをまとめたスキンを選びます">
         <SkinSummaryRow settings={s} onOpen={() => setSkinsOpen(true)} />
         <div className="mt-3">
           <Toggle
             checked={s.followOsTheme}
             onChange={(v) => update('followOsTheme', v)}
             label="OS のダーク・ライトに合わせる"
-            note="暗い配色と明るい配色を 1 つずつ選びます。Windows の設定を切り替えると、その場で切り替わります"
+            note="暗い配色と明るい配色を 1 つずつ選び、OS の設定で切り替えます"
           />
         </div>
       </Section>
@@ -214,7 +214,7 @@ export function DisplayTab({ settings: s, update, onOpenCustomScheme }: Pick<Set
         />
       )}
       <Section title="差し色">
-        <p className="text-xs text-c-text-muted mb-2">ボタン・選んだ印・タブの下線などの色。どのテーマの上でも読める濃さにしてあります</p>
+        <p className="text-xs text-c-text-muted mb-2">ボタン・選んだ印・タブの下線などの色です</p>
         <div className="flex flex-wrap gap-3">
           {[{ key: '', name: 'テーマの色', color: '' }, ...ACCENTS.map((a) => ({ key: a.key, name: a.name, color: isDarkScheme(effectiveScheme(s)) ? a.dark : a.light }))].map((a) => {
             const on = s.accent === a.key
@@ -238,7 +238,7 @@ export function DisplayTab({ settings: s, update, onOpenCustomScheme }: Pick<Set
       {/* 表示スタイルの窓の「スタイル」のタブと同じ見出し・同じ部品 */}
       <Section
         title="スタイル"
-        note={`${POST_STYLES.find((p) => p.key === effectivePostStyle(s))?.note ?? ''}(Discord 風・LINE 風は一覧表示、ほかは高密度で並べます)`}
+        note={POST_STYLES.find((p) => p.key === effectivePostStyle(s))?.note}
       >
         <p className="text-xs text-c-text-muted mb-1.5">レスの見た目</p>
         <div className="max-w-md">
@@ -284,7 +284,7 @@ export function DisplayTab({ settings: s, update, onOpenCustomScheme }: Pick<Set
       <Section
         desktopOnly
         title="画面の分け方"
-        note="1 画面にすると、スレ一覧とスレ表示のどちらか一方を画面いっぱいに出します。スレを押すとスレ表示に、上の帯の左のボタンで一覧に戻ります"
+        note="1 画面は、スレ一覧とスレ表示のどちらかを画面いっぱいに出します"
       >
         <Choice
           value={s.paneMode}
@@ -296,14 +296,14 @@ export function DisplayTab({ settings: s, update, onOpenCustomScheme }: Pick<Set
           onChange={(v) => update('paneMode', v)}
         />
       </Section>
-      <Section desktopOnly title="スレのタブ" note="Ctrl+W で閉じる、Ctrl+Tab で切り替え。開いていたタブは次の起動で戻ります">
-        <Toggle checked={s.tabsEnabled} onChange={(v) => update('tabsEnabled', v)} label="タブを使う" note="オフにするとタブの帯を出さず、いつも今のスレを置き換えます(開いているスレ以外のタブは閉じます)" />
+      <Section desktopOnly title="スレのタブ" note="Ctrl+W で閉じる・Ctrl+Tab で切り替え。次の起動でも戻ります">
+        <Toggle checked={s.tabsEnabled} onChange={(v) => update('tabsEnabled', v)} label="タブを使う" note="オフなら、いつも今のスレを置き換えます(ほかのタブは閉じます)" />
         {s.tabsEnabled && (
         <Toggle
           checked={s.openInNewTab}
           onChange={(v) => update('openInNewTab', v)}
           label="スレ一覧から開くときは新しいタブで開く"
-          note="オフにすると、いま見ているタブを置き換えます。そのときも、Ctrl を押しながらクリックすると新しいタブで開きます"
+          note="オフなら今のタブを置き換えます(Ctrl+クリックで新しいタブ)"
         />
         )}
         {s.tabsEnabled && (
@@ -321,8 +321,7 @@ export function DisplayTab({ settings: s, update, onOpenCustomScheme }: Pick<Set
         )}
         {s.tabsEnabled && (
           <p className="text-xs text-c-text-muted">
-            タブを右クリックすると、固定(左にまとめて置き、まとめて閉じる操作では閉じません。グループごとにも固定できます)・グループ(色と名前を付けてまとめ、見出しを押すと折りたたみます。見出しにタブを落とすと入ります)・
-            未読のないタブや終わったスレのタブをまとめて閉じる、ができます。つかんで動かすと並べ替え、グループの中に落とすとそのグループに入ります
+            タブの右クリックで、固定・グループ・まとめて閉じる。つかんで動かすと並べ替えます
           </p>
         )}
         {s.tabsEnabled && s.tabLayout === 'top' && (
@@ -330,7 +329,7 @@ export function DisplayTab({ settings: s, update, onOpenCustomScheme }: Pick<Set
             checked={s.tabFixedWidth}
             onChange={(v) => update('tabFixedWidth', v)}
             label="タブの幅を固定する"
-            note="たくさん開いてもタブを縮めません。はみ出した分は、帯の上でホイールを回して横に送るか、下の「折り返す」で段を増やします(オフは幅に合わせて縮めます)"
+            note="タブを縮めず、はみ出した分はホイールで横に送るか折り返します"
           />
         )}
         {s.tabsEnabled && s.tabLayout === 'top' && s.tabFixedWidth && (
@@ -338,7 +337,7 @@ export function DisplayTab({ settings: s, update, onOpenCustomScheme }: Pick<Set
             checked={s.tabWrap}
             onChange={(v) => update('tabWrap', v)}
             label="タブを折り返す(多段タブ)"
-            note="帯に入りきらないタブを次の段に送ります。段はいくつでも増え、その分スレ表示が狭くなります"
+            note="入りきらないタブを次の段に送ります(その分スレ表示が狭くなります)"
           />
         )}
         {s.tabsEnabled && (
@@ -346,7 +345,7 @@ export function DisplayTab({ settings: s, update, onOpenCustomScheme }: Pick<Set
           checked={s.tabWheelSwitch}
           onChange={(v) => update('tabWheelSwitch', v)}
           label="タブの帯の上でホイールを回すとタブを切り替える"
-          note="下へ回すと右のタブ、上へ回すと左のタブに移ります(端まで行くと反対の端へ回ります)。Shift を押しながら回すと、今までどおり帯を横にスクロールします"
+          note="下へ回すと右、上へ回すと左のタブへ。Shift+ホイールで横にスクロール"
         />
         )}
       </Section>
@@ -355,10 +354,10 @@ export function DisplayTab({ settings: s, update, onOpenCustomScheme }: Pick<Set
           checked={s.reduceMotion}
           onChange={(v) => update('reduceMotion', v)}
           label="動きを減らす"
-          note="画面の移り方・新着の光り方・数字の繰り上がりを省きます。OS の「アニメーションを表示しない」がオンでも同じになります"
+          note="画面の移り方・光り方などのアニメーションを省きます(OS の設定にも従います)"
         />
       </Section>
-      <Section title="配色を編集" note="地・面・字・強調・未読・自分の 6 色と、帯・線・印などの細かい色を 1 つずつ選べます。編集した配色は「自分の配色」としてスキンの窓に出ます">
+      <Section title="配色を編集" note="6 色と細かい色を選べます。編集した配色は「自分の配色」になります">
         <OpenRow label="配色を編集…" value={parseCustom(s.customScheme) ? (effectiveScheme(s) === 'custom' ? '自分の配色(使っています)' : '自分の配色') : undefined} onOpen={onOpenCustomScheme} />
       </Section>
     </>

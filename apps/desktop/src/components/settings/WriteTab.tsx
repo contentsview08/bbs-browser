@@ -23,7 +23,7 @@ export const postToolbarAll = (phrases: string[]) => [...POST_TOOLBAR_ITEMS, ...
 export function WriteTab({ settings: s, update }: Pick<SettingsProps, 'settings' | 'update'>) {
   return (
     <>
-      <Section title="定型文" note="レスの操作バーや ⋯ から、そのレスへのアンカーを付けて、押すとすぐ書き込みます">
+      <Section title="定型文" note="レスの操作バーや ⋯ から、>>番号 付きですぐ書き込めます">
         <ListEditor
           noun="定型文"
           sortable

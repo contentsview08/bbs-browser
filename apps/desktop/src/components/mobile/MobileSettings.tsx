@@ -169,7 +169,7 @@ function renderPage(page: PageId, props: SettingsProps, s: AppSettings, update: 
           <Group>
             <SwitchRow
               label="スマホのダーク・ライトに合わせる"
-              desc="オンにすると、暗い配色と明るい配色を 1 つずつ選び、スマホの設定に合わせて切り替えます"
+              desc="暗い配色と明るい配色を 1 つずつ選び、スマホの設定で切り替えます"
               checked={s.followOsTheme}
               onChange={(v) => update('followOsTheme', v)}
             />
@@ -214,7 +214,7 @@ function renderPage(page: PageId, props: SettingsProps, s: AppSettings, update: 
       const base = baseFontPx(s)
       return (
         <>
-          <Group title="文字の大きさ" note="動かすと、その場で変わります。「元に戻す」で、画面全体の大きさに合わせます">
+          <Group title="文字の大きさ" note="「元に戻す」で画面全体の大きさに合わせます">
             <FontSizeSlider label="画面全体" value={base} base={base} {...SCREEN_PX_RANGE} preview={(px) => (document.documentElement.style.fontSize = `${px}px`)} onCommit={(px) => update(FONT_PX_KEY, px)} />
             <FontSizeSlider label="スレ一覧" value={s.listFontPx} base={base} preview={(px) => setCssVar('--list-zoom', String(px / base))} onCommit={(px) => update('listFontPx', px)} resettable />
             <FontSizeSlider label="レスの本文" value={s.postBodyPx} base={base} preview={(px) => setCssVar('--post-body-size', `${px}px`)} onCommit={(px) => update('postBodyPx', px)} resettable />
@@ -284,16 +284,16 @@ function renderPage(page: PageId, props: SettingsProps, s: AppSettings, update: 
               ]}
               onChange={(v) => update('threadSort', v)}
             />
-            <SwitchRow label="未読を上に" desc="一度見たことがあり、新着レスのあるスレを今の並びのまま一覧の上にまとめます。見たことのないスレは入りません" checked={s.unreadFirst} onChange={(v) => update('unreadFirst', v)} />
+            <SwitchRow label="未読を上に" desc="見たことがあり新着のあるスレを、一覧の上にまとめます" checked={s.unreadFirst} onChange={(v) => update('unreadFirst', v)} />
             <NavRow label="タブ" desc="一覧の下に出すタブと、その並び" value={`${s.listTabs.length} 個`} onClick={() => push('listTabs')} />
           </Group>
-          <Group title="キーワード" note="スレタイにこの言葉が入っているスレを、一覧のいちばん上にまとめて出します">
+          <Group title="キーワード" note="スレタイにこの言葉を含むスレを、一覧の上にまとめます">
             <WordList items={s.keywords} placeholder="キーワードを足す" empty="まだありません" onChange={(v) => update('keywords', v)} />
           </Group>
-          <Group title="キーワード(立てた人)" note="この人(ID・BE 番号など)が立てたスレを、キーワードの下にまとめて出します。スレを長押しして足すこともできます">
+          <Group title="キーワード(立てた人)" note="この人(ID・BE 番号など)が立てたスレをまとめます">
             <WordList items={s.keywordAuthors} placeholder="立てた人を足す" empty="まだありません" onChange={(v) => update('keywordAuthors', v)} />
           </Group>
-          <Group title="ログ" note="お気に入りのスレ・自分が書き込んだスレは消しません。消したスレは、もう一度開けば取り直します">
+          <Group title="ログ" note="お気に入り・自分が書き込んだスレは残します">
             <ChoiceRow
               label="開いていないスレのログを消す"
               value={s.logRetentionDays}
@@ -313,7 +313,7 @@ function renderPage(page: PageId, props: SettingsProps, s: AppSettings, update: 
 
     case 'listTabs':
       return (
-        <Group note="右のつまみ(⋮⋮)をつかんで上下に動かすと、並びが変わります(上が左)。− で外し、下の ＋ で足します">
+        <Group note="⋮⋮ をつかんで並べ替え(上が左)。− で外し、＋ で足します">
           <div className="p-3">
             <ListTabsEditor value={s.listTabs} onChange={(v) => update('listTabs', v)} />
           </div>
@@ -337,29 +337,29 @@ function renderPage(page: PageId, props: SettingsProps, s: AppSettings, update: 
           </Group>
           <Group title="本文">
             <SwitchRow label="名無しの名前を省く" desc="板の既定の名前(「名無しさん」など)を出しません" checked={s.omitNoname} onChange={(v) => update('omitNoname', v)} />
-            <SwitchRow label="空行を整える" desc="3 行以上続いた空行を 1 行にまとめ、最後の空行を消します" checked={s.tidyBlankLines} onChange={(v) => update('tidyBlankLines', v)} />
+            <SwitchRow label="空行を整える" desc="3 行以上続いた空行を 1 行に" checked={s.tidyBlankLines} onChange={(v) => update('tidyBlankLines', v)} />
           </Group>
           <Group title="印">
             <SwitchRow label="スレ主に「主」の印" desc=">>1 と同じ ID のレス" checked={s.highlightOp} onChange={(v) => update('highlightOp', v)} />
-            <ChoiceRow label="ID の見せ方" desc="色は 2 回以上書いた ID を ID ごとの色に。模様は ID から作るアイコンを番号の左に" value={s.idStyle} options={ID_STYLES.map((x) => ({ key: x.key, name: x.name }))} onChange={(v) => update('idStyle', v)} />
+            <ChoiceRow label="ID の見せ方" desc="2 回以上書いた ID に色か模様を付けます" value={s.idStyle} options={ID_STYLES.map((x) => ({ key: x.key, name: x.name }))} onChange={(v) => update('idStyle', v)} />
             <SwitchRow label="ミニマップを出す" desc="右端に、人気レス・自分のレス・画像の位置を示します" checked={s.showMinimap} onChange={(v) => update('showMinimap', v)} />
           </Group>
           <Group title="スレの最後">
             <SwitchRow
               label="スレの最後に次スレの候補を出す"
-              desc="スレが終わったら(dat 落ち・上限に達した)、-END- の下に出します。オフでも ︙ の「次スレを探す」で探せます"
+              desc="スレが終わったら一番下に出します"
               checked={s.showNextCandidatesAtEnd}
               onChange={(v) => update('showNextCandidatesAtEnd', v)}
             />
             <SwitchRow
               label="スレの最後に次の未読スレを出す"
-              desc="-END- の下に、スレ一覧で次に未読のあるスレへのボタンを出します"
+              desc="一番下に、スレ一覧で次に未読のあるスレへ"
               checked={s.showNextUnreadAtEnd}
               onChange={(v) => update('showNextUnreadAtEnd', v)}
             />
           </Group>
           <Group title="リンク">
-            <SwitchRow label="URL を短く見せる" desc="https:// を外し、長いものは後ろを省きます。画像の URL は「画像」の札にし、続いたものは「画像 ×3」のようにまとめます" checked={s.urlShorten} onChange={(v) => update('urlShorten', v)} />
+            <SwitchRow label="URL を短く見せる" desc="https:// を外し、画像の URL は「画像」の札に" checked={s.urlShorten} onChange={(v) => update('urlShorten', v)} />
             <SwitchRow label="リンクのカードを出す" desc="ページの題と画像を、本文の下に小さく" checked={s.showLinkPreview} onChange={(v) => update('showLinkPreview', v)} />
             <SwitchRow label="リンクをアプリの中で開く" desc="オフにすると、ブラウザで開きます" checked={s.openLinksInApp} onChange={(v) => update('openLinksInApp', v)} />
           </Group>
@@ -394,7 +394,7 @@ function renderPage(page: PageId, props: SettingsProps, s: AppSettings, update: 
               onChange={(v) => update('postThumbSize', v)}
             />
           </Group>
-          <Group title="グロ注意" note="この言葉を含む返信が付いた画像は、ぼかして出します(押せば見られます)">
+          <Group title="グロ注意" note="この言葉を含むレスと、そのアンカー先の画像を、押すまでぼかします">
             <SwitchRow label="グロ注意の画像をぼかす" checked={s.blurGross} onChange={(v) => update('blurGross', v)} />
             {s.blurGross && <WordList items={s.grossWords} placeholder="言葉を足す" onChange={(v) => update('grossWords', v)} />}
           </Group>
@@ -404,14 +404,14 @@ function renderPage(page: PageId, props: SettingsProps, s: AppSettings, update: 
     case 'write':
       return (
         <>
-          <Group title="ふだん使う名前" note="書き込み欄に最初に入る名前です。書き込むと、そのとき使った名前に変わります。板ごとの名前は、お気に入り板の設定で変えられます">
+          <Group title="ふだん使う名前" note="最初に入る名前。書き込むと、そのとき使った名前に変わります">
             <TextRow label="名前" value={s.postName} placeholder="名無し" onChange={(v) => update('postName', v)} />
             <TextRow label="メール" value={s.postMail} placeholder="sage など" onChange={(v) => update('postMail', v)} />
           </Group>
-          <Group title="定型文" note="レスを長押ししたメニューから、そのレスへのアンカーを付けて、すぐ書き込めます">
+          <Group title="定型文" note="レスの長押しから、>>番号 付きですぐ書き込めます">
             <WordList items={s.quickPhrases} placeholder="定型文を足す" empty="まだありません" onChange={(v) => update('quickPhrases', v)} />
           </Group>
-          <Group title="画像のアップロード" note="書き込み欄の ＋ → 画像 で選んだ画像を上げ先に上げ、本文に URL を入れます。位置情報など(EXIF)はいつも消してから上げます">
+          <Group title="画像のアップロード" note="画像を置き場に上げ、本文に URL を入れます。上げた画像は誰でも見られます">
             <ChoiceRow
               label="大きい画像を縮める"
               value={s.uploadMaxDimension}
@@ -420,7 +420,7 @@ function renderPage(page: PageId, props: SettingsProps, s: AppSettings, update: 
             />
             <ChoiceRow
               label="上げ先"
-              desc="どの置き場も、そのサイトが公開している API だけで上げます。動画と 10MB を超える画像は、ただのうｐろだへ"
+              desc="動画と 10MB を超える画像は、ただのうｐろだへ"
               value={s.uploadHost}
               options={UPLOAD_HOSTS.map((h) => ({ key: h.key, name: h.name, desc: h.note }))}
               onChange={(v) => {
@@ -456,7 +456,7 @@ function renderPage(page: PageId, props: SettingsProps, s: AppSettings, update: 
               onChange={(v) => update('favCheckMin', v)}
             />
           </Group>
-          <Group title="実況モード" note="スレ表示の ︙ の「実況モード」。入れている間はこの間隔で更新し、読み残しを流す速さで流します。追いついた後は、届いたレスを 1 つずつ下に積みます">
+          <Group title="実況モード" note="スレ表示の ︙ から入ります。読み残しを流し、届いたレスを下に積みます">
             <ChoiceRow
               label="更新の間隔"
               value={s.liveRefreshSec}
@@ -479,10 +479,10 @@ function renderPage(page: PageId, props: SettingsProps, s: AppSettings, update: 
     case 'notify':
       return (
         <>
-          <Group note="アプリを完全に閉じている間は、新着を確かめられないので知らせません">
+          <Group note="アプリを閉じている間は知らせません">
             <SwitchRow
               label="スマホの通知の欄にも出す"
-              desc="アプリを裏に回しているときは、下の知らせを Android の通知でも出します"
+              desc="アプリを裏に回しているとき、Android の通知にも出します"
               checked={s.osNotify}
               onChange={(v) => {
                 update('osNotify', v)
@@ -496,7 +496,7 @@ function renderPage(page: PageId, props: SettingsProps, s: AppSettings, update: 
           <Group title="知らせること">
             <ChoiceRow
               label="キーワードに合うスレが立った"
-              desc="お気に入り板を見に行き、スレ一覧のキーワードを含むスレを知らせます"
+              desc="お気に入り板をこの間隔で見に行き、キーワードに合うスレを知らせます"
               value={s.keywordWatchMin}
               options={[0, 5, 10, 30, 60].map((n) => ({ key: n, name: n === 0 ? '知らせない' : `${n} 分ごとに見る` }))}
               onChange={(v) => update('keywordWatchMin', v)}
@@ -611,7 +611,7 @@ function About() {
           掲示板を読む専用ブラウザです。5ch・エッジ・bbspink などの 2ch 互換の掲示板、したらば、まちBBS、ふたばを読めます。
         </p>
       </Group>
-      <Group title="ライセンス" note="このアプリに入っているオープンソースのソフトウェアと、そのライセンスを見られます">
+      <Group title="ライセンス" note="入っているオープンソースのソフトウェアとライセンス">
         <ActionRow label="使っているソフトウェア" onClick={() => setLicensesOpen(true)} />
       </Group>
       {licensesOpen && <LicensesDialog onClose={() => setLicensesOpen(false)} />}

@@ -19,7 +19,7 @@ export function RefreshTab({ settings: s, update }: Pick<SettingsProps, 'setting
       </Section>
       <Section
         title="実況モード"
-        note="スレ表示の ︙ の「実況モード」(キー A)。入れている間はこの間隔でスレを更新し、読み残しを流す速さで流します。追いついた後は、届いたレスを 1 つずつ下に積みます。流す速さは、スレ表示の右上のつまみでも変えられます"
+        note="スレ表示の ︙ から入ります(キー A)。読み残しを流し、届いたレスを下に積みます"
       >
         <div className="flex flex-col gap-3">
           <div>
@@ -36,13 +36,13 @@ export function RefreshTab({ settings: s, update }: Pick<SettingsProps, 'setting
       </Section>
       <Section
         advanced title="お気に入りのスレの新着"
-        note="お気に入りのスレがある板のスレ一覧を取り、新着の数だけ確かめます(本文は、お気に入りのスレの一覧で更新したときに取ります)"
+        note="お気に入りのスレの新着の数を確かめます"
       >
         <NumberField value={s.favCheckMin} min={0} max={1440} unit="分ごと" zeroLabel="しない" presets={[0, 3, 5, 10, 30]} onChange={(v) => update('favCheckMin', v)} />
       </Section>
       <Section
         title="閲覧履歴(既読のスレ)の新着"
-        note="閲覧履歴にあるスレの板のスレ一覧を取り、新着の数と dat 落ちを確かめます(本文は開いたときに取ります)。掲示板に負担をかけないよう、5 分より短くはできません"
+        note="閲覧履歴のスレの新着と dat 落ちを確かめます。5 分より短くはできません"
       >
         <NumberField
           value={s.historyCheckMin}

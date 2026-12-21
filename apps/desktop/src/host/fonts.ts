@@ -7,7 +7,7 @@ import { fontNeedsDownload, fontStatesOf, localFontCss, reduceFontStates, type F
 
 /** 取得の仕組みがあるか(web 版は false) */
 export const FONT_DOWNLOADS = true
-export const FONT_NOTE = '選ぶと取得を始め、終わると切り替わります。取得したものは次からすぐ使えます'
+export const FONT_NOTE = '選ぶと取得し、終わると切り替わります'
 
 const EVENT = 'font-download'
 

@@ -887,10 +887,12 @@ fun ThreadScreen(vm: AppViewModel, page: Page.Thread, modifier: Modifier = Modif
             PullSpinner(topPull, 1, Modifier.align(Alignment.TopCenter).barPadding(top = { bars.topHeight * (1f - bars.hidden) }))
             PullSpinner(bottomPull, -1, Modifier.align(Alignment.BottomCenter).barPadding(bottom = { footerH * footerShown() }))
 
-            // 実況モードの流す速さ。ヘッダーの下の右(縮図の左)に。動かすと設定の値がそのまま変わる
+            // 実況モードの流す速さ。ヘッダーの下の右(縮図の左)に。動かすと設定の値がそのまま変わる。
+            // 右上に浮いたボタンを置いていれば、その下へずらす(重ならないように。PC と同じ)
+            val topEndButtons = toolbar.fabTopEnd.size
             if (ctl.liveOn) LiveSpeedSlider(
                 prefs.liveSpeed, { prefs.liveSpeed = it },
-                Modifier.align(Alignment.TopEnd).barPadding(top = { bars.topHeight * (1f - bars.hidden) + 8.dp.toPx() })
+                Modifier.align(Alignment.TopEnd).barPadding(top = { bars.topHeight * (1f - bars.hidden) + 8.dp.toPx() + topEndButtons * (FAB_SIZE + 8.dp).toPx() })
                     .padding(end = if (vm.prefs.showMinimap && rowCount > 1) MINIMAP_WIDTH + 8.dp else 10.dp),
                 onTouch = { swipe.claimed = true },
             )

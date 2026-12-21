@@ -3,10 +3,11 @@
 // スマホでは画面の幅が狭いので、ヘッダーとフッターの両方を使う。置き場所は PC とは別に持ち、既定も別(mobile)。
 // スマホだけの操作(一覧に戻る・書き込む・引き出しを開くなど)もある(mobileOnly)
 // スレ表示では、本文の上に浮かせるボタン(四隅・上下の真ん中。fab…)にも置ける。一番下へ(bottom)の既定は右下。
+// 四隅は 1 か所ずつで、入れた順に隅から画面の真ん中へ向かって縦に積む(下の隅は上へ、上の隅は下へ)。
 // 先頭へ・一番下へは、浮かせたときだけ、もう先頭・一番下にいるあいだ隠す(fabShown)
 
-/** 浮かせるボタンの置き場所(スレ表示だけ)。四隅・四隅の下の 1 つ上・上下の真ん中(真ん中は PC だけ) */
-export type FabSlot = 'fabTopLeft' | 'fabTopCenter' | 'fabTopRight' | 'fabBottomLeftUp' | 'fabBottomRightUp' | 'fabBottomLeft' | 'fabBottomCenter' | 'fabBottomRight'
+/** 浮かせるボタンの置き場所(スレ表示だけ)。四隅・上下の真ん中(真ん中は PC だけ) */
+export type FabSlot = 'fabTopLeft' | 'fabTopCenter' | 'fabTopRight' | 'fabBottomLeft' | 'fabBottomCenter' | 'fabBottomRight'
 /** 置き場所。headerStart・footerStart は帯の左端(題の左)、header・footer は右端。fab… は本文の上に浮かせるボタン */
 export type Placement = 'headerStart' | 'header' | 'footerStart' | 'footer' | 'menu' | FabSlot
 /** 浮かせるボタンの置き場所の名前。desktopOnly はスマホでは選べない(幅が狭く、真ん中は新着の札などと重なる) */
@@ -14,8 +15,6 @@ export const FAB_SLOTS: { key: FabSlot; name: string; desktopOnly?: boolean }[] 
   { key: 'fabTopLeft', name: '左上' },
   { key: 'fabTopCenter', name: '上中央', desktopOnly: true },
   { key: 'fabTopRight', name: '右上' },
-  { key: 'fabBottomLeftUp', name: '左下の 1 つ上' },
-  { key: 'fabBottomRightUp', name: '右下の 1 つ上' },
   { key: 'fabBottomLeft', name: '左下' },
   { key: 'fabBottomCenter', name: '下中央', desktopOnly: true },
   { key: 'fabBottomRight', name: '右下' },
@@ -198,7 +197,9 @@ export function resolvePlacements(area: BarArea, saved: BarLayout | undefined, m
   // 置けない所(スレ一覧の浮かせるボタン・スマホの真ん中。読み込んだ設定などで入りうる)に保存してあれば、既定に戻す
   const usable = (p: Placement | undefined) => p !== undefined && (!isFab(p) || fabs.includes(p))
   for (const a of barActionsFor(area, mobile)) {
-    const s = saved?.[area]?.[a.id]
+    const raw = saved?.[area]?.[a.id] as string | undefined
+    // 試しの版の「下の隅の 1 つ上」は、同じ側の下の隅として読む
+    const s = (raw === undefined ? undefined : (OLD_UP_SLOTS[raw] ?? raw)) as Placement | undefined
     out[a.id] = usable(s) ? s! : mobile ? (a.mobile ?? a.placement) : a.placement
   }
   return out
@@ -225,6 +226,36 @@ export function migrateBarLayout(layout: BarLayout): BarLayout {
     out[area] = next
   }
   return out
+}
+
+/** 試しの版にあった「左下の 1 つ上」「右下の 1 つ上」→ 同じ側の下の隅 */
+const OLD_UP_SLOTS: Record<string, FabSlot> = { fabBottomLeftUp: 'fabBottomLeft', fabBottomRightUp: 'fabBottomRight' }
+
+/**
+ * 試しの版の「下の隅の 1 つ上」に置いたボタンを、同じ側の下の隅へ移す(起動のたびに見る。なければ undefined)。
+ * 隅では並びの順に下から積むので、並び(order)の中で、その隅にもとからあるボタンの後ろへ動かす(前と同じく上に積まれる)
+ */
+export function migrateFabUp(layout: BarLayout, order: BarOrder, mobile: boolean): { layout: BarLayout; order: BarOrder } | undefined {
+  const rec = layout.thread as Record<string, string> | undefined
+  if (!rec || !Object.values(rec).some((p) => p in OLD_UP_SLOTS)) return undefined
+  const ups = new Map(Object.entries(rec).filter(([, p]) => p in OLD_UP_SLOTS).map(([id, p]) => [id, OLD_UP_SLOTS[p]]))
+  const before = resolvePlacements('thread', layout, mobile)
+  const nextRec: Record<string, Placement> = {}
+  for (const [id, p] of Object.entries(rec)) nextRec[id] = (ups.get(id) ?? p) as Placement
+  // 移すもの以外の並び。それぞれの隅にもとからある最後のボタンの後ろへ、移すものを前の順のまま差し込む
+  const all = orderBy(barActionsFor('thread', mobile), order.thread).map((a) => a.id)
+  const ids = all.filter((id) => !ups.has(id))
+  for (const corner of new Set(ups.values())) {
+    const moving = all.filter((id) => ups.get(id) === corner)
+    let at = -1
+    ids.forEach((id, i) => {
+      if (before[id] === corner) at = i
+    })
+    ids.splice(at < 0 ? ids.length : at + 1, 0, ...moving)
+  }
+  // 保存してあっても、今の画面にない操作(PC だけ・スマホだけ)の並びは後ろに残す
+  const rest = (order.thread ?? []).filter((id) => !all.includes(id))
+  return { layout: { ...layout, thread: nextRec }, order: { ...order, thread: [...ids, ...rest] } }
 }
 
 /** 浮かせたボタンを、いま出すか(先頭へは先頭にいないとき、一番下へは一番下にいないときだけ。ほかはいつも) */

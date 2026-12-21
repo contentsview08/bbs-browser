@@ -1,8 +1,8 @@
 import { useContext, useState } from 'react'
 import { isMobile } from '../../utils/platform'
-import { ChipDock, type DockItem } from './ChipDock'
+import { ChipDock, type DockItem, type DockSpec } from './ChipDock'
 import { barActionsFor, fabSlotsFor, orderBy, resolvePlacements, type BarArea, type FabSlot, type Placement, FAB_SLOTS, PLACEMENTS } from '../../utils/toolbar'
-import { type SettingsProps, Section, OrderEditor, SearchContext, Choice } from './common'
+import { type SettingsProps, Section, OrderEditor, SearchContext } from './common'
 import { postToolbarAll } from './WriteTab'
 import { THREAD_TOOLBAR_ITEMS } from './ThreadsTab'
 import { LIST_TABS, SIDEBAR_ITEMS, sidebarKeys, type ListTabKey, type SidebarKey } from '../../ui/settings'
@@ -10,17 +10,17 @@ import { folderIdOf } from '../../utils/folders'
 
 type Screen = 'thread' | 'list' | 'post' | 'card'
 
-/** 浮かせるボタンの箱を、見本の中のどこに描くか(row: 上・下の 1 つ上・下、col: 左・真ん中・右) */
-const FAB_CELLS: Record<FabSlot, { row: 0 | 1 | 2; col: 0 | 1 | 2 }> = {
+/** 浮かせるボタンの箱を、見本の中のどこに描くか(row: 上・下、col: 左・真ん中・右) */
+const FAB_CELLS: Record<FabSlot, { row: 0 | 1; col: 0 | 1 | 2 }> = {
   fabTopLeft: { row: 0, col: 0 },
   fabTopCenter: { row: 0, col: 1 },
   fabTopRight: { row: 0, col: 2 },
-  fabBottomLeftUp: { row: 1, col: 0 },
-  fabBottomRightUp: { row: 1, col: 2 },
-  fabBottomLeft: { row: 2, col: 0 },
-  fabBottomCenter: { row: 2, col: 1 },
-  fabBottomRight: { row: 2, col: 2 },
+  fabBottomLeft: { row: 1, col: 0 },
+  fabBottomCenter: { row: 1, col: 1 },
+  fabBottomRight: { row: 1, col: 2 },
 }
+/** 箱の中の並べ方。実際と同じに、上の隅は上から下へ、下の隅は下から上へ縦に積み、真ん中は横に並べる */
+const fabStack = (f: FabSlot) => (f === 'fabTopCenter' || f === 'fabBottomCenter' ? undefined : f.startsWith('fabTop') ? ('down' as const) : ('up' as const))
 
 /**
  * ボタンの配置(スマホ版の「ボタンの配置」と同じ作り)。はじめに画面の見本の札を並べ、押すとその画面のページ。
@@ -58,7 +58,7 @@ export function ToolbarsTab({ settings: s, update, folders }: Pick<SettingsProps
   const screenEditor = (areaKey: BarArea) => {
     const { zoneItems, move, item } = areaModel(areaKey)
     const between = areaKey === 'thread' ? 'スレタイ' : '板名'
-    const docks = (['headerStart', 'header', 'footerStart', 'footer'] as const).map((p) => ({
+    const docks: DockSpec[] = (['headerStart', 'header', 'footerStart', 'footer'] as const).map((p) => ({
       key: p as string,
       label: PLACEMENTS.find((x) => x.key === p)!.name,
       items: zoneItems(p).map(item),
@@ -72,7 +72,7 @@ export function ToolbarsTab({ settings: s, update, folders }: Pick<SettingsProps
     if (areaKey === 'list') docks.push({ key: 'tabs', label: 'タブ', items: tabs.map(tabItem) })
     // スレッド表示画面は、本文の上に浮かせるボタンの箱(四隅・上下の真ん中。スマホは真ん中なし)も
     const fabs = fabSlotsFor(areaKey, isMobile)
-    for (const f of fabs) docks.push({ key: f, label: FAB_SLOTS.find((x) => x.key === f)!.name, items: zoneItems(f).map(item) })
+    for (const f of fabs) docks.push({ key: f, label: FAB_SLOTS.find((x) => x.key === f)!.name, items: zoneItems(f).map(item), stack: fabStack(f) })
     const isTab = (id: string) => id.startsWith('tab:')
     const setTabs = (next: ListTabKey[]) => update('listTabs', next)
     const editor = (
@@ -111,28 +111,11 @@ export function ToolbarsTab({ settings: s, update, folders }: Pick<SettingsProps
         }}
       />
     )
-    // 浮かせるボタンの形(PC。スマホはいつも角の丸い四角)
-    if (areaKey !== 'thread' || isMobile) return editor
-    return (
-      <>
-        {editor}
-        <div className="mt-4">
-          <p className="text-xs text-c-text-muted mb-1">浮かせるボタン(四隅)の形。上下の真ん中は、横に並べた 1 本のカプセルになります</p>
-          <Choice
-            value={s.floatingButtonShape}
-            options={[
-              { key: 'circle', name: '丸' },
-              { key: 'rounded', name: '角の丸い四角' },
-            ]}
-            onChange={(v) => update('floatingButtonShape', v)}
-          />
-        </div>
-      </>
-    )
+    return editor
   }
 
   const pages: { id: Screen; name: string; note: string; desktop?: boolean }[] = [
-    { id: 'thread', name: 'スレッド表示画面', note: 'ボタンをつかんで帯に入れると、その位置に出ます。真ん中(スレタイ・空き)より左に落とせば左に、右なら右に付きます。本文の四隅などの点線の枠に入れると、本文の上に浮かせて出ます(先頭へ・一番下へは、先頭・一番下にいないときだけ出ます)。帯にも枠にもないボタンは ︙ の中だけに出ます(︙ にはいつも全部出ます)。押すとメニューでも動かせます' },
+    { id: 'thread', name: 'スレッド表示画面', note: 'ボタンをつかんで帯に入れると、その位置に出ます。真ん中(スレタイ・空き)より左に落とせば左に、右なら右に付きます。本文の四隅などの点線の枠に入れると、本文の上に浮かせて出ます。隅では枠の中と同じ順に縦に積み、上下の真ん中では横に並べます(先頭へ・一番下へは、先頭・一番下にいないときだけ出ます)。帯にも枠にもないボタンは ︙ の中だけに出ます(︙ にはいつも全部出ます)。押すとメニューでも動かせます' },
     { id: 'list', name: 'スレッド一覧画面', note: `ボタンとタブをつかんで帯に入れると、その位置に出ます。タブ(並べ方・絞り込み)はタブの帯にだけ入ります${isMobile ? '' : '(数字キーの 1・2・3… は左から順に当たります)'}。帯にないボタンは ︙ の中だけに出ます` },
     { id: 'post', name: 'レスの操作バー', note: 'レスにマウスを乗せたとき、右上に出すボタンです。⋯ のメニューにある操作はどれも並べられます。⋯ も外せ、全部外すとバーは出ません', desktop: true },
     { id: 'card', name: 'スレッドの操作バー', note: 'スレにマウスを乗せたとき、右上に出すボタンです。右クリックのメニューにある操作はどれも並べられます。⋯ も外せ、全部外すとバーは出ません', desktop: true },
@@ -197,7 +180,6 @@ export function ToolbarsTab({ settings: s, update, folders }: Pick<SettingsProps
         onClick={() => {
           update(key, {})
           update(orderKey, {})
-          if (!isMobile) update('floatingButtonShape', 'circle')
         }}
         className="text-xs text-c-text-muted hover:text-c-accent underline"
       >

@@ -25,6 +25,8 @@ export interface DockSpec {
   trailing?: string
   /** これより少なくは外せない */
   minItems?: number
+  /** 部品を縦に積む(浮かせるボタンの隅)。up は 1 つ目を下にして上へ、down は 1 つ目を上にして下へ。なければ横に並べる */
+  stack?: 'up' | 'down'
 }
 
 interface Drag {
@@ -63,16 +65,16 @@ export function ChipDock(props: {
    */
   mock?: { kind: 'screen' | 'card'; content: string }
   /**
-   * 画面の見本の中身の上に置く箱(スレ表示の浮かせるボタン)。row は上(0)・下の 1 つ上(1)・下(2)、col は左(0)・真ん中(1)・右(2)。
+   * 画面の見本の中身の上に置く箱(スレ表示の浮かせるボタン)。row は上(0)・下(1)、col は左(0)・真ん中(1)・右(2)。
    * 見本(mock の screen)のときだけ描く
    */
-  floats?: { key: string; row: 0 | 1 | 2; col: 0 | 1 | 2 }[]
+  floats?: { key: string; row: 0 | 1; col: 0 | 1 | 2 }[]
 }) {
   const [drag, setDrag] = useState<Drag>()
   const [menu, setMenu] = useState<{ pos: MenuPos; items: MenuItem[] }>()
   const rootRef = useRef<HTMLDivElement>(null)
 
-  /** 指・マウスの位置の下にある箱と、そこで入る位置(左から何番目か) */
+  /** 指・マウスの位置の下にある箱と、そこで入る位置(並びの何番目か。横は左から、縦に積む箱は積む向きに数える) */
   const dropTarget = (d: Drag): { dock: DockSpec; index: number } | undefined => {
     const root = rootRef.current
     if (!root) return undefined
@@ -82,7 +84,8 @@ export function ChipDock(props: {
         const i = Number(el.dataset.dockIndex)
         if (d.from?.dock === dock.key && i === d.from.index) return
         const c = el.getBoundingClientRect()
-        if (d.x > c.left + c.width / 2) index++
+        const past = dock.stack === 'down' ? d.y > c.top + c.height / 2 : dock.stack === 'up' ? d.y < c.top + c.height / 2 : d.x > c.left + c.width / 2
+        if (past) index++
       })
       return index
     }
@@ -109,14 +112,7 @@ export function ChipDock(props: {
       if (!box) continue
       const r = box.getBoundingClientRect()
       if (d.x < r.left - tol || d.x > r.right + tol || d.y < r.top - tol || d.y > r.bottom + tol) continue
-      let index = 0
-      box.querySelectorAll<HTMLElement>('[data-dock-index]').forEach((el) => {
-        const i = Number(el.dataset.dockIndex)
-        if (d.from?.dock === dock.key && i === d.from.index) return
-        const c = el.getBoundingClientRect()
-        if (d.x > c.left + c.width / 2) index++
-      })
-      return { dock, index }
+      return { dock, index: countLeftOf(dock, box) }
     }
     return undefined
   }
@@ -199,9 +195,14 @@ export function ChipDock(props: {
     }
     const dock = props.docks.find((d) => d.key === from.dock)!
     const removable = dock.items.length > (dock.minItems ?? 0)
+    // 前へ・後ろへの言葉と印は、箱の並べ方に合わせる(下から積む箱では、前 = 下)
+    const [prev, next] =
+      dock.stack === 'up' ? [{ label: '下へ', icon: 'expand_more' }, { label: '上へ', icon: 'expand_less' }]
+      : dock.stack === 'down' ? [{ label: '上へ', icon: 'expand_less' }, { label: '下へ', icon: 'expand_more' }]
+      : [{ label: '左へ', icon: 'chevron_left' }, { label: '右へ', icon: 'chevron_right' }]
     return [
-      ...(from.index > 0 ? [{ label: '左へ', icon: 'chevron_left', onClick: () => props.onMove(dock.key, from.index, from.index - 1) }] : []),
-      ...(from.index < dock.items.length - 1 ? [{ label: '右へ', icon: 'chevron_right', onClick: () => props.onMove(dock.key, from.index, from.index + 1) }] : []),
+      ...(from.index > 0 ? [{ ...prev, onClick: () => props.onMove(dock.key, from.index, from.index - 1) }] : []),
+      ...(from.index < dock.items.length - 1 ? [{ ...next, onClick: () => props.onMove(dock.key, from.index, from.index + 1) }] : []),
       ...props.docks
         .filter((d) => d.key !== dock.key && removable && (!props.allowIn || props.allowIn(item, d.key)))
         .map((d) => ({
@@ -260,10 +261,16 @@ export function ChipDock(props: {
     )
   }
 
-  /** 箱の中の部品の並び。掴んでいる間は、離したら入る所に差し色の縦の線 */
+  /**
+   * 箱の中の部品の並び。掴んでいる間は、離したら入る所に差し色の線(横に並べる箱は縦の線、縦に積む箱は横の線)。
+   * 縦に積む箱では、線は部品の手前(up は下・down は上)に出す。外側の箱も同じ向き(flex-col・flex-col-reverse)に並べる
+   */
   const dockItems = (dock: DockSpec) => {
     const over = target?.dock.key === dock.key
     const n = dock.items.length - (drag?.from?.dock === dock.key ? 1 : 0)
+    const wrap = dock.stack === 'up' ? 'flex-col-reverse' : dock.stack === 'down' ? 'flex-col' : 'items-center'
+    const bar = dock.stack ? 'h-0.5 w-7' : 'w-0.5 h-7'
+    const gap = dock.stack === 'up' ? 'mt-1' : dock.stack === 'down' ? 'mb-1' : 'mr-1'
     let k = 0
     return (
       <>
@@ -272,13 +279,13 @@ export function ChipDock(props: {
           const line = over && !skipped && target?.index === k
           if (!skipped) k++
           return (
-            <span key={`${dock.key}:${i}`} className="flex items-center flex-shrink-0">
-              {line && <span className="w-0.5 h-7 bg-c-accent rounded mr-1" />}
+            <span key={`${dock.key}:${i}`} className={`flex ${wrap} flex-shrink-0`}>
+              {line && <span className={`${bar} bg-c-accent rounded ${gap}`} />}
               {chip(item, { dock: dock.key, index: i })}
             </span>
           )
         })}
-        {over && target && target.index >= n && <span className="w-0.5 h-7 bg-c-accent rounded flex-shrink-0" />}
+        {over && target && target.index >= n && <span className={`${bar} bg-c-accent rounded flex-shrink-0`} />}
       </>
     )
   }
@@ -332,7 +339,8 @@ export function ChipDock(props: {
     )
   }
   /**
-   * 中身の上に浮かせるボタンの箱: 上の段(左上・上中央・右上)・中身の見本・下の 1 つ上の段・下の段を、実際の位置の通りに並べる。
+   * 中身の上に浮かせるボタンの箱: 上の段(左上・上中央・右上)・中身の見本・下の段(左下・下中央・右下)を、実際の位置の通りに並べる。
+   * 隅の箱は実際と同じ順に縦に積み(上の隅は上から、下の隅は下から)、名前も隅の側に置く。真ん中の箱は横に並べる。
    * 真ん中の列の箱がなければ(スマホ)、左右の 2 列
    */
   const renderFloats = () => {
@@ -343,17 +351,19 @@ export function ChipDock(props: {
       const dock = f && props.docks.find((x) => x.key === f.key)
       if (!dock) return <span key={`${row}:${col}`} />
       const over = target?.dock.key === dock.key
+      const align = col === 0 ? 'items-start' : col === 2 ? 'items-end' : 'items-center'
       return (
         <div
           key={dock.key}
           data-dock={dock.key}
           title={dock.label}
-          className={`flex flex-wrap items-center content-start gap-0.5 min-h-[3.25rem] min-w-0 p-1 rounded-lg border border-dashed transition-colors ${
-            col === 0 ? 'justify-start' : col === 2 ? 'justify-end' : 'justify-center'
-          } ${over ? 'border-c-accent border-solid bg-[var(--c-accent-wash)]' : 'border-c-border-strong'}`}
+          // 下の段は名前を下(隅の側)に。部品は箱の端(隅の側)から積む
+          className={`flex ${row === 0 ? 'flex-col' : 'flex-col-reverse'} ${align} gap-0.5 min-h-[3.25rem] min-w-0 p-1 rounded-lg border border-dashed transition-colors ${
+            over ? 'border-c-accent border-solid bg-[var(--c-accent-wash)]' : 'border-c-border-strong'
+          }`}
         >
           <span className={`w-full text-[10px] leading-tight text-c-text-muted px-0.5 ${col === 0 ? 'text-left' : col === 2 ? 'text-right' : 'text-center'}`}>{dock.label}</span>
-          {dockItems(dock)}
+          <div className={`flex gap-0.5 ${dock.stack === 'up' ? 'flex-col-reverse' : dock.stack === 'down' ? 'flex-col' : 'flex-wrap justify-center'} ${align}`}>{dockItems(dock)}</div>
         </div>
       )
     }
@@ -373,7 +383,6 @@ export function ChipDock(props: {
           <span className="text-xs text-c-text-muted">点線の枠({cols === 3 ? '四隅・上下の真ん中' : '四隅'})に入れたボタンは、本文の上に浮かせて出ます</span>
         </div>
         {row(1)}
-        {row(2)}
       </div>
     )
   }

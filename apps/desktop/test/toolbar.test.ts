@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fabShown, fabSlotsFor, foldMenuActions, migrateBarLayout, moreMenuActions, openSub, resolvePlacements } from '../src/utils/toolbar'
+import { barActionsFor, fabShown, fabSlotsFor, foldMenuActions, migrateBarLayout, migrateFabUp, moreMenuActions, openSub, orderBy, resolvePlacements, type BarLayout } from '../src/utils/toolbar'
 
 describe('resolvePlacements', () => {
   it('何も変えていなければ既定の置き場所', () => {
@@ -29,9 +29,9 @@ describe('resolvePlacements', () => {
   })
 
   it('浮かせるボタンの置き場所にも置ける・帯や ︙ にも動かせる', () => {
-    const p = resolvePlacements('thread', { thread: { search: 'fabTopLeft', refresh: 'fabBottomRightUp', gallery: 'fabTopCenter', bottom: 'header' } })
+    const p = resolvePlacements('thread', { thread: { search: 'fabTopLeft', refresh: 'fabBottomRight', gallery: 'fabTopCenter', bottom: 'header' } })
     expect(p.search).toBe('fabTopLeft')
-    expect(p.refresh).toBe('fabBottomRightUp')
+    expect(p.refresh).toBe('fabBottomRight')
     expect(p.gallery).toBe('fabTopCenter')
     expect(p.bottom).toBe('header')
   })
@@ -43,12 +43,53 @@ describe('resolvePlacements', () => {
     expect(m.refresh).toBe('fabTopRight')
     expect(resolvePlacements('list', { list: { refresh: 'fabBottomRight' } }).refresh).toBe('footer')
   })
+
+  it('試しの版の「下の隅の 1 つ上」は、同じ側の下の隅として読む', () => {
+    const saved = { thread: { refresh: 'fabBottomRightUp', search: 'fabBottomLeftUp' } } as unknown as BarLayout
+    expect(resolvePlacements('thread', saved)).toMatchObject({ refresh: 'fabBottomRight', search: 'fabBottomLeft' })
+    expect(resolvePlacements('thread', saved, true)).toMatchObject({ refresh: 'fabBottomRight', search: 'fabBottomLeft' })
+  })
+})
+
+describe('migrateFabUp(「下の隅の 1 つ上」を下の隅へ)', () => {
+  const up = (rec: Record<string, string>) => ({ thread: rec }) as unknown as BarLayout
+  /** その隅に積む順(並びの順に、隅から) */
+  const stackOf = (layout: BarLayout, order: string[] | undefined, slot: string, mobile = false) => {
+    const p = resolvePlacements('thread', layout, mobile)
+    return orderBy(barActionsFor('thread', mobile), order).map((a) => a.id).filter((id) => p[id] === slot)
+  }
+
+  it('なければ何もしない', () => {
+    expect(migrateFabUp({ thread: { search: 'fabTopLeft' } }, {}, false)).toBeUndefined()
+    expect(migrateFabUp({}, {}, false)).toBeUndefined()
+  })
+
+  it('同じ側の下の隅へ移し、その隅にもとからあるボタンの上(並びの後ろ)に積む', () => {
+    // 右下には既定の一番下へ(bottom)がある。refresh は並びでは bottom より後ろ、search・gallery は前
+    const m = migrateFabUp(up({ search: 'fabBottomRightUp', gallery: 'fabBottomRightUp', refresh: 'fabBottomLeftUp', favorite: 'fabBottomLeft' }), {}, false)!
+    expect(m.layout.thread).toEqual({ search: 'fabBottomRight', gallery: 'fabBottomRight', refresh: 'fabBottomLeft', favorite: 'fabBottomLeft' })
+    expect(stackOf(m.layout, m.order.thread, 'fabBottomRight')).toEqual(['bottom', 'search', 'gallery'])
+    expect(stackOf(m.layout, m.order.thread, 'fabBottomLeft')).toEqual(['favorite', 'refresh'])
+    // 2 度目は何もしない
+    expect(migrateFabUp(m.layout, m.order, false)).toBeUndefined()
+  })
+
+  it('隅が空なら、その隅の 1 つ目になる。並べ替えてあった順は保つ', () => {
+    const m = migrateFabUp(up({ bottom: 'header', refresh: 'fabBottomRightUp', search: 'fabBottomRightUp' }), { thread: ['refresh', 'search'] }, true)!
+    expect(stackOf(m.layout, m.order.thread, 'fabBottomRight', true)).toEqual(['refresh', 'search'])
+    expect(resolvePlacements('thread', m.layout, true).bottom).toBe('header')
+  })
+
+  it('スマホだけ・PC だけの操作の並びは残す', () => {
+    const m = migrateFabUp(up({ search: 'fabBottomRightUp' }), { thread: ['back', 'search', 'refresh'] }, false)!
+    expect(m.order.thread).toContain('back')
+  })
 })
 
 describe('fabSlotsFor', () => {
-  it('PC は 8 か所、スマホは真ん中を除いた 6 か所、スレ一覧はなし', () => {
-    expect(fabSlotsFor('thread', false)).toHaveLength(8)
-    expect(fabSlotsFor('thread', true)).toEqual(['fabTopLeft', 'fabTopRight', 'fabBottomLeftUp', 'fabBottomRightUp', 'fabBottomLeft', 'fabBottomRight'])
+  it('PC は 6 か所(四隅・上下の真ん中)、スマホは四隅だけ、スレ一覧はなし', () => {
+    expect(fabSlotsFor('thread', false)).toEqual(['fabTopLeft', 'fabTopCenter', 'fabTopRight', 'fabBottomLeft', 'fabBottomCenter', 'fabBottomRight'])
+    expect(fabSlotsFor('thread', true)).toEqual(['fabTopLeft', 'fabTopRight', 'fabBottomLeft', 'fabBottomRight'])
     expect(fabSlotsFor('list', false)).toEqual([])
   })
 })

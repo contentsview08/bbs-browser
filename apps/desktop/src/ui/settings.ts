@@ -16,7 +16,7 @@ import { todayDateString, type NgRule } from '../utils/ng'
 import type { Keymap } from '../utils/keymap'
 import { clampLiveRefresh, clampLiveSpeed, LIVE_REFRESH_DEFAULT, LIVE_SPEED_DEFAULT } from '../utils/autoScroll'
 import { backgroundError } from '../utils/backgroundError'
-import { migrateBarLayout, type BarLayout, type BarOrder } from '../utils/toolbar'
+import { migrateBarLayout, migrateFabUp, type BarLayout, type BarOrder } from '../utils/toolbar'
 import { DEFAULT_UPLOAD_HOST, migrateUploadHost, type UploadHost } from '../host/uploader'
 import { broadcast, onBroadcast } from '../host/crossWindow'
 import { migrateLegacyKeywords, type KeywordRule } from '../utils/keywords'
@@ -611,8 +611,6 @@ export interface AppSettings {
   /** ボタンの並び(画面ごとの操作 id の順。並べ替えたときだけ持つ)。スマホは PC と別 */
   barOrder: BarOrder
   mobileBarOrder: BarOrder
-  /** スレ表示に浮かせるボタン(四隅)の形。丸か角の丸い四角(PC。スマホはいつも角の丸い四角) */
-  floatingButtonShape: 'circle' | 'rounded'
   /** 一番下へ(bottom)の既定を右下に浮かせるボタンへ改めたときの、配置の読み替え(utils/toolbar.ts の migrateBarLayout)を済ませた(端末ごと) */
   barLayoutFabMigrated: boolean
   /** 設定画面で、高度な設定も見せる(オフなら、よく使う項目だけ) */
@@ -871,7 +869,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   mobileBarLayout: {},
   barOrder: {},
   mobileBarOrder: {},
-  floatingButtonShape: 'circle',
   barLayoutFabMigrated: false,
   showAdvanced: false,
   accent: '',
@@ -1350,6 +1347,15 @@ export function useSettings(store: LogStore | undefined, opts: { font?: boolean 
           }
           next.barLayoutFabMigrated = true
           void store.setSetting('barLayoutFabMigrated', true)
+        }
+        // 試しの版の「下の隅の 1 つ上」は、同じ側の下の隅の上へ(隅は 1 か所にして、縦に積むようにした)
+        for (const [lk, ok, mobile] of [['barLayout', 'barOrder', false], ['mobileBarLayout', 'mobileBarOrder', true]] as const) {
+          const m = migrateFabUp(next[lk], next[ok], mobile)
+          if (!m) continue
+          next[lk] = m.layout
+          next[ok] = m.order
+          void store.setSetting(lk, m.layout)
+          void store.setSetting(ok, m.order)
         }
         // 自分の帯の側(ownStyle)は migrateOld で前の決め方から写す。保存しておかないと起動のたびに写し直し、あとで人気の側を変えたときに自分の帯まで動くので 1 度書く
         if (!('ownStyle' in savedAny) || savedAny.ownStyle === 'auto') void store.setSetting('ownStyle', next.ownStyle)

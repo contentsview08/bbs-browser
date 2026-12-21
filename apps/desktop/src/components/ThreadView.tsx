@@ -2572,7 +2572,6 @@ export default function ThreadView(props: Props) {
         actions={barActions}
         placements={placements}
         hidden={fabHidden}
-        shape={settings.floatingButtonShape}
         mobile={isMobile}
         inset={fabInset}
       />

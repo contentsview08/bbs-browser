@@ -33,6 +33,14 @@ describe('設定の書き出しと読み込み', () => {
     expect(importableSettings(parsed, DEFAULT_SETTINGS).autoRefreshSec).toBe(10)
   })
 
+  it('隅の積み方は書き出して戻せ、知らない隅・向きは読まない', () => {
+    const parsed = parseBackup(JSON.stringify(settingsFile({ ...DEFAULT_SETTINGS, fabStack: { fabTopRight: 'horizontal' } })))
+    if (parsed.kind !== 'settings') throw new Error(parsed.kind)
+    expect(importableSettings(parsed, DEFAULT_SETTINGS).fabStack).toEqual({ fabTopRight: 'horizontal' })
+    const bad = { ...parsed, settings: { fabStack: { fabTopRight: 'sideways', fabTopCenter: 'horizontal', fabBottomLeft: 'horizontal', __proto__x: 1 } as never } }
+    expect(importableSettings(bad, DEFAULT_SETTINGS).fabStack).toEqual({ fabBottomLeft: 'horizontal' })
+  })
+
   it('未読を上にの設定も書き出して戻せる', () => {
     const parsed = parseBackup(JSON.stringify(settingsFile({ ...DEFAULT_SETTINGS, unreadFirst: true })))
     if (parsed.kind !== 'settings') throw new Error(parsed.kind)

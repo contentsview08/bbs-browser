@@ -1,7 +1,7 @@
 import { useContext, useState } from 'react'
 import { isMobile } from '../../utils/platform'
 import { ChipDock, type DockItem, type DockSpec } from './ChipDock'
-import { barActionsFor, fabSlotsFor, orderBy, resolvePlacements, type BarArea, type FabSlot, type Placement, FAB_SLOTS, PLACEMENTS } from '../../utils/toolbar'
+import { barActionsFor, fabGrow, fabSlotsFor, fabStackOf, isCorner, orderBy, resolvePlacements, type BarArea, type FabSlot, type Placement, FAB_SLOTS, PLACEMENTS } from '../../utils/toolbar'
 import { type SettingsProps, Section, OrderEditor, SearchContext } from './common'
 import { postToolbarAll } from './WriteTab'
 import { THREAD_TOOLBAR_ITEMS } from './ThreadsTab'
@@ -19,8 +19,6 @@ const FAB_CELLS: Record<FabSlot, { row: 0 | 1; col: 0 | 1 | 2 }> = {
   fabBottomCenter: { row: 1, col: 1 },
   fabBottomRight: { row: 1, col: 2 },
 }
-/** 箱の中の並べ方。実際と同じに、上の隅は上から下へ、下の隅は下から上へ縦に積み、真ん中は横に並べる */
-const fabStack = (f: FabSlot) => (f === 'fabTopCenter' || f === 'fabBottomCenter' ? undefined : f.startsWith('fabTop') ? ('down' as const) : ('up' as const))
 
 /**
  * ボタンの配置(スマホ版の「ボタンの配置」と同じ作り)。はじめに画面の見本の札を並べ、押すとその画面のページ。
@@ -71,8 +69,27 @@ export function ToolbarsTab({ settings: s, update, folders }: Pick<SettingsProps
     }
     if (areaKey === 'list') docks.push({ key: 'tabs', label: 'タブ', items: tabs.map(tabItem) })
     // スレッド表示画面は、本文の上に浮かせるボタンの箱(四隅・上下の真ん中。スマホは真ん中なし)も
+    // 箱の中は実際と同じ向き・順に並べる(縦なら上の隅は上から・下の隅は下から、横なら右の隅は右から・左の隅は左から。真ん中は横)。
+    // PC は隅ごとに、名前の横のボタンで縦に積む・横に積むを切り替える
     const fabs = fabSlotsFor(areaKey, isMobile)
-    for (const f of fabs) docks.push({ key: f, label: FAB_SLOTS.find((x) => x.key === f)!.name, items: zoneItems(f).map(item), stack: fabStack(f) })
+    for (const f of fabs) {
+      const dir = isCorner(f) ? fabStackOf(s.fabStack, f, isMobile) : 'vertical'
+      const toggle =
+        isCorner(f) && !isMobile
+          ? {
+              icon: dir === 'vertical' ? 'swap_vert' : 'swap_horiz',
+              title: dir === 'vertical' ? '縦に積む(押すと横に積む)' : '横に積む(押すと縦に積む)',
+              onClick: () => {
+                const next = { ...s.fabStack }
+                // 既定(縦)に戻すときは保存から消す
+                if (dir === 'vertical') next[f] = 'horizontal'
+                else delete next[f]
+                update('fabStack', next)
+              },
+            }
+          : undefined
+      docks.push({ key: f, label: FAB_SLOTS.find((x) => x.key === f)!.name, items: zoneItems(f).map(item), stack: fabGrow(f, dir), toggle })
+    }
     const isTab = (id: string) => id.startsWith('tab:')
     const setTabs = (next: ListTabKey[]) => update('listTabs', next)
     const editor = (
@@ -115,7 +132,7 @@ export function ToolbarsTab({ settings: s, update, folders }: Pick<SettingsProps
   }
 
   const pages: { id: Screen; name: string; note: string; desktop?: boolean }[] = [
-    { id: 'thread', name: 'スレッド表示画面', note: 'ボタンをつかんで帯に入れると、その位置に出ます。真ん中(スレタイ・空き)より左に落とせば左に、右なら右に付きます。本文の四隅などの点線の枠に入れると、本文の上に浮かせて出ます。隅では枠の中と同じ順に縦に積み、上下の真ん中では横に並べます(先頭へ・一番下へは、先頭・一番下にいないときだけ出ます)。帯にも枠にもないボタンは ︙ の中だけに出ます(︙ にはいつも全部出ます)。押すとメニューでも動かせます' },
+    { id: 'thread', name: 'スレッド表示画面', note: `ボタンをつかんで帯に入れると、その位置に出ます。真ん中(スレタイ・空き)より左に落とせば左に、右なら右に付きます。本文の四隅などの点線の枠に入れると、本文の上に浮かせて出ます。隅では枠の中と同じ順に${isMobile ? '縦に積み' : '積み(枠の名前の横のボタンで縦・横を切り替え)'}、上下の真ん中では横に並べます(先頭へ・一番下へは、先頭・一番下にいないときだけ出ます)。帯にも枠にもないボタンは ︙ の中だけに出ます(︙ にはいつも全部出ます)。押すとメニューでも動かせます` },
     { id: 'list', name: 'スレッド一覧画面', note: `ボタンとタブをつかんで帯に入れると、その位置に出ます。タブ(並べ方・絞り込み)はタブの帯にだけ入ります${isMobile ? '' : '(数字キーの 1・2・3… は左から順に当たります)'}。帯にないボタンは ︙ の中だけに出ます` },
     { id: 'post', name: 'レスの操作バー', note: 'レスにマウスを乗せたとき、右上に出すボタンです。⋯ のメニューにある操作はどれも並べられます。⋯ も外せ、全部外すとバーは出ません', desktop: true },
     { id: 'card', name: 'スレッドの操作バー', note: 'スレにマウスを乗せたとき、右上に出すボタンです。右クリックのメニューにある操作はどれも並べられます。⋯ も外せ、全部外すとバーは出ません', desktop: true },
@@ -180,6 +197,7 @@ export function ToolbarsTab({ settings: s, update, folders }: Pick<SettingsProps
         onClick={() => {
           update(key, {})
           update(orderKey, {})
+          if (!isMobile) update('fabStack', {})
         }}
         className="text-xs text-c-text-muted hover:text-c-accent underline"
       >

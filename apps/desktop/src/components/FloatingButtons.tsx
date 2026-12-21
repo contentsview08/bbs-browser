@@ -1,10 +1,11 @@
 // スレ表示の本文の上に浮かせるボタン(ボタンの配置で「左上」「右下」などに置いた操作。utils/toolbar.ts の FabSlot)。
-// 四隅は 1 つずつのボタンを、並びの順に隅から画面の真ん中へ向かって縦に積む(下の隅は上へ、上の隅は下へ)。
+// 四隅は 1 つずつのボタンを、並びの順に隅から画面の真ん中へ向かって積む。縦(既定)なら下の隅は上へ・上の隅は下へ、
+// 横(PC で隅ごとに選べる。settings の fabStack)なら右の隅は左へ・左の隅は右へ。
 // 上下の真ん中(PC だけ)は、1 本のカプセルの中に横に並べる。カプセルの外は押せない(下の本文を押せるように)
 
 import type { CSSProperties } from 'react'
 import type { BarAction } from './ActionBar'
-import type { FabSlot, Placement } from '../utils/toolbar'
+import { fabGrow, fabStackOf, type CornerSlot, type FabSlot, type FabStack, type Placement } from '../utils/toolbar'
 
 /** 隅のボタンの大きさ(px)と、積むときの間 */
 export const fabSize = (mobile: boolean) => (mobile ? 40 : 44)
@@ -18,6 +19,8 @@ export function FloatingButtons(props: {
   /** いまは隠しておくか(先頭へ・一番下へは、先頭・一番下にいるときは隠す) */
   hidden: (a: BarAction) => boolean
   mobile: boolean
+  /** 隅ごとの積み方(なければ縦。スマホはいつも縦) */
+  stack?: FabStack
   /** 本文の枠の端からの位置。bottom は CSS の式(フッターの分を --footer-offset で足す) */
   inset: { top: number; left: number; right: number; bottom: string }
 }) {
@@ -49,14 +52,19 @@ export function FloatingButtons(props: {
     )
   }
 
-  /** 隅の 1 列。1 つ目を隅に置き、2 つ目からは真ん中へ向かって積む */
+  /** 隅の 1 列。1 つ目を隅に置き、2 つ目からは真ん中へ向かって積む(隠れているボタンも場所は取ったまま。ほかが跳ねないように) */
   const corner = (side: 'left' | 'right', top: boolean) => {
-    const list = at(top ? (side === 'left' ? 'fabTopLeft' : 'fabTopRight') : side === 'left' ? 'fabBottomLeft' : 'fabBottomRight')
+    const slot: CornerSlot = top ? (side === 'left' ? 'fabTopLeft' : 'fabTopRight') : side === 'left' ? 'fabBottomLeft' : 'fabBottomRight'
+    const list = at(slot)
     if (list.length === 0) return null
+    const grow = fabGrow(slot, fabStackOf(props.stack, slot, mobile))
+    const dir = grow === 'up' ? 'flex-col-reverse' : grow === 'down' ? 'flex-col' : grow === 'left' ? 'flex-row-reverse' : 'flex-row'
+    // 縦は隅の側(左右)に、横は隅の側(上下)にそろえる
+    const align = grow === 'up' || grow === 'down' ? (side === 'left' ? 'items-start' : 'items-end') : top ? 'items-start' : 'items-end'
     return (
       <div
         key={`${side}${top ? 'Top' : 'Bottom'}`}
-        className={`absolute z-20 flex ${top ? 'flex-col' : 'flex-col-reverse'} ${side === 'left' ? 'items-start' : 'items-end'} pointer-events-none`}
+        className={`absolute z-20 flex ${dir} ${align} pointer-events-none`}
         style={{ gap: FAB_GAP, [side]: inset[side], ...(top ? { top: inset.top } : { bottom: inset.bottom }) }}
       >
         {list.map((a) => cornerButton(a, top))}

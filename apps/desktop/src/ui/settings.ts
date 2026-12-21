@@ -16,7 +16,7 @@ import { todayDateString, type NgRule } from '../utils/ng'
 import type { Keymap } from '../utils/keymap'
 import { clampLiveRefresh, clampLiveSpeed, LIVE_REFRESH_DEFAULT, LIVE_SPEED_DEFAULT } from '../utils/autoScroll'
 import { backgroundError } from '../utils/backgroundError'
-import { migrateBarLayout, migrateFabUp, type BarLayout, type BarOrder } from '../utils/toolbar'
+import { migrateBarLayout, migrateFabUp, type BarLayout, type BarOrder, type FabStack } from '../utils/toolbar'
 import { DEFAULT_UPLOAD_HOST, migrateUploadHost, type UploadHost } from '../host/uploader'
 import { broadcast, onBroadcast } from '../host/crossWindow'
 import { migrateLegacyKeywords, type KeywordRule } from '../utils/keywords'
@@ -611,6 +611,8 @@ export interface AppSettings {
   /** ボタンの並び(画面ごとの操作 id の順。並べ替えたときだけ持つ)。スマホは PC と別 */
   barOrder: BarOrder
   mobileBarOrder: BarOrder
+  /** 浮かせるボタンの四隅の積み方(PC だけ。変えた隅だけ持ち、ない隅は縦に積む) */
+  fabStack: FabStack
   /** 一番下へ(bottom)の既定を右下に浮かせるボタンへ改めたときの、配置の読み替え(utils/toolbar.ts の migrateBarLayout)を済ませた(端末ごと) */
   barLayoutFabMigrated: boolean
   /** 設定画面で、高度な設定も見せる(オフなら、よく使う項目だけ) */
@@ -869,6 +871,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   mobileBarLayout: {},
   barOrder: {},
   mobileBarOrder: {},
+  fabStack: {},
   barLayoutFabMigrated: false,
   showAdvanced: false,
   accent: '',

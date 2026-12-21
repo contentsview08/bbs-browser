@@ -7,6 +7,7 @@ import { isAutoLoadable } from './safeUrl'
 import { migrateOld, migrateValues, LIST_TABS, HISTORY_TABS, type AppSettings } from '../ui/settings'
 import type { NgRule, NgTarget } from './ng'
 import { isKeywordRule, migrateLegacyKeywords } from './keywords'
+import { cleanFabStack } from './toolbar'
 
 const APP = 'bbs-browser'
 /** Android 版のバックアップの名乗り。設定の名前と形は同じなので、そのまま読む */
@@ -255,6 +256,8 @@ export function importableSettings(file: SettingsFile, defaults: AppSettings): P
       typeof d === 'object' && d !== null && !Array.isArray(d) ? sameShape(d as Record<string, unknown>, value as Record<string, unknown>, OBJECT_VALUE_SAMPLES[k]) : value
   }
   // id がないと消すときに見分けられず、enabled がないと黙って切れてしまう
+  // 隅の積み方は、知っている隅と向きだけ(知らない文字のまま描くと、並べ方が決まらない)
+  if (out.fabStack) out.fabStack = cleanFabStack(out.fabStack)
   if (out.ngRules) out.ngRules = out.ngRules.map((r) => ({ ...r, id: r.id || crypto.randomUUID(), enabled: r.enabled !== false }))
   // 古い版のファイルも、保存してある設定を読むときと同じく今の形に読み替える
   const merged = { ...out, ...migrateOld(file.settings) }

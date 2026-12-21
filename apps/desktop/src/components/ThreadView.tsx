@@ -34,7 +34,7 @@ import { postWebUrl, shareItems } from '../utils/share'
 import MediaGallery, { collectMedia } from './MediaGallery'
 import type { PostAccountOption } from './PostAccountMenu'
 import { ActionButtons, MOBILE_HEAD_BTN, MOBILE_HEAD_ICON, MoreMenu, useBarContextMenu, type BarAction } from './ActionBar'
-import { fabShown, inBar, mobileMenuActions, moreMenuActions, orderBy, resolvePlacements } from '../utils/toolbar'
+import { fabShown, fabStackOf, fabStackRows, inBar, mobileMenuActions, moreMenuActions, orderBy, resolvePlacements } from '../utils/toolbar'
 import { FAB_CAPSULE_H, FAB_GAP, FloatingButtons, fabSize } from './FloatingButtons'
 import ActionSheet, { type SheetItem } from './ActionSheet'
 import { onWifi } from '../utils/network'
@@ -1572,7 +1572,8 @@ export default function ThreadView(props: Props) {
     bottom: `calc(var(--footer-offset, 0px) + ${fabMargin}px)`,
   }
   const bottomCapsuleShown = !isMobile && barActions.some((a) => placements[a.id] === 'fabBottomCenter' && !fabHidden(a))
-  const topRightFabs = barActions.filter((a) => placements[a.id] === 'fabTopRight').length
+  // 右上のボタンが縦に何段ぶんあるか(横に並べていれば 1 段)
+  const topRightRows = fabStackRows(barActions.filter((a) => placements[a.id] === 'fabTopRight').length, fabStackOf(settings.fabStack, 'fabTopRight', isMobile))
 
   /** Esc を 2 回押して、選んでいるレスの印を隠しているか(選んでいる場所は残す) */
   const [cursorHidden, setCursorHidden] = useState(false)
@@ -2573,6 +2574,7 @@ export default function ThreadView(props: Props) {
         placements={placements}
         hidden={fabHidden}
         mobile={isMobile}
+        stack={settings.fabStack}
         inset={fabInset}
       />
       {/* 新着が届いたのに画面の外(下・絞り込みで隠れている)にあるとき、下から少しのあいだ出す札。押すと新着の頭へ */}
@@ -2597,7 +2599,7 @@ export default function ThreadView(props: Props) {
           onChange={(v) => props.onUpdateSetting?.('liveScrollSpeed', v)}
           onPreview={setLiveSpeedPreview}
           // 右上に浮かせたボタンがあれば、その下に
-          style={{ top: (headerInScroll ? headerHeight : 0) + 8 + topRightFabs * (fabSize(isMobile) + FAB_GAP), right: fabInset.right }}
+          style={{ top: (headerInScroll ? headerHeight : 0) + 8 + topRightRows * (fabSize(isMobile) + FAB_GAP), right: fabInset.right }}
         />
       )}
       <div

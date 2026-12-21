@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { barActionsFor, fabShown, fabSlotsFor, foldMenuActions, migrateBarLayout, migrateFabUp, moreMenuActions, openSub, orderBy, resolvePlacements, type BarLayout } from '../src/utils/toolbar'
+import { barActionsFor, cleanFabStack, fabGrow, fabShown, fabStackOf, fabStackRows, fabSlotsFor, foldMenuActions, migrateBarLayout, migrateFabUp, moreMenuActions, openSub, orderBy, resolvePlacements, type BarLayout } from '../src/utils/toolbar'
 
 describe('resolvePlacements', () => {
   it('何も変えていなければ既定の置き場所', () => {
@@ -169,5 +169,42 @@ describe('openSub', () => {
   })
   it('なくなった項目は大項目へ戻す', () => {
     expect(openSub(items, ['A', 'Z'])).toBeUndefined()
+  })
+})
+
+describe('隅の積み方', () => {
+  it('保存がなければ縦。スマホは横を保存してあっても縦', () => {
+    expect(fabStackOf(undefined, 'fabTopRight', false)).toBe('vertical')
+    expect(fabStackOf({ fabTopRight: 'horizontal' }, 'fabTopRight', false)).toBe('horizontal')
+    expect(fabStackOf({ fabTopRight: 'horizontal' }, 'fabTopLeft', false)).toBe('vertical')
+    expect(fabStackOf({ fabTopRight: 'horizontal' }, 'fabTopRight', true)).toBe('vertical')
+  })
+
+  it('隅から画面の真ん中へ向かって積む(縦は上下、横は左右)', () => {
+    expect(fabGrow('fabBottomRight', 'vertical')).toBe('up')
+    expect(fabGrow('fabBottomLeft', 'vertical')).toBe('up')
+    expect(fabGrow('fabTopRight', 'vertical')).toBe('down')
+    expect(fabGrow('fabTopLeft', 'vertical')).toBe('down')
+    expect(fabGrow('fabBottomRight', 'horizontal')).toBe('left')
+    expect(fabGrow('fabTopRight', 'horizontal')).toBe('left')
+    expect(fabGrow('fabBottomLeft', 'horizontal')).toBe('right')
+    expect(fabGrow('fabTopLeft', 'horizontal')).toBe('right')
+  })
+
+  it('真ん中のカプセルは向きなし(横に並べるだけ)', () => {
+    expect(fabGrow('fabTopCenter', 'horizontal')).toBeUndefined()
+    expect(fabGrow('fabBottomCenter', 'vertical')).toBeUndefined()
+  })
+
+  it('縦に取る段の数は、縦なら数のまま、横なら 1 段(なければ 0)', () => {
+    expect(fabStackRows(3, 'vertical')).toBe(3)
+    expect(fabStackRows(3, 'horizontal')).toBe(1)
+    expect(fabStackRows(0, 'horizontal')).toBe(0)
+  })
+
+  it('読み込んだ値は、知っている隅と向きだけ残す', () => {
+    expect(cleanFabStack({ fabTopRight: 'horizontal', fabBottomLeft: 'vertical', fabTopCenter: 'horizontal', fabTopLeft: 'diagonal', fabBottomRight: 1 })).toEqual({ fabTopRight: 'horizontal', fabBottomLeft: 'vertical' })
+    expect(cleanFabStack(['horizontal'])).toEqual({})
+    expect(cleanFabStack(null)).toEqual({})
   })
 })

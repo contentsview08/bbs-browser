@@ -264,3 +264,40 @@ export function fabShown(id: string, away: { top: boolean; bottom: boolean }): b
   if (id === 'bottom') return away.bottom
   return true
 }
+
+/** 四隅の置き場所(積む向きを選べる所) */
+export type CornerSlot = 'fabTopLeft' | 'fabTopRight' | 'fabBottomLeft' | 'fabBottomRight'
+export const CORNER_SLOTS: readonly CornerSlot[] = ['fabTopLeft', 'fabTopRight', 'fabBottomLeft', 'fabBottomRight']
+export const isCorner = (p: string): p is CornerSlot => (CORNER_SLOTS as readonly string[]).includes(p)
+/** 隅のボタンの積み方。縦(隅から上下の真ん中へ)か横(隅から左右の真ん中へ) */
+export type FabStackDir = 'vertical' | 'horizontal'
+/** 設定に保存する形(PC だけ)。変えた隅だけ持ち、ない隅は縦 */
+export type FabStack = Partial<Record<CornerSlot, FabStackDir>>
+
+/** その隅の積み方。スマホはいつも縦(幅が狭い) */
+export function fabStackOf(stack: FabStack | undefined, slot: CornerSlot, mobile: boolean): FabStackDir {
+  return !mobile && stack?.[slot] === 'horizontal' ? 'horizontal' : 'vertical'
+}
+
+/**
+ * 2 つ目からのボタンが、画面の上で 1 つ目のどちら側へ並んでいくか。隅から画面の真ん中へ向かう
+ * (縦なら下の隅は上へ・上の隅は下へ、横なら右の隅は左へ・左の隅は右へ)。真ん中のカプセルは undefined(横に並べるだけ)
+ */
+export function fabGrow(slot: FabSlot, dir: FabStackDir): 'up' | 'down' | 'left' | 'right' | undefined {
+  if (!isCorner(slot)) return undefined
+  if (dir === 'horizontal') return slot.endsWith('Right') ? 'left' : 'right'
+  return slot.startsWith('fabTop') ? 'down' : 'up'
+}
+
+/** 隅に n 個積んだとき、縦に何段ぶん場所を取るか(右上のボタンの下に実況の速さの札を出すため) */
+export function fabStackRows(n: number, dir: FabStackDir): number {
+  return dir === 'horizontal' ? Math.min(n, 1) : n
+}
+
+/** 読み込んだ値(ファイル・スキン)のうち、知っている隅と向きだけを残す */
+export function cleanFabStack(v: unknown): FabStack {
+  const out: FabStack = {}
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return out
+  for (const [k, x] of Object.entries(v as Record<string, unknown>)) if (isCorner(k) && (x === 'vertical' || x === 'horizontal')) out[k] = x
+  return out
+}

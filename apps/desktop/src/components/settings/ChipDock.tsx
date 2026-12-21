@@ -25,9 +25,17 @@ export interface DockSpec {
   trailing?: string
   /** これより少なくは外せない */
   minItems?: number
-  /** 部品を縦に積む(浮かせるボタンの隅)。up は 1 つ目を下にして上へ、down は 1 つ目を上にして下へ。なければ横に並べる */
-  stack?: 'up' | 'down'
+  /**
+   * 部品を積む向き(浮かせるボタンの隅)。up は 1 つ目を下にして上へ、down は 1 つ目を上にして下へ、
+   * left は 1 つ目を右にして左へ、right は 1 つ目を左にして右へ。なければ横に並べる
+   */
+  stack?: 'up' | 'down' | 'left' | 'right'
+  /** 箱の名前の横に出す小さなボタン(浮かせるボタンの隅の、縦に積む・横に積むの切り替え) */
+  toggle?: { icon: string; title: string; onClick: () => void }
 }
+
+/** 縦に積む箱か */
+const vertical = (dock: DockSpec) => dock.stack === 'up' || dock.stack === 'down'
 
 interface Drag {
   item: DockItem
@@ -84,7 +92,11 @@ export function ChipDock(props: {
         const i = Number(el.dataset.dockIndex)
         if (d.from?.dock === dock.key && i === d.from.index) return
         const c = el.getBoundingClientRect()
-        const past = dock.stack === 'down' ? d.y > c.top + c.height / 2 : dock.stack === 'up' ? d.y < c.top + c.height / 2 : d.x > c.left + c.width / 2
+        const past =
+          dock.stack === 'down' ? d.y > c.top + c.height / 2
+          : dock.stack === 'up' ? d.y < c.top + c.height / 2
+          : dock.stack === 'left' ? d.x < c.left + c.width / 2
+          : d.x > c.left + c.width / 2
         if (past) index++
       })
       return index
@@ -195,10 +207,11 @@ export function ChipDock(props: {
     }
     const dock = props.docks.find((d) => d.key === from.dock)!
     const removable = dock.items.length > (dock.minItems ?? 0)
-    // 前へ・後ろへの言葉と印は、箱の並べ方に合わせる(下から積む箱では、前 = 下)
+    // 前へ・後ろへの言葉と印は、箱の並べ方に合わせる(下から積む箱では、前 = 下。右から並べる箱では、前 = 右)
     const [prev, next] =
       dock.stack === 'up' ? [{ label: '下へ', icon: 'expand_more' }, { label: '上へ', icon: 'expand_less' }]
       : dock.stack === 'down' ? [{ label: '上へ', icon: 'expand_less' }, { label: '下へ', icon: 'expand_more' }]
+      : dock.stack === 'left' ? [{ label: '右へ', icon: 'chevron_right' }, { label: '左へ', icon: 'chevron_left' }]
       : [{ label: '左へ', icon: 'chevron_left' }, { label: '右へ', icon: 'chevron_right' }]
     return [
       ...(from.index > 0 ? [{ ...prev, onClick: () => props.onMove(dock.key, from.index, from.index - 1) }] : []),
@@ -263,14 +276,14 @@ export function ChipDock(props: {
 
   /**
    * 箱の中の部品の並び。掴んでいる間は、離したら入る所に差し色の線(横に並べる箱は縦の線、縦に積む箱は横の線)。
-   * 縦に積む箱では、線は部品の手前(up は下・down は上)に出す。外側の箱も同じ向き(flex-col・flex-col-reverse)に並べる
+   * 線は部品の手前(up は下・down は上・left は右・それ以外は左)に出す。外側の箱も同じ向きに並べる
    */
   const dockItems = (dock: DockSpec) => {
     const over = target?.dock.key === dock.key
     const n = dock.items.length - (drag?.from?.dock === dock.key ? 1 : 0)
-    const wrap = dock.stack === 'up' ? 'flex-col-reverse' : dock.stack === 'down' ? 'flex-col' : 'items-center'
-    const bar = dock.stack ? 'h-0.5 w-7' : 'w-0.5 h-7'
-    const gap = dock.stack === 'up' ? 'mt-1' : dock.stack === 'down' ? 'mb-1' : 'mr-1'
+    const wrap = dock.stack === 'up' ? 'flex-col-reverse' : dock.stack === 'down' ? 'flex-col' : dock.stack === 'left' ? 'flex-row-reverse items-center' : 'items-center'
+    const bar = vertical(dock) ? 'h-0.5 w-7' : 'w-0.5 h-7'
+    const gap = dock.stack === 'up' ? 'mt-1' : dock.stack === 'down' ? 'mb-1' : dock.stack === 'left' ? 'ml-1' : 'mr-1'
     let k = 0
     return (
       <>
@@ -340,7 +353,8 @@ export function ChipDock(props: {
   }
   /**
    * 中身の上に浮かせるボタンの箱: 上の段(左上・上中央・右上)・中身の見本・下の段(左下・下中央・右下)を、実際の位置の通りに並べる。
-   * 隅の箱は実際と同じ順に縦に積み(上の隅は上から、下の隅は下から)、名前も隅の側に置く。真ん中の箱は横に並べる。
+   * 隅の箱は実際と同じ順に積み(縦なら上の隅は上から・下の隅は下から、横なら右の隅は右から・左の隅は左から)、名前も隅の側に置く。
+   * 名前の横には積む向きの切り替え(toggle)。真ん中の箱は横に並べる。
    * 真ん中の列の箱がなければ(スマホ)、左右の 2 列
    */
   const renderFloats = () => {
@@ -362,8 +376,31 @@ export function ChipDock(props: {
             over ? 'border-c-accent border-solid bg-[var(--c-accent-wash)]' : 'border-c-border-strong'
           }`}
         >
-          <span className={`w-full text-[10px] leading-tight text-c-text-muted px-0.5 ${col === 0 ? 'text-left' : col === 2 ? 'text-right' : 'text-center'}`}>{dock.label}</span>
-          <div className={`flex gap-0.5 ${dock.stack === 'up' ? 'flex-col-reverse' : dock.stack === 'down' ? 'flex-col' : 'flex-wrap justify-center'} ${align}`}>{dockItems(dock)}</div>
+          <div className={`w-full flex items-center gap-1 ${col === 2 ? 'flex-row-reverse' : col === 1 ? 'justify-center' : ''}`}>
+            <span className="text-[10px] leading-tight text-c-text-muted px-0.5">{dock.label}</span>
+            {dock.toggle && (
+              <button
+                type="button"
+                onClick={dock.toggle.onClick}
+                title={dock.toggle.title}
+                aria-label={dock.toggle.title}
+                className="flex items-center justify-center w-5 h-5 rounded text-c-text-muted hover:text-c-accent hover:bg-c-surface2"
+              >
+                <span className="material-symbols-outlined text-[16px]">{dock.toggle.icon}</span>
+              </button>
+            )}
+          </div>
+          <div
+            className={`flex gap-0.5 ${
+              dock.stack === 'up' ? 'flex-col-reverse'
+              : dock.stack === 'down' ? 'flex-col'
+              : dock.stack === 'left' ? 'flex-row-reverse flex-wrap justify-start'
+              : dock.stack === 'right' ? 'flex-row flex-wrap justify-start'
+              : 'flex-wrap justify-center'
+            } ${align}`}
+          >
+            {dockItems(dock)}
+          </div>
         </div>
       )
     }

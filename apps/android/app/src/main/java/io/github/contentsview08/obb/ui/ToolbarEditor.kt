@@ -108,8 +108,8 @@ private fun MockLines() = Column(Modifier.fillMaxWidth().height(56.dp).padding(6
 fun ToolbarAreaPage(vm: AppViewModel, area: String) {
     val p = vm.prefs
     PageLead(
-        if (area == "list") "スレッド一覧画面のヘッダーとフッターです。フッターのタブ(並べ方・絞り込み)もボタンと同じように、どこにでも置けます。「左右の境目」より左は左に、右は右に寄ります。部品を長押しして掴み、箱に落とすと入ります(押すとメニューでも動かせます)。箱にないボタンは ︙ のメニューにだけ出ます"
-        else "スレッド表示画面のヘッダーとフッターと、隅に浮かぶボタンです。部品を長押しして掴み、箱に落とすと入ります(押すとメニューでも動かせます)。箱にないボタンは ︙ のメニューにだけ出ます。「チャット欄」「空き」は残りの幅を埋めるので、その右に置いたものは右端に寄ります",
+        if (area == "list") "長押しで掴んで箱に入れます(押すとメニューでも)。タブもボタンと同じに置けます。箱にないボタンは ︙ に出ます"
+        else "長押しで掴んで箱に入れます(押すとメニューでも)。隅の箱のボタンは本文の上に浮かびます。箱にないボタンは ︙ に出ます",
     )
     val layout = toolbarLayout(p, area)
     fun item(id: String) = toolbarPart(area, id)?.let { DockItem(it.id, it.name, it.icon, it.fills) }
@@ -143,7 +143,7 @@ fun ToolbarAreaPage(vm: AppViewModel, area: String) {
 @Composable
 fun HistoryTabsPage(vm: AppViewModel) {
     val p = vm.prefs
-    PageLead("履歴画面に出すタブと、その並び(左から)です。タブを長押しして掴み、箱に落とすと入ります(押すとメニューでも動かせます)。すべては外せません")
+    PageLead("履歴画面に出すタブと並びです。長押しで掴んで箱に入れます(押すとメニューでも)。すべては外せません")
     Group {
         val on = shownPastTabs(p.pastTabs)
         fun item(k: String) = DockItem(k, PAST_TABS.first { it.first == k }.second, null)

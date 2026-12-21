@@ -83,9 +83,9 @@ object Uploader {
     /** 上げ先(設定に出す並び・言葉。PC 版の UPLOAD_HOSTS と同じ)。setting は登録する鍵の名前(なければ登録なしで上げられる) */
     data class HostDef(val key: String, val name: String, val note: String, val setting: String? = null, val openPage: String? = null)
     val HOSTS = listOf(
-        HostDef("tadaup", "ただのうｐろだ", "登録なし。画像・動画(100MB まで)。国内。削除はページで(削除パスをコピーして開く)"),
-        HostDef("pixhost", "Pixhost", "登録なし。画像だけ(10MB まで)。消えない。アプリから消せる。動画はただのうｐろだへ"),
-        HostDef("imgur", "imgur", "ブラウザでアップロードの画面を開くだけ。上げたら出てきたリンクを本文に貼る(API の登録が今はできないため)", openPage = IMGUR_UPLOAD_PAGE),
+        HostDef("tadaup", "ただのうｐろだ", "登録なし。画像・動画(100MB まで)。削除はページで"),
+        HostDef("pixhost", "Pixhost", "登録なし。画像だけ(10MB まで)。アプリから消せる"),
+        HostDef("imgur", "imgur", "ブラウザで上げる画面を開くだけ。リンクは本文に貼る", openPage = IMGUR_UPLOAD_PAGE),
         HostDef("imgbb", "imgbb", "API キーを登録して使う。画像だけ。削除はページで", "API キー"),
     )
     /** 今はない上げ先(catbox・サイトの画面で上げるもの)の保存値は、既定に読み替える */

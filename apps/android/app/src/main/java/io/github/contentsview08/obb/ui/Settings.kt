@@ -334,7 +334,7 @@ private fun SettingsTop(vm: AppViewModel, openFromSearch: (String) -> Unit, open
         NavRow(Icons.Filled.Tune, Color(0xFF7C3AED), "掲示板ごとの設定", desc = "サイトごと・板ごとに変えたいもの") { open("accounts") }
     }
     Group {
-        SwitchRow("詳しい設定を出す", p.showAdvanced, desc = "オフのときは、よく使う項目だけを出します(検索ではいつも全部から探せます)") { p.showAdvanced = it }
+        SwitchRow("詳しい設定を出す", p.showAdvanced, desc = "オフなら、よく使う項目だけを出します(検索は全部から)") { p.showAdvanced = it }
         NavRow(Icons.Filled.CloudSync, Color(0xFF2563EB), io.github.contentsview08.obb.sync.SyncText.LABELS.getValue("section"), desc = "別の端末と履歴やお気に入りを同期") { open("sync") }
         NavRow(Icons.Filled.Backup, Color(0xFF64748B), "バックアップ") { open("backup") }
         NavRow(Icons.Filled.Info, Color(0xFF6B7280), "このアプリについて") { open("about") }
@@ -348,22 +348,22 @@ private fun ThemePage(vm: AppViewModel, open: (String) -> Unit) {
     val p = vm.prefs
     // 初めて開いたときの画面をもう一度(配色・レスの見た目・細かい表示・ボタンの配置を順に)
     Group {
-        NavRow(Icons.Filled.AutoAwesome, Color(0xFF0EA5E9), "クイックセットアップ", desc = "配色・レスの見た目・細かい表示・ボタンの配置を、見本を見ながら順に選びます") { vm.openSetup() }
+        NavRow(Icons.Filled.AutoAwesome, Color(0xFF0EA5E9), "クイックセットアップ", desc = "配色・レスの見た目・ボタンの配置を、見本を見ながら選びます") { vm.openSetup() }
     }
     SchemePreview(Palette.scheme, Palette.own, Palette.accent, Palette.accentText)
     HorizontalDivider(color = Palette.border)
     Group {
         SwitchRow("スマホのダーク・ライトに合わせる", p.followOsTheme, desc = "オンにすると、スマホの設定で配色が切り替わります") { p.followOsTheme = it }
-        if (LocalAdvanced.current) SwitchRow("動きを減らす", p.reduceMotion, desc = "画面の移り方・新着の光り方・数字の繰り上がりを省きます。スマホの「アニメーションを削除」がオンでも同じになります") { p.reduceMotion = it }
+        if (LocalAdvanced.current) SwitchRow("動きを減らす", p.reduceMotion, desc = "画面の移り方・光り方などのアニメーションを省きます(スマホの設定にも従います)") { p.reduceMotion = it }
     }
     // 配色とスキンは同じ族(スキン = 色だけ、または見た目まで含めたまとまり)。選ぶのは上に重ねるパネル(SkinPanel)で
-    Group("スキン", note = "同梱の配色と、保存した・取り込んだスキンから選びます。スキンの保存・色の編集もそこで") {
+    Group("スキン", note = "配色・レスの見た目などをまとめたスキンを選びます") {
         NavRow(Icons.Filled.ColorLens, Color(0xFF8B5CF6), "スキンを選ぶ…", value = currentSkinName(p)) { vm.openSkins() }
     }
-    Group("差し色", note = "ボタン・選んだ印・タブの下線などの色。どのテーマの上でも読める濃さにしてあります") {
+    Group("差し色", note = "ボタン・選んだ印・タブの下線などの色です") {
         ChoiceRow("差し色", p.accent, listOf("" to "テーマの色") + ACCENTS.map { it.key to it.name }) { p.accent = it }
     }
-    Group("背景画像", note = "画面の地に画像を敷き、レスの面を透かします。板ごとに別の画像にするには、掲示板ごとの設定で") {
+    Group("背景画像", note = "画面の地に画像を敷き、レスの面を透かします") {
         BackgroundRows(
             p, { vm.toast = it },
             p.bgImage.ifEmpty { null }, { p.bgImage = it ?: "" },
@@ -377,7 +377,7 @@ private fun ThemePage(vm: AppViewModel, open: (String) -> Unit) {
     }
     StyleOptionsGroup(p)
     // 配色を 1 色ずつ編集する(前の「自分の配色を作る」。保存の場所は同じ customScheme なので、前に作った配色はそのまま使える)
-    Group("配色を編集", note = "地・面・字・強調・未読・自分の 6 色と、帯・線・印などの細かい色を 1 つずつ選べます。編集した配色は「自分の配色」として使え、スキンとして保存もできます") {
+    Group("配色を編集", note = "6 色と細かい色を選べます。編集した配色は「自分の配色」になります") {
         NavRow(Icons.Filled.ColorLens, Color(0xFF8B5CF6), "配色を編集…", value = if (p.customScheme.isEmpty()) null else if (p.scheme == "custom" && !p.followOsTheme) "自分の配色(使っています)" else "自分の配色") { open("custom") }
     }
 }
@@ -418,14 +418,14 @@ fun SkinPanel(vm: AppViewModel) {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                     // OS のダーク・ライトに合わせる切り替えは設定のページに(ここは選ぶだけ)。合わせているときはダーク・ライトを分けて並べる
                     if (!p.followOsTheme) {
-                        Group("配色", note = "色だけを変えます。押すとその場で切り替わります。長押しで、その配色を元にスキンを作れます") {
+                        Group("配色", note = "色だけを変えます。長押しで、その配色を元にスキンを作れます") {
                             SkinCards(plain.map { s -> schemeEntry(s, on = p.lookThemeKey.isEmpty() && p.scheme == s.key) { p.scheme = s.key; p.lookThemeKey = "" } })
                         }
                     } else {
                         Group("ダークのとき") { SkinCards(plain.filter { it.dark }.map { s -> schemeEntry(s, on = p.darkScheme == s.key) { p.darkScheme = s.key; p.lookThemeKey = "" } }) }
                         Group("ライトのとき") { SkinCards(plain.filter { !it.dark }.map { s -> schemeEntry(s, on = p.lightScheme == s.key) { p.lightScheme = s.key; p.lookThemeKey = "" } }) }
                     }
-                    Group("スキン", note = "配色とレスの見た目(と細かい表示・文字と余白)をまとめたものです。前の方が同梱、後ろが入れた・保存したスキン。長押しで、編集・消す") {
+                    Group("スキン", note = "配色やレスの見た目のまとまりです。長押しで編集・消す") {
                         val builtin = lt.BUILTIN_SKINS.map { (key, style) ->
                             val s = schemeOf(key)
                             SkinEntry(
@@ -448,7 +448,7 @@ fun SkinPanel(vm: AppViewModel) {
                         SkinCards(builtin + saved)
                     }
                     // 配っているスキンの一覧(data/SkinCatalog.kt)。押すと入る。入れてあれば押すと当てる
-                    if (sc.ENABLED) Group("もっと探す", note = "配っているスキンの一覧です。入れたスキンは、配る側が新しくすると自動で入れ替わります") {
+                    if (sc.ENABLED) Group("もっと探す", note = "配っているスキンです。入れたスキンは自動で新しくなります") {
                         val cat = vm.skinCatalog
                         val err = vm.skinCatalogError
                         when {
@@ -489,7 +489,7 @@ private fun SkinEditPage(vm: AppViewModel) {
     val p = vm.prefs
     val name = vm.editingSkin
     var saveDialog by remember { mutableStateOf(false) }
-    PageLead(if (name != null) "スキン「$name」を編集しています。変えるとすぐ映ります。終わったら一番下の「このスキンに保存」" else "同梱のものを元に、新しいスキンを作ります。変えるとすぐ映ります。終わったら一番下の「スキンとして保存…」")
+    PageLead(if (name != null) "スキン「$name」を編集中。終わったら一番下の「このスキンに保存」" else "同梱のものを元に新しいスキンを作ります。終わったら一番下の「スキンとして保存…」")
     Spacer(Modifier.height(8.dp))
     CustomSchemeEditor(p)
     Group("差し色") {
@@ -504,7 +504,7 @@ private fun SkinEditPage(vm: AppViewModel) {
         if (name != null) ActionRow("このスキンに保存", Icons.Filled.Check) { vm.saveEditedSkin(name) }
         ActionRow(if (name != null) "別の名前で保存…" else "スキンとして保存…") { saveDialog = true }
     }
-    if (name != null) Text("入れたスキンを編集して保存すると、配る側が新しくしても自動では入れ替わらなくなります", Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = Palette.textMuted, fontSize = 12.sp)
+    if (name != null) Text("編集して保存すると、自動では新しくならなくなります", Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = Palette.textMuted, fontSize = 12.sp)
     if (saveDialog) {
         var newName by remember { mutableStateOf(name ?: "") }
         AlertDialog(
@@ -636,7 +636,7 @@ private fun LookThemeGroup(vm: AppViewModel, open: (String) -> Unit) {
     var removeDialog by remember { mutableStateOf(false) }
     val loadSkin = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.importScheme(uri) }
     val saveSkin = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> if (uri != null) vm.exportTheme(uri) }
-    Group("スキンの管理", note = "スキンは、配色・レスの見た目・細かい表示・文字と余白をまとめたものです(色だけのスキンも作れます)。いまの見た目に名前を付けて保存すると、上の「配色とスキン」に並びます。スキンに入っている項目だけを上書きするので、当ててから気に入らない所を直せます。配られたスキンは、詳細設定の「JSON を貼り付けて当てる」で入ります") {
+    Group("スキンの管理", note = "いまの見た目に名前を付けて保存すると、上の「配色とスキン」に並びます") {
         // 色を 1 つずつ選ぶ(地・面・字・強調・未読・自分の 6 色と、細かい色)。編集した色は上の配色の「自分の配色」になり、スキンとして保存できる
         NavRow(Icons.Filled.ColorLens, Color(0xFF8B5CF6), "配色を編集…", value = if (p.customScheme.isEmpty()) null else "自分の配色") { open("custom") }
         ActionRow("いまの見た目をスキンとして保存…") { saveDialog = true }
@@ -661,7 +661,7 @@ private fun LookThemeGroup(vm: AppViewModel, open: (String) -> Unit) {
             title = { Text("スキンとして保存") },
             text = {
                 Column {
-                    Text("いまの配色・レスの見た目・細かい表示・文字と余白を、この名前のスキンとして保存します。同じ名前があれば入れ替えます", color = Palette.textMuted, fontSize = 13.sp)
+                    Text("いまの見た目をこの名前で保存します。同じ名前は入れ替えます", color = Palette.textMuted, fontSize = 13.sp)
                     Spacer(Modifier.height(10.dp))
                     OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("名前") })
                 }
@@ -694,7 +694,7 @@ private fun StyleOptionsGroup(p: io.github.contentsview08.obb.data.Prefs) {
     fun set(n: io.github.contentsview08.obb.data.StyleOptions) = p.setStyleOptions(style, n)
     Group("${postStyleName(style)}の設定", note = "見た目ごとに別々に覚えます") {
         if (style in io.github.contentsview08.obb.bbs.TREE_STYLES) {
-            SwitchRow("ツリー表示", o.tree, desc = "アンカーの付いたレスを、最初のアンカー先のすぐ下に字下げして並べます。絞り込み・検索・実況モードの間は番号の順です") { set(o.copy(tree = it)) }
+            SwitchRow("ツリー表示", o.tree, desc = "返信を、アンカー先のすぐ下に字下げして並べます(検索・実況の間は番号順)") { set(o.copy(tree = it)) }
             if (o.tree) {
                 val d = io.github.contentsview08.obb.data.TREE_DEPTH_RANGE
                 SliderRow("字下げの深さの上限", o.treeDepth.toFloat(), d.first.toFloat()..d.last.toFloat(), steps = d.last - d.first - 1, label = "${o.treeDepth} 段") { set(o.copy(treeDepth = snapInt(it).coerceIn(d))) }
@@ -768,7 +768,7 @@ private fun SchemeGrid(
 @Composable
 private fun TextPage(vm: AppViewModel) {
     val p = vm.prefs
-    Group("字", note = "端末の標準以外は、選んだときに Google Fonts から 1 回だけ取り、取り終えてから切り替わります(Wi-Fi のときがおすすめ)") {
+    Group("字", note = "端末の標準以外は Google Fonts から取り、取り終えると切り替わります") {
         val context = androidx.compose.ui.platform.LocalContext.current
         val f = io.github.contentsview08.obb.data.Fonts
         // ファイルがあるかの確かめは、スライダーを動かすたびに走らせない(字を取り終えた・消したときだけ調べ直す)
@@ -781,7 +781,7 @@ private fun TextPage(vm: AppViewModel) {
         if ((f.CHOICES.any { it.key != p.fontFamily && it.key in downloaded }) || (p.fontFamily != f.FILE && f.FILE in downloaded)) ActionRow("使っていない字を消す") { f.deleteUnused(context, p.fontFamily); fontsDeleted++ }
     }
     Group("大きさの変え方") {
-        SwitchRow("ピンチで字の大きさを変える", p.pinchFont, desc = "スレ表示・スレ一覧で 2 本の指を広げる・つまむと、本文・一覧の字の大きさが変わります。切ると、字の大きさは 表示スタイル → 文字と余白 からだけ") { p.pinchFont = it }
+        SwitchRow("ピンチで字の大きさを変える", p.pinchFont, desc = "2 本の指を広げる・つまむと、本文・一覧の字の大きさが変わります") { p.pinchFont = it }
     }
     Group("見本") { SamplePosts(vm) }
 }
@@ -794,20 +794,20 @@ private fun ListPage(vm: AppViewModel, open: (String) -> Unit) {
             "板を開いたときの並び", p.threadSort,
             listOf("subject" to "スレ順(標準)", "momentum" to "勢い順", "newest" to "新しい順", "count" to "レス数順"),
         ) { p.threadSort = it }
-        SwitchRow("未読を上に", p.unreadFirst, desc = "一度見たことがあり、新着レスのあるスレを今の並びのまま一覧の上にまとめます。見たことのないスレは入りません") { p.unreadFirst = it }
+        SwitchRow("未読を上に", p.unreadFirst, desc = "見たことがあり新着のあるスレを、一覧の上にまとめます") { p.unreadFirst = it }
     }
     if (LocalAdvanced.current) Group("行の見た目") {
         ChoiceRow("行の形", p.listShape, listOf("normal" to "ふつう", "compact" to "コンパクト(スレタイ 1 行と数だけ)")) { p.listShape = it }
     }
     // 「板を開いたときの並び」の説明がここを指すので、ふだんの設定に出す
-    Group("タブ", note = "一覧の下のタブ(並べ方・絞り込み)とボタンは、ボタンの配置でまとめて決めます") {
+    Group("タブ", note = "一覧の下のタブとボタンは、ボタンの配置で決めます") {
         NavRow(Icons.Filled.Tune, Color(0xFF64748B), "ボタンの配置(スレ一覧)", desc = "フッターのタブとボタン・ヘッダーのボタン") { open("bars_list") }
     }
     var kwAdding by remember { mutableStateOf(false) }
-    Group("キーワード", note = "スレタイの言葉(正規表現も)や立てた人で、スレを一覧のいちばん上に帯でまとめて出します。正規表現には別名を付けて帯に出せます。板ごとにもできます。帯を長押しすると直せます") {
+    Group("キーワード", note = "スレタイの言葉(正規表現も)や立てた人で、スレを一覧の上に帯でまとめます") {
         NavRow(Icons.Filled.Sell, Color(0xFF0EA5E9), "キーワードの一覧", desc = "スレタイの言葉・立てた人。長押しで選んでまとめて有効・無効・削除", value = "${p.keywordRules.size} 件") { open("kwlist") }
         ActionRow("キーワードを足す", Icons.Filled.Add) { kwAdding = true }
-        SwitchRow("キーワードに当たるスレを帯で上にまとめる", p.keywordBands, desc = "切ると、ふだんの並びのまま出します。キーワードに当たるスレだけを見るには、タブに「キーワード」を出します") { p.keywordBands = it }
+        SwitchRow("キーワードに当たるスレを帯で上にまとめる", p.keywordBands, desc = "切ると、ふだんの並びのまま出します(タブの「キーワード」で絞れます)") { p.keywordBands = it }
     }
     if (kwAdding) KeywordEditSheet(io.github.contentsview08.obb.data.KeywordRule(), openBoardOf(vm), vm.favorites.map { it.url to it.name }, isNew = true, onDismiss = { kwAdding = false }) { p.upsertKeywordRule(it); kwAdding = false }
 }
@@ -815,12 +815,12 @@ private fun ListPage(vm: AppViewModel, open: (String) -> Unit) {
 @Composable
 private fun HistoryPage(vm: AppViewModel, open: (String) -> Unit) {
     val p = vm.prefs
-    Group("閲覧履歴(ログ)", note = "この日数より長く開いていないスレのログ(閲覧履歴とレス)を消します。0 なら消しません。お気に入りのスレ・自分が書き込んだスレは消しません。消したスレは、もう一度開けば取り直します") {
+    Group("閲覧履歴(ログ)", note = "この日数より長く開いていないスレのログを消します。お気に入り・自分が書き込んだスレは残します") {
         NumberRow("残す日数", p.logRetentionDays, unit = "日", range = 0..3650, zeroLabel = "消さない", presets = listOf(7, 30, 90, 365, 0)) { p.logRetentionDays = it }
         ActionRow("今すぐ消す") { vm.pruneLogsNow() }
     }
     Group("ログの削除") {
-        SwitchRow("ログを削除する前に確かめる", p.confirmDeleteLog, desc = "確かめる画面で「次回から表示しない」を選ぶとオフになります。ここで戻せます") { p.confirmDeleteLog = it }
+        SwitchRow("ログを削除する前に確かめる", p.confirmDeleteLog, desc = "確かめる画面で「次回から表示しない」を選ぶとオフになります") { p.confirmDeleteLog = it }
     }
     Group("タブ", note = "履歴の画面のタブの並び・置き場は、ボタンの配置で決めます") {
         NavRow(Icons.Filled.Tune, Color(0xFF64748B), "ボタンの配置(履歴)", desc = "タブの並び・置き場") { open("bars_history") }
@@ -839,11 +839,11 @@ private fun ThreadPage(vm: AppViewModel) {
     val p = vm.prefs
     // 段は 1 つの話題ずつ(開いたとき / 名前と ID / 日時 / 人気のレス / リンクと本文 / ミニマップ)。行の名前は「もの」の名前、説明は 1 行。
     // PC 版の設定「スレ表示」と同じ段・同じ順(docs/settings-plan.md)
-    PageLead("スレを開いたときの位置と、レスの出し方。変えるとすぐ下の見本に映ります")
+    PageLead("開いたときの位置と、レスの出し方です")
     Group { SamplePosts(vm) }
     Group("開いたとき") {
         ChoiceRow("開く位置", p.openPosition, listOf("unread" to "前回読んだところ", "top" to "先頭", "bottom" to "いちばん下")) { p.openPosition = it }
-        SwitchRow("次スレの候補", p.showNextCandidatesAtEnd, desc = "スレが終わったら一番下に出します。︙ の「次スレを探す」でも探せます") { p.showNextCandidatesAtEnd = it }
+        SwitchRow("次スレの候補", p.showNextCandidatesAtEnd, desc = "スレが終わったら一番下に出します") { p.showNextCandidatesAtEnd = it }
         SwitchRow("次の未読スレへのボタン", p.showNextUnreadAtEnd, desc = "一番下に、スレ一覧で次に未読のあるスレへ") { p.showNextUnreadAtEnd = it }
     }
     PostDisplayGroups(vm)
@@ -858,7 +858,7 @@ private fun PostDisplayGroups(vm: AppViewModel) {
         SwitchRow("名前欄を薄く", p.nameSubtle, desc = "日付や ID と同じ色・同じ大きさに") { p.nameSubtle = it }
         SwitchRow("ワッチョイを短く", p.watchoiShort, desc = "(ワッチョイ 1a2b-3c4d) → (1a2b-3c4d)") { p.watchoiShort = it }
         SwitchRow("ID を短く", p.idShort, desc = "先頭の 6 文字だけ。数えるのと色は ID 全体で") { p.idShort = it }
-        SwitchRow("ID ごとの色", p.idStyle == "color", desc = "2 回以上書いた ID に色を付け、同じ人を目で追えるように") { p.idStyle = if (it) "color" else "none" }
+        SwitchRow("ID ごとの色", p.idStyle == "color", desc = "2 回以上書いた ID に色を付けます") { p.idStyle = if (it) "color" else "none" }
         ChoiceRow("ID の位置", p.idPosition, ID_POSITIONS) { p.idPosition = it }
         // Discord 風・LINE 風のアイコンの種。ワッチョイは週ごとなので、同じ人が同じアイコンで続く
         ChoiceRow("アイコンの種", if (p.iconFromWatchoi) "watchoi" else "id", listOf("watchoi" to "ワッチョイ(あれば)", "id" to "ID")) { p.iconFromWatchoi = it == "watchoi" }
@@ -905,7 +905,7 @@ private fun MediaPage(vm: AppViewModel) {
             (a.first + b.first) to (a.second + b.second)
         }
     }
-    Group("キャッシュ", note = "一度読んだ画像と動画のサムネイルを手元に置き、次からは取り直しません。画像は 300 MB を超えると古いものから消えます。1 枚だけ消すには、読み終えたサムネイルを長押しして「キャッシュを削除」(押せば読み直します)") {
+    Group("キャッシュ", note = "一度読んだ画像を手元に置きます。300 MB を超えると古いものから消えます") {
         InfoRow("使っている量", cacheUsage?.let { (bytes, n) -> "${formatBytes(bytes)}($n 枚)" } ?: "数えています…")
         val scope = rememberCoroutineScope()
         ActionRow("画像と動画のキャッシュを消す", Icons.Filled.DeleteSweep, danger = true) {
@@ -922,7 +922,7 @@ private fun MediaPage(vm: AppViewModel) {
         if (p.blurGross) EditableWordList(p.grossWords, "目印の言葉", "言葉を足す", "言葉がありません") { p.grossWords = it }
     }
     if (LocalAdvanced.current) {
-        Group("画像の保存先", note = "画像ビューアーの保存で、ここへ保存します。フォルダとファイル名は、板・スレの名前や日付で分けられます") {
+        Group("画像の保存先", note = "画像ビューアーの保存先。板・スレの名前や日付で分けられます") {
             SegmentRow("保存先", p.imageSaveBase, listOf("pictures" to "ピクチャ", "download" to "ダウンロード")) { p.imageSaveBase = it }
             SaveNameRow(p.imageSaveName) { p.imageSaveName = it }
         }
@@ -1002,14 +1002,14 @@ private fun SaveNameHelp(onPick: (String) -> Unit) {
 private fun WritePage(vm: AppViewModel) {
     val p = vm.prefs
     // 書き込むと、そのとき使った名前に変わる(PC 版と同じ)。それを言っておかないと、設定が勝手に変わったように見える
-    Group("名前", note = "書き込み欄に最初に入る名前です。書き込むと、そのとき使った名前に変わります(板ごとの名前を決めた板は別)") {
+    Group("名前", note = "最初に入る名前。書き込むと、そのとき使った名前に変わります") {
         TextRow("名前", p.postName, "名無し") { p.postName = it }
         TextRow("メール", p.postMail, "sage など") { p.postMail = it }
     }
-    Group("定型文", note = "レスを長押しすると「「草」とすぐ書き込む」のように、その言葉を >>番号 付きですぐ書き込めます") {
+    Group("定型文", note = "レスの長押しから、>>番号 付きですぐ書き込めます") {
         EditableWordList(p.quickPhrases, "定型文", "定型文を足す", "定型文はありません", sortable = true) { p.quickPhrases = it }
     }
-    if (LocalAdvanced.current) Group("画像のアップロード", note = "画像を置き場に上げて、本文に URL を入れます。上げた画像は誰でも見られます。どの置き場も、そのサイトが公開している API だけで上げ、消します(API の登録が今はできない imgur は、ブラウザでアップロードの画面を開くだけ。上げたリンクは本文に貼ってください)。Pixhost に上げられない動画と 10MB を超える画像は、ただのうｐろだに上げます。成人向けの画像は、上げる前の確かめで「成人向けの画像として上げる」を付けてください(置き場の決まりで分類します)。Pixhost・ただのうｐろだ・imgur・imgbb は各サービスの商標で、OBB はどのサービスとも提携・承認の関係にありません。") {
+    if (LocalAdvanced.current) Group("画像のアップロード", note = "画像を置き場に上げ、本文に URL を入れます。上げた画像は誰でも見られます") {
         ChoiceRow(
             "上げ先", p.uploadHost,
             io.github.contentsview08.obb.data.Uploader.HOSTS.map { h -> h.key to "${h.name}\n${h.note}" },
@@ -1029,12 +1029,12 @@ private fun GesturesPage(vm: AppViewModel) {
     val p = vm.prefs
     Group {
         SwitchRow("なぞって操作する", p.gesturesEnabled, desc = "左右になぞり、続けて上下になぞると、別の操作になります") { p.gesturesEnabled = it }
-        SwitchRow("振動で知らせる", p.haptics, desc = "ジェスチャー・引っぱって更新が決まったとき、長押しのメニューで軽く振動します") { p.haptics = it }
-        SwitchRow("音量ボタンでスクロール", p.volumeScroll, desc = "スレ表示・スレ一覧で、音量を下げるボタンで下へ、上げるボタンで上へ 1 画面ずつ送ります。オンの間、その画面では音量は変わりません") { p.volumeScroll = it }
-        if (LocalAdvanced.current) SwitchRow("レスをダブルタップで返信", p.doubleTapReply, desc = ">>番号 を入れて書き込み欄を開きます。オンにすると、1 回のタップ(ツリーを開く)が少し遅れます") { p.doubleTapReply = it }
+        SwitchRow("振動で知らせる", p.haptics, desc = "ジェスチャー・引っぱって更新・長押しのメニューで軽く振動します") { p.haptics = it }
+        SwitchRow("音量ボタンでスクロール", p.volumeScroll, desc = "音量ボタンで 1 画面ずつ送ります(その間、音量は変わりません)") { p.volumeScroll = it }
+        if (LocalAdvanced.current) SwitchRow("レスをダブルタップで返信", p.doubleTapReply, desc = ">>番号 を入れて書き込み欄を開きます(1 回のタップが少し遅れます)") { p.doubleTapReply = it }
         if (p.gesturesEnabled) SliderRow("感度", p.gestureSensitivity.coerceIn(1, 5).toFloat(), 1f..5f, steps = 3, label = listOf("鈍い", "少し鈍い", "標準", "少し敏感", "敏感")[p.gestureSensitivity.coerceIn(1, 5) - 1]) { p.gestureSensitivity = snapInt(it).coerceIn(1, 5) }
     }
-    if (p.gesturesEnabled) Group("ジェスチャーを試す", note = "枠の中でなぞると、何の操作になるかが出ます(実際には動かしません)。感度を変えながら試せます") {
+    if (p.gesturesEnabled) Group("ジェスチャーを試す", note = "枠の中でなぞると、何の操作になるかが出ます(実際には動かしません)") {
         GesturePractice(p)
     }
     if (!p.gesturesEnabled || !LocalAdvanced.current) return
@@ -1062,20 +1062,20 @@ private fun BehaviorPage(vm: AppViewModel) {
             listOf(0, 5, 10, 20, 30, 60).map { it.toString() to if (it == 0) "しない" else "$it 秒ごと" },
         ) { p.autoRefreshSec = it.toInt() }
     }
-    Group("実況モード", note = "スレ表示の ︙ の「実況モード」で入ります。下まで読むまでは流す速さで流し、追いついた後は届いたレスを 1 つずつ下に積みます。流す速さは、実況モードの間に右上のスライダーでも変えられます") {
+    Group("実況モード", note = "スレ表示の ︙ から入ります。読み残しを流し、届いたレスを下に積みます") {
         ChoiceRow(
             "更新の間隔", p.liveRefreshSec.toString(),
             LIVE_REFRESH_CHOICES.map { it.toString() to "$it 秒ごと" },
         ) { p.liveRefreshSec = it.toInt() }
         SliderRow("流す速さ", posOfLiveSpeed(p.liveSpeed), 0f..1f, steps = 0, label = "1 秒に ${liveSpeedText(p.liveSpeed)} 行") { p.liveSpeed = liveSpeedOfPos(it) }
     }
-    if (LocalAdvanced.current) Group("お気に入りのスレの新着", note = "お気に入りのスレがある板のスレ一覧を取り、新着の数だけ確かめます(本文は開いたときに取ります)。アプリを開いている間だけ確かめます。掲示板に負担をかけないよう、5 分より短くはできません") {
+    if (LocalAdvanced.current) Group("お気に入りのスレの新着", note = "お気に入りのスレの新着の数を確かめます(開いている間だけ・5 分以上)") {
         ChoiceRow(
             "お気に入りのスレを確かめる間隔", p.favCheckMin.toString(),
             listOf(0, 5, 10, 15, 30, 60).map { it.toString() to if (it == 0) "しない" else "$it 分ごと" },
         ) { p.favCheckMin = it.toInt() }
     }
-    Group("閲覧履歴(既読のスレ)の新着", note = "閲覧履歴にあるスレの板のスレ一覧を取り、新着の数と dat 落ちを確かめます(本文は開いたときに取ります)。掲示板に負担をかけないよう、5 分より短くはできません。アプリを閉じている間は Android の決まりで 15 分より短くなりません") {
+    Group("閲覧履歴(既読のスレ)の新着", note = "閲覧履歴のスレの新着と dat 落ちを確かめます(5 分以上。閉じている間は 15 分以上)") {
         ChoiceRow(
             "確かめる間隔", p.historyCheckMin.toString(),
             listOf(0, 5, 10, 15, 30, 60).map { it.toString() to if (it == 0) "しない" else "$it 分ごと" },
@@ -1095,7 +1095,7 @@ private fun NotifyPage(vm: AppViewModel) {
             vm.toast = "通知が許可されていません。Android の設定 → アプリ → OBB → 通知 から許可してください"
         }
     }
-    Group("OS の通知", note = "新着を Android の通知で知らせます。アプリを開いている間は、お気に入りのスレとキーワードをそれぞれの間隔で確かめます。アプリを閉じている間は「スクロールと更新」の閲覧履歴の間隔で確かめます(15 分より短くならず、端末の省電力の設定で遅れたり止められたりすることがあります)") {
+    Group("OS の通知", note = "新着を Android の通知で知らせます。閉じている間は閲覧履歴の間隔(15 分以上)で確かめます") {
         SwitchRow("OS の通知に出す", p.osNotify) { on ->
             p.osNotify = on
             if (on) {
@@ -1106,11 +1106,11 @@ private fun NotifyPage(vm: AppViewModel) {
         }
     }
     Group("知らせる種類") {
-        SwitchRow("あなた宛てのレス", p.notifyReply, desc = "自分が書き込んだスレで、自分の書き込みにアンカーが付いたとき。「スクロールと更新」の閲覧履歴の新着の確認の間隔で確かめます(「しない」なら届きません)") { p.notifyReply = it }
+        SwitchRow("あなた宛てのレス", p.notifyReply, desc = "自分の書き込みにアンカーが付いたとき。閲覧履歴の確認が「しない」なら届きません") { p.notifyReply = it }
         SwitchRow("お気に入りのスレの新着", p.notifyFav, desc = "お気に入りのスレに新しいレスが付いたとき") { p.notifyFav = it }
-        SwitchRow("キーワードに合うスレ", p.notifyKeyword, desc = "お気に入り板に、「スレ一覧 → キーワード」に合うスレが立ったとき") { p.notifyKeyword = it }
+        SwitchRow("キーワードに合うスレ", p.notifyKeyword, desc = "お気に入り板にキーワードに合うスレが立ったとき") { p.notifyKeyword = it }
     }
-    Group("キーワードに合うスレが立ったら知らせる", note = "アプリを開いている間、お気に入り板のスレ一覧をこの間隔で見に行きます。OS の通知がオンで、キーワードがあるときだけ見に行きます") {
+    Group("キーワードに合うスレが立ったら知らせる", note = "開いている間、お気に入り板をこの間隔で見に行きます(キーワードがあるときだけ)") {
         ChoiceRow(
             "キーワードを確かめる間隔", p.keywordWatchMin.toString(),
             listOf(0, 5, 10, 30, 60).map { it.toString() to if (it == 0) "知らせない" else "$it 分ごと" },
@@ -1123,16 +1123,16 @@ private fun NgPage(vm: AppViewModel, open: (String) -> Unit) {
     val p = vm.prefs
     var adding by remember { mutableStateOf(false) }
     val today = io.github.contentsview08.obb.data.today()
-    Group("一覧", note = "レスを長押しして、ID・名前・言葉を NG に足すこともできます。スレタイ・立てた人の NG は、スレを長押しして足せます") {
+    Group("一覧", note = "レスやスレの長押しからも足せます") {
         // 一覧は長くなるので、設定の中に埋め込まず 1 つの画面で(種類のタブ・検索・長押しとなぞりで選んでまとめて操作)
-        NavRow(Icons.Filled.Block, Color(0xFFEF4444), "NG の一覧", desc = "種類ごとのタブと検索。行を長押しして選び、なぞって範囲を選べます", value = "${p.ngRules.size} 件") { open("nglist") }
+        NavRow(Icons.Filled.Block, Color(0xFFEF4444), "NG の一覧", desc = "種類ごとのタブと検索。長押しで選んでまとめて操作", value = "${p.ngRules.size} 件") { open("nglist") }
         ActionRow("NG を足す", Icons.Filled.Add) { adding = true }
         val expiredCount = p.ngRules.count { it.expiresOnDate != null && it.expiresOnDate < today }
         if (expiredCount > 0) ActionRow("期限の切れた $expiredCount 件を片づける", androidx.compose.material.icons.Icons.Filled.Delete) { vm.dropExpiredNg() }
     }
     Group("見せ方") {
         ChoiceRow("NG のレス", p.ngMode, listOf("aborn" to "あぼーん(1 行に畳む)", "hide" to "透明あぼーん(消す)", "dim" to "薄く表示(会話の流れを残す)")) { p.ngMode = it }
-        SwitchRow("2 つ以上続いたあぼーんを 1 行にまとめる", p.groupNg, desc = "「あぼーん × 12(NG 12)」のように出します。押すと 1 つずつのあぼーんに広がり、そこから中身を見られます") { p.groupNg = it }
+        SwitchRow("2 つ以上続いたあぼーんを 1 行にまとめる", p.groupNg, desc = "「あぼーん × 12」のように出します。押すと広がります") { p.groupNg = it }
     }
     // 「この板だけ」にできる板: 開いているスレの板、なければ開いているスレ一覧の板
     val board = when (val pg = vm.stack.lastOrNull { it is io.github.contentsview08.obb.Page.Thread || it is io.github.contentsview08.obb.Page.Threads }) {
@@ -1281,16 +1281,16 @@ private fun SitesPage(vm: AppViewModel, menus: Boolean) {
         // フォルダごとに 1 枚のカードにして並べる(1 枚の段に入れると、どこまでがどのフォルダか分からなかった)
         Text("板とフォルダ", Modifier.padding(start = 20.dp, top = 22.dp, bottom = 2.dp), color = Palette.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         Text(
-            "≡ を掴んでほかのフォルダのカードへ動かすと、そのフォルダに移ります。同じカードの中なら並べ替え。ほかのフォルダにも入れるときは 📁 から。フォルダの並び・左のメニューに出すかは「ボタンの配置 → 左のメニュー」で決めます",
+            "≡ を掴んで動かすと並べ替え・移動。📁 でほかのフォルダにも入れます",
             Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp), color = Palette.textMuted, fontSize = 12.sp,
         )
         BoardOrganizer(vm, onEditBoard = { editingBoard = it })
-        Group("フォルダを作る", note = "お気に入りのほかに、板をまとめるフォルダを作れます。1 つの板をいくつのフォルダにも入れられます。左のメニューでの並び・下に固定・出さないは「ボタンの配置 → 左のメニュー」で決めます") {
+        Group("フォルダを作る", note = "板をまとめるフォルダを作れます。並びは「ボタンの配置 → 左のメニュー」で") {
             ActionRow("フォルダを作る", Icons.Filled.CreateNewFolder) { creatingFolder = true }
         }
         if (creatingFolder) FolderNameDialog("フォルダを作る", "", "作る", { vm.createFolder(it) }) { creatingFolder = false }
     }
-    if (menus) Group("サイト(BBS メニュー)", note = "「板を探す」で板を選べる掲示板です。bbsmenu.json か bbsmenu.html の URL を足せます。hono-bbs はサイトの URL(https://red-edge.net など)") {
+    if (menus) Group("サイト(BBS メニュー)", note = "「板を探す」で使う掲示板。bbsmenu の URL か、hono-bbs はサイトの URL") {
         for ((url, name) in vm.sites) {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
@@ -1371,7 +1371,7 @@ private fun CookieGroup(vm: AppViewModel) {
     val http = io.github.contentsview08.obb.data.Http
     var seq by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val domains = remember(seq) { http.cookieDomains() }
-    Group("Cookie", note = "書き込みとログインで掲示板から受け取った Cookie。消すと、その掲示板では次の書き込みで認証からやり直しになります") {
+    Group("Cookie", note = "掲示板から受け取った Cookie。消すと、次の書き込みで認証からやり直しです") {
         if (domains.isEmpty()) Text("Cookie はありません", Modifier.padding(16.dp), color = Palette.textMuted, fontSize = 13.sp)
         for ((d, n) in domains) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(d, Modifier.weight(1f), color = Palette.textStrong, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1392,10 +1392,10 @@ private fun AccountsPage(vm: AppViewModel, open: (String) -> Unit) {
             p.boardMeta.keys,
     )
     Text(
-        "ほかの分類の設定はすべての掲示板に効きます。ここでは、サイトごと・板ごとに変えたいものだけを決めます。決めていないものは全体の設定のままです",
+        "サイトごと・板ごとに変えたいものだけを決めます。ほかは全体の設定のままです",
         Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp), color = Palette.textMuted, fontSize = 12.sp, lineHeight = 17.sp,
     )
-    Group("サイトごとの設定", note = "BBS メニュー・板・お気に入り・開いたスレの URL から、サイトを自動で並べます(サブドメインはまとめます)") {
+    Group("サイトごとの設定", note = "開いたことのあるサイトが並びます") {
         if (sites.isEmpty()) Text("まだありません(BBS メニューや板を足すと出ます)", Modifier.padding(16.dp), color = Palette.textMuted, fontSize = 14.sp)
         for (d in sites) SiteRow(d, vm.sites.firstOrNull { siteDomain(it.first) == d }?.let { siteLabel(it.first, it.second) }?.takeIf { it != d }) { open(SITE_PAGE + d) }
     }
@@ -1407,7 +1407,7 @@ private fun AccountsPage(vm: AppViewModel, open: (String) -> Unit) {
     val boards = vm.favorites.map { it.url to it.name } + (p.boardMeta.keys + added).distinct().filter { u -> vm.favorites.none { it.url == u } }.map { it to boardLabel(it) }
     val q = normalizeForSearch(query.trim())
     val shown = if (q.isEmpty()) boards else boards.filter { (u, n) -> normalizeForSearch("${p.boardMeta[u]?.alias.orEmpty()} $n $u").contains(q) }
-    Group("板ごとの設定", note = "別名・ファビコン・名前欄とメール欄の既定値・名無しの扱いを、板ごとに決めます。お気に入りの板と、設定のある板が並びます") {
+    Group("板ごとの設定", note = "別名・名前欄・メール欄・名無しの扱いを板ごとに決めます") {
         if (boards.size > 8) SearchField(query, { query = it }, "${boards.size} 板から絞り込む")
         for ((u, n) in shown) BoardMetaRow(vm, u, n) { editing = u }
         if (shown.isEmpty()) Text(if (boards.isEmpty()) "お気に入りの板がまだありません" else "見つかりません", Modifier.padding(16.dp), color = Palette.textMuted, fontSize = 14.sp)
@@ -1459,7 +1459,7 @@ private fun SiteSettings(vm: AppViewModel, domain: String) {
     var editing by remember { mutableStateOf<String?>(null) }
     val boards = (vm.favorites.map { it.url to it.name } + (vm.favThreads + vm.history).map { it.thread.boardUrl to boardLabel(it.thread.boardUrl) } + p.boardMeta.keys.map { it to boardLabel(it) })
         .distinctBy { it.first }.filter { siteDomain(it.first) == domain }
-    Group("このサイトの板", note = "押すとその板の設定を開きます。お気に入りの板・お気に入りのスレや開いたスレの板・設定のある板が並びます") {
+    Group("このサイトの板", note = "押すとその板の設定を開きます") {
         if (boards.isEmpty()) Text("まだありません", Modifier.padding(16.dp), color = Palette.textMuted, fontSize = 14.sp)
         for ((u, n) in boards) BoardMetaRow(vm, u, n) { editing = u }
     }
@@ -1483,7 +1483,7 @@ private fun HonoAccountSection(vm: AppViewModel) {
     // サイトの一覧は開いたときに取り直す(BBS メニューの画面を開いていないと空のことがある)
     androidx.compose.runtime.LaunchedEffect(Unit) { vm.reloadSites() }
     val origins = remember(vm.sites, vm.favorites) { vm.honoOrigins() }
-    Group("hono-bbs(red-edge.net など)", note = "ログインすると、hono-bbs の掲示板に書き込むときに自動で使われます(名前にアカウントの表示名が付きます)。パスワードはこの端末にそのまま保存します") {
+    Group("hono-bbs(red-edge.net など)", note = "ログインすると書き込みに使います。パスワードはこの端末にそのまま保存します") {
         TextRow("ユーザー ID", p.honoUser, "まだ登録していません") { vm.setHonoAccount(it, p.honoPassword); status = null }
         TextRow("パスワード", p.honoPassword, "", secret = true) { vm.setHonoAccount(p.honoUser, it); status = null }
         if (p.honoUser.isNotEmpty() && p.honoPassword.isNotEmpty()) {
@@ -1594,11 +1594,11 @@ private fun BackupPage(vm: AppViewModel) {
     val saveFull = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri -> if (uri != null) vm.exportFullBackup(uri) }
     val loadFull = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.importFullBackup(uri) }
     var confirmFullRestore by remember { mutableStateOf(false) }
-    Group("まるごとバックアップ", note = "ログ・既読・お気に入り・書き込み履歴・自分のレスの印・アカウント・設定・NG・書き込みの認証の状態(Cookie)を 1 つの ZIP に書き出します。アカウントのパスワードや認証の状態も入るので、ファイルの置き場所に気をつけてください。戻すときはアプリを一度閉じ、開き直すとその状態になります。いまの DB は消さずに別の名前で残します") {
+    Group("まるごとバックアップ", note = "ログ・設定・アカウントなどを 1 つの ZIP に書き出します。パスワードも入るので置き場所に注意") {
         ActionRow("まるごと書き出す") { saveFull.launch("OBB-full-backup.zip") }
         ActionRow("まるごと戻す…", danger = true) { confirmFullRestore = true }
     }
-    Group("スキン", note = "いまの見た目(配色・差し色・レスの見た目・細かい表示・文字と余白)を 1 つの JSON に書き出します。読み込むと、入っている項目だけを上書きし、スキンとして保存します(自分の配色だけの JSON も読めます。PC 版で書き出したものも同じ形)") {
+    Group("スキン", note = "いまの見た目を JSON で書き出し・読み込みます(PC 版と同じ形)") {
         ActionRow("スキンを書き出す") { saveScheme.launch("OBB-skin.json") }
         ActionRow("スキンを読み込む") { loadScheme.launch(arrayOf("application/json", "text/plain", "*/*")) }
     }
@@ -1611,7 +1611,7 @@ private fun BackupPage(vm: AppViewModel) {
         confirmButton = { TextButton(onClick = { confirmFullRestore = false; loadFull.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream", "*/*")) }) { Text("ファイルを選んで戻す") } },
         dismissButton = { TextButton(onClick = { confirmFullRestore = false }) { Text("やめる") } },
     )
-    Group("ほかのアプリから取り込む", note = "ChMate の「バックアップ」で書き出した ZIP から、スレのログと既読・自分の書き込みの印・お気に入りのスレ・NG・書き込みの履歴・スレタイのキーワードを取り込みます。今あるものに足し、同じものは重ねません。見た目などの設定は取り込みません。板のサーバーが分からないスレや、OBB が対応していない掲示板のスレは読みません") {
+    Group("ほかのアプリから取り込む", note = "ChMate で書き出した ZIP から、ログ・既読・お気に入り・NG・書き込み履歴などを足します") {
         ActionRow("ChMate のバックアップ(ZIP)を読み込む") { loadChmate.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream", "*/*")) }
         vm.chmateProgress?.let { (stage, done, total) ->
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -1622,7 +1622,7 @@ private fun BackupPage(vm: AppViewModel) {
             }
         }
     }
-    Group("はじめの状態に戻す", note = "ログ・既読・お気に入り・書き込み履歴・設定・NG・アカウント・画像のキャッシュをすべて消し、入れたばかりの状態に戻します(アプリは閉じます)。戻す前に「まるごと書き出す」で控えを取れます") {
+    Group("はじめの状態に戻す", note = "すべてのデータを消し、入れたばかりの状態に戻します。先に「まるごと書き出す」で控えを取れます") {
         ActionRow("はじめの状態に戻す…", danger = true) { confirmReset = true }
     }
     if (confirmReset) AlertDialog(
@@ -1647,13 +1647,13 @@ private fun AboutPage(vm: AppViewModel, open: (String) -> Unit) {
     Group("掲示板", note = "要望や不具合は、運営要望板か GitHub の Issues へ") {
         ActionRow("運営要望板を開く") { vm.openUrl("https://red-edge.net/boards/operation01/") }
     }
-    Group("ライセンス", note = "このアプリに入っているオープンソースのソフトウェアと、そのライセンスを見られます") {
+    Group("ライセンス", note = "入っているオープンソースのソフトウェアとライセンス") {
         ActionRow("使っているソフトウェア") { open("licenses") }
     }
     Group("商標") {
-        Text("5ちゃんねる・エッヂ・ふたば・したらば・まちBBS、imgur・imgbb・catbox・imgbox は各サービスの商標で、OBB はどのサービスとも提携・承認の関係にありません。OBB は個人が作っている無料のアプリです", Modifier.padding(horizontal = 16.dp, vertical = 12.dp), color = Palette.textMuted, fontSize = 13.sp, lineHeight = 19.sp)
+        Text("5ちゃんねる・エッヂ・ふたば・したらば・まちBBS、Pixhost・ただのうｐろだ・imgur・imgbb・catbox・imgbox は各サービスの商標で、OBB はどのサービスとも提携・承認の関係にありません。OBB は個人が作っている無料のアプリです", Modifier.padding(horizontal = 16.dp, vertical = 12.dp), color = Palette.textMuted, fontSize = 13.sp, lineHeight = 19.sp)
     }
-    Group("更新", note = "新しい版は GitHub のリリースに置いています。「ダウンロード」でブラウザが APK を落とすので、落ちたら開いて入れてください(上書きで入れ替わり、ログや設定はそのまま)") {
+    Group("更新", note = "「ダウンロード」で APK を落とし、開いて入れます(ログや設定はそのまま)") {
         val newer = vm.newerRelease
         InfoRow("いまの版", version)
         if (newer != null) {
@@ -1968,7 +1968,7 @@ private fun DrawerItemsPage(vm: AppViewModel) {
     val pinned = p.drawerPinned.split(',').filter { it.isNotEmpty() }.toSet()
     // 自分で作った板のフォルダも、ほかの項目と同じに並べ替え・固定・隠すができる
     val names = io.github.contentsview08.obb.data.DRAWER_ITEMS.toMap() + vm.folders.associate { (io.github.contentsview08.obb.data.FOLDER_KEY_PREFIX + it.id) to "フォルダ: ${it.name}" }
-    PageLead("左のメニューに出す項目と並びを決めます。掴んで動かすと並べ替え、ピンを押すと下(設定のすぐ上)に固定します(お気に入り板が増えても隠れません)。設定はいつも一番下です")
+    PageLead("掴んで動かすと並べ替え、ピンで下(設定のすぐ上)に固定します")
     Group("項目") {
         ReorderableColumn(keys, { it }, { from, to ->
             val l = keys.toMutableList(); l.add(to, l.removeAt(from)); p.drawerOrder = l.joinToString(",")

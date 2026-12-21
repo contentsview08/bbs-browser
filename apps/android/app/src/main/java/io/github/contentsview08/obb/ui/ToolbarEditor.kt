@@ -43,7 +43,7 @@ import io.github.contentsview08.obb.data.shownPastTabs
 @Composable
 fun ToolbarPage(vm: AppViewModel, open: (String) -> Unit) {
     val p = vm.prefs
-    PageLead("画面のヘッダーとフッターに出すボタン・タブと、その並びを決めます。変えたい画面を選んでください")
+    PageLead("ヘッダー・フッターのボタン・タブと並びを決めます")
     androidx.compose.foundation.layout.Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         ScreenCard(vm, "thread", "スレッド表示画面", Modifier.weight(1f)) { open("bars_thread") }
         ScreenCard(vm, "list", "スレッド一覧画面", Modifier.weight(1f)) { open("bars_list") }

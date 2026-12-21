@@ -214,7 +214,7 @@ fun BackgroundRows(
         SwitchRow("スレ一覧にも出す", listOn) { onOnList(it) }
         if (board && onList != null) TextButton(onClick = { onOnList(null) }, Modifier.padding(start = 8.dp)) { Text("一覧の出し方を全体に合わせる", color = Palette.textMuted, fontSize = 12.sp) }
         Text(
-            "LINE 風では吹き出しはそのままで、吹き出しの裏に画像が見えます",
+            "LINE 風では吹き出しの裏に画像が見えます",
             Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp), color = Palette.textMuted, fontSize = 12.sp,
         )
     }

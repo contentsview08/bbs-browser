@@ -253,7 +253,7 @@ fun CustomSchemeEditor(prefs: io.github.contentsview08.obb.data.Prefs) {
     }
     if (moreOpen) {
         Text(
-            "選んでいない色は、6 色から作った色(人気・印などは配色の決まりの色)です。選んだ色は「戻す」で元に戻せます",
+            "選んでいない色は 6 色から作ります。「戻す」で元に戻せます",
             Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp), color = Palette.textMuted, fontSize = 12.sp,
         )
         for ((group, items) in EXTRA_COLORS.groupBy { it.group }) {

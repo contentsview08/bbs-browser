@@ -106,14 +106,14 @@ fun SetupPanel(vm: AppViewModel) {
                     ScreenSample(vm)
                     when (st) {
                         0 -> {
-                            Lead("配色を選んでください。あとから「設定 → スキンと配色」で、スキンも含めて変えられます")
+                            Lead("配色を選んでください。あとから「設定 → スキンと配色」で変えられます")
                             Group {
                                 SwitchRow("スマホのダーク・ライトに合わせる", p.followOsTheme, desc = "オンにすると、スマホの設定で配色が切り替わります") { p.followOsTheme = it }
                             }
                             Group("配色") { SchemeRow(p) }
                         }
                         1 -> {
-                            Lead("レスの見た目を選んでください。細かい設定は、あとから各画面の「表示スタイル」で")
+                            Lead("レスの見た目を選んでください。あとから「表示スタイル」で変えられます")
                             Group("レスの見た目") {
                                 for ((key, label) in pickablePostStyles(p.postStyle)) {
                                     ChoiceCard(label.substringBefore('('), STYLE_NOTES[key] ?: "", p.postStyle == key) { p.postStyle = key }
@@ -121,11 +121,11 @@ fun SetupPanel(vm: AppViewModel) {
                             }
                         }
                         2 -> {
-                            Lead("細かい表示です。名前・ID・日時の出し方、人気のレスと自分の書き込みの帯などを選んでください。あとからでも「表示スタイル」で変えられます")
+                            Lead("名前・ID・日時の出し方や、人気のレスの帯などを選んでください")
                             Group("レスの頭と本文") { PostDisplayTab(p) }
                         }
                         else -> {
-                            Lead("ヘッダー・フッターのボタンの置き方を選んでください。上の見本のヘッダーとフッターが変わります。1 つずつの並びは、あとから「設定 → ボタンの配置」で動かせます")
+                            Lead("ボタンの置き方を選んでください。あとから「設定 → ボタンの配置」で動かせます")
                             val cur = currentPreset(p)
                             Group("置き方") {
                                 for (pr in LAYOUT_PRESETS) ChoiceCard(pr.name, pr.desc, cur == pr.key, leading = {

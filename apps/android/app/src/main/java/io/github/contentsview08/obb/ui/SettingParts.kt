@@ -192,7 +192,7 @@ fun EditableWordList(
             title = { Text("${noun}をまとめて編集") },
             text = {
                 Column {
-                    Text("1 行に 1 つ。ほかのアプリから貼り付けたり、ここからコピーして写したりできます(空の行と、同じものは除きます)", color = Palette.textMuted, fontSize = 13.sp)
+                    Text("1 行に 1 つ。貼り付け・コピーで写せます", color = Palette.textMuted, fontSize = 13.sp)
                     OutlinedTextField(b, { bulk = it }, Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 160.dp, max = 320.dp))
                 }
             },
@@ -214,7 +214,7 @@ fun BoardMetaSheet(vm: AppViewModel, url: String, name: String, onDismiss: () ->
     @Composable fun Head(t: String) = Text(t, Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 2.dp), color = Palette.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
     CenterPanel("${m.alias ?: name} の設定", onDismiss) {
         Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState())) {
-            Text("ここで決めたものだけ、この板で全体の設定の代わりに使います", Modifier.padding(horizontal = 16.dp), color = Palette.textMuted, fontSize = 12.sp)
+            Text("ここで決めたものだけ、この板で使います", Modifier.padding(horizontal = 16.dp), color = Palette.textMuted, fontSize = 12.sp)
             Head("見せ方")
             MetaTextRow("別名", m.alias, name) { set(cur().copy(alias = it)) }
             MetaTextRow("ファビコン(画像の URL)", m.icon, "自動") { set(cur().copy(icon = it)) }

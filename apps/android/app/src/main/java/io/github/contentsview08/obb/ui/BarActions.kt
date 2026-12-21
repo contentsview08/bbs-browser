@@ -46,6 +46,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -388,10 +389,11 @@ private val FAB_GAP = 8.dp
 @Composable
 fun FabButton(def: ToolbarPartDef, onClick: () -> Unit) {
     val accent = def.id == "reply" || def.id == "newThread"
-    val shape = RoundedCornerShape(6.dp)
+    // 書き込む・スレを立てるは、前と同じ差し色の丸(影付き。Android のいつもの丸いボタン)。ほかは四角。大きさはそろえて積みの並びをずらさない
+    val shape = if (accent) androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(6.dp)
     Box(
-        Modifier.size(FAB_SIZE).clip(shape).background(if (accent) Palette.accent else Palette.surface2)
-            .border(1.dp, if (accent) Palette.accent else Palette.borderStrong, shape).clickable(onClick = onClick),
+        Modifier.size(FAB_SIZE).then(if (accent) Modifier.shadow(6.dp, shape) else Modifier).clip(shape).background(if (accent) Palette.accent else Palette.surface2)
+            .then(if (accent) Modifier else Modifier.border(1.dp, Palette.borderStrong, shape)).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Icon(def.icon, def.name.substringBefore("("), tint = if (accent) Palette.accentText else Palette.textBody) }
 }

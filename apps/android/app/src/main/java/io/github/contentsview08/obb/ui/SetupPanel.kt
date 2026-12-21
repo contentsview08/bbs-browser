@@ -235,8 +235,8 @@ private val STYLE_NOTES = mapOf(
 private class LayoutPreset(val key: String, val name: String, val desc: String, val thread: ToolbarLayout, val list: ToolbarLayout)
 
 private val TABS = listOf("tab:unread", "tab:momentum", "tab:newest")
-/** スレ表示の右下は、どの候補でも「いちばん下へ」(既定と同じ) */
-private val THREAD_FAB = listOf("jumpBottom")
+/** スレ表示の右下は、どの候補でも「一番下へ」(既定と同じ) */
+private val THREAD_FAB = listOf("bottom")
 private val LAYOUT_PRESETS = listOf(
     LayoutPreset("standard", "標準", "上に検索、下にチャット欄と更新。スレ一覧は下にタブと更新", ToolbarLayout(listOf("search"), listOf("replyField", "refresh"), fabEnd = THREAD_FAB), ToolbarLayout(listOf("search"), TABS + listOf("spacer", "refresh"), fabEnd = listOf("newThread"))),
     LayoutPreset("rich", "ボタンを多めに", "下にクイックアクセスも。スレ一覧にはスレを立てるも", ToolbarLayout(listOf("search", "favorite"), listOf("replyField", "quickAccess", "refresh"), fabEnd = THREAD_FAB), ToolbarLayout(listOf("search"), TABS + listOf("spacer", "quickAccess", "newThread", "refresh"))),

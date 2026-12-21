@@ -130,9 +130,7 @@ fun ToolbarAreaPage(vm: AppViewModel, area: String) {
             // チャット欄・空き・タブはフッターにだけ(ヘッダーは題名が幅を取る)
             // 丸いボタンにはボタンだけ(タブ・幅を埋める部品は入れない)
             allowIn = { item, dock ->
-                !((dock == "header" || dock.startsWith("fab")) && (item.fills || item.id.startsWith("tab:"))) &&
-                    // いちばん下へは浮かぶボタンにだけ(出たり消えたりするので帯には置かない)
-                    !(!dock.startsWith("fab") && toolbarPart(area, item.id)?.fabOnly == true)
+                !((dock == "header" || dock.startsWith("fab")) && (item.fills || item.id.startsWith("tab:")))
             },
             paletteTitle = "使える部品",
             plainPlaced = true,

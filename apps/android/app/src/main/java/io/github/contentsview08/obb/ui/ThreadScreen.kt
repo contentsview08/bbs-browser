@@ -461,7 +461,7 @@ fun ThreadScreen(vm: AppViewModel, page: Page.Thread, modifier: Modifier = Modif
             "findNext" -> { vm.findNext(page); nextSheet = true }
             "autoScroll" -> if (ctl.liveOn) ctl.stopLive() else ctl.startLive()
             "top" -> scope.launch { listState.scrollToItem(0); bars.show() }
-            "bottom", "jumpBottom" -> { scroller.toBottom(); bars.show() }
+            "bottom" -> { scroller.toBottom(); bars.show() }
             "openBoard" -> vm.openBoardOf(page)
             "share" -> shareText(context, page.title, "${page.title}\n${TwoCh.webUrl(page.summary)}")
             "openBrowser" -> openExternal(context, TwoCh.webUrl(page.summary), false)
@@ -620,6 +620,7 @@ fun ThreadScreen(vm: AppViewModel, page: Page.Thread, modifier: Modifier = Modif
             !listState.canScrollForward || (last != null && last.index >= info.totalItemsCount - 2)
         }
     }
+    val atTop by remember { derivedStateOf { !listState.canScrollBackward } }
 
     val prefs = vm.prefs
     val gestures = if (!prefs.gesturesEnabled) emptyMap()
@@ -875,13 +876,14 @@ fun ThreadScreen(vm: AppViewModel, page: Page.Thread, modifier: Modifier = Modif
                 HorizontalDivider(color = Palette.border)
             }
 
-            // 隅に浮かぶボタン(設定 → ボタンの配置)。既定は右下に「いちばん下へ」(一番下にいないときだけ出る)。右は縮図を避ける
+            // 隅に浮かぶボタン(設定 → ボタンの配置)。既定は右下に「一番下へ」。右は縮図を避ける
+            // 一番下へは一番下にいないときだけ、先頭へは先頭にいないときだけ出る(浮かぶボタンのときだけ。帯ではいつも出る)
             FabSlots(
                 toolbar, "thread",
                 top = { bars.topHeight * (1f - bars.hidden) },
                 bottom = { 14.dp.toPx() + footerH * footerShown() },
                 startPad = 16.dp, endPad = if (vm.prefs.showMinimap && rowCount > 1) MINIMAP_WIDTH + 16.dp else 16.dp,
-                shown = { it != "jumpBottom" || (!atBottom && index.posts.isNotEmpty()) },
+                shown = { when (it) { "bottom" -> !atBottom && index.posts.isNotEmpty(); "top" -> !atTop && index.posts.isNotEmpty(); else -> true } },
             ) { runBarAction(it) }
 
             PullSpinner(topPull, 1, Modifier.align(Alignment.TopCenter).barPadding(top = { bars.topHeight * (1f - bars.hidden) }))

@@ -51,7 +51,6 @@ import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.VerticalAlignTop
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -614,23 +613,15 @@ fun ThreadListScreen(vm: AppViewModel, page: Page.Threads, modifier: Modifier = 
 
         SwipeLabel(swipe)
 
-        // 左下・右下の丸いボタン(設定 → ボタンの配置 → スレッド一覧画面 で、ほかの部品と同じように入れ替え・外せる。既定は右下に「スレを立てる」)
-        for ((ids, start) in listOf(listToolbar.fabStart to true, listToolbar.fabEnd to false)) {
-            val d = ids.firstOrNull()?.let { toolbarPart("list", it) } ?: continue
-            FloatingActionButton(
-                onClick = { runListBarAction(d.id) },
-                containerColor = Palette.accent, contentColor = Palette.accentText, shape = CircleShape,
-                // 下へスクロールしてフッターが隠れるときは、一緒に画面の下へ沈めて消す
-                modifier = Modifier.align(if (start) Alignment.BottomStart else Alignment.BottomEnd)
-                    .padding(start = if (start) 20.dp else 0.dp, end = if (start) 0.dp else 20.dp, bottom = 20.dp).navigationBarsPadding()
-                    .padding(bottom = with(density) { bars.bottomHeight.toDp() })
-                    .graphicsLayer {
-                        val f = bars.footerHidden
-                        translationY = f * (bars.bottomHeight + size.height + 40.dp.toPx())
-                        alpha = 1f - f
-                    },
-            ) { Icon(d.icon, d.name) }
-        }
+        // 隅に浮かぶボタン(設定 → ボタンの配置 → スレッド一覧画面 で、ほかの部品と同じように入れ替え・外せる。既定は右下に「スレを立てる」)。
+        // 下へスクロールしてフッターが隠れるときは、下の隅のボタンも一緒に画面の下へ沈めて消す
+        FabSlots(
+            listToolbar, "list",
+            top = { bars.topHeight * (1f - bars.hidden) },
+            bottom = { bars.bottomHeight + 20.dp.toPx() },
+            startPad = 20.dp, endPad = 20.dp,
+            bottomSink = { bars.footerHidden },
+        ) { runListBarAction(it) }
         pinchLabel?.let {
             Text(
                 it, Modifier.align(Alignment.Center).background(Palette.surface3.copy(alpha = 0.95f), RoundedCornerShape(8.dp)).padding(horizontal = 16.dp, vertical = 10.dp),

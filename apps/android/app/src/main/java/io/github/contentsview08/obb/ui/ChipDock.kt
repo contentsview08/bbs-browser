@@ -59,6 +59,9 @@ import kotlin.math.roundToInt
  * 上に箱(1 つか 2 つ)、下に「使えるもの」。部品を長押しして掴み、箱に落とすと入る(箱の中で動かす・別の箱へ・箱の外へ出すと外す)。
  * 押すとメニュー(左へ・右へ・別の箱へ・外す / 箱に入れる)でも動かせる。部品には ⋮⋮ の印を付けて、掴めることが見て分かるように
  */
+/** 隅の箱の 1 つ分の大きさ */
+private val CORNER_CELL = 64.dp
+
 class DockItem(val id: String, val name: String, val icon: ImageVector?, /** 残りの幅を埋める(チャット欄・空き) */ val fills: Boolean = false)
 
 class DockSpec(
@@ -77,7 +80,10 @@ class DockSpec(
     val flexGroup: ((DockItem) -> Boolean)? = null,
     /** 画面の見本の中で、下の帯(フッター)に置く */
     val atBottom: Boolean = false,
-    /** 画面の見本の中身の隅に置く丸い箱(1 つだけ入る)。"start" は左下、"end" は右下 */
+    /**
+     * 画面の見本の中身の隅に置く箱(浮かぶボタン。いくつでも入り、隅から中ほどへ縦に積む)。
+     * "topStart"・"topEnd" は左上・右上、"start"・"end" は左下・右下、"startUp"・"endUp" は左下・右下の 1 つ上
+     */
     val corner: String? = null,
 )
 
@@ -122,10 +128,17 @@ fun ChipDock(
     /** 指の位置で、その箱の何番目に入るか(掴んでいる部品は数えない) */
     fun insertIndex(target: DockSpec, d: DockDrag): Int {
         var index = 0
+        // 隅の箱は縦に積む(上の隅は上から下へ、下の隅は下から上へ)
+        val corner = target.corner
         for (i in target.items.indices) {
             if (target.key == d.from && i == d.fromIndex) continue
             val b = chipBounds["${target.key}:$i"] ?: continue
-            if (d.pos.x > b.center.x) index++
+            val past = when {
+                corner == null -> d.pos.x > b.center.x
+                corner.startsWith("top") -> d.pos.y > b.center.y
+                else -> d.pos.y < b.center.y
+            }
+            if (past) index++
         }
         return index
     }
@@ -186,8 +199,9 @@ fun ChipDock(
             ChipFrame(item, placed = dock != null, plain = plainPlaced && dock != null, onClick = { menu = true }) { if (look != null) look(item, dock != null) else DefaultChipLook(item, placed = dock != null) }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 if (dock != null) {
-                    if (index > 0) DropdownMenuItem(text = { Text("左へ", fontSize = 14.sp) }, onClick = { menu = false; onMove(dock.key, index, index - 1) })
-                    if (index < dock.items.lastIndex) DropdownMenuItem(text = { Text("右へ", fontSize = 14.sp) }, onClick = { menu = false; onMove(dock.key, index, index + 1) })
+                    // 隅の箱は縦に積むので、隅の側・中ほどの側
+                    if (index > 0) DropdownMenuItem(text = { Text(if (dock.corner != null) "隅の側へ" else "左へ", fontSize = 14.sp) }, onClick = { menu = false; onMove(dock.key, index, index - 1) })
+                    if (index < dock.items.lastIndex) DropdownMenuItem(text = { Text(if (dock.corner != null) "中ほどへ" else "右へ", fontSize = 14.sp) }, onClick = { menu = false; onMove(dock.key, index, index + 1) })
                     for (other in docks) if (other.key != dock.key && allowIn(item, other.key)) {
                         DropdownMenuItem(text = { Text("${other.label}へ", fontSize = 14.sp) }, onClick = { menu = false; if (dock.items.size > dock.minItems) { onRemove(dock.key, index); onPlace(other.key, item.id, Int.MAX_VALUE) } })
                     }
@@ -199,21 +213,29 @@ fun ChipDock(
         }
     }
 
-    /** 丸い箱(スレ一覧の左下・右下の丸いボタン)。入っている部品をそのまま丸の中に、空なら点線の丸 */
+    /**
+     * 隅の箱(浮かぶボタン)。実際のボタンと同じ角の丸い四角。入っている部品を隅から中ほどへ縦に積む(上の隅は下へ、下の隅は上へ)。
+     * 空なら置き場の名前だけ
+     */
     @Composable
     fun CornerBox(dock: DockSpec) {
         val d = dragging
         val over = d != null && dockBounds[dock.key]?.inflate(16f)?.contains(d.pos) == true && itemOf(d.id)?.let { allowIn(it, dock.key) } == true
-        Box(
-            Modifier.size(64.dp).onGloballyPositioned { dockBounds[dock.key] = it.boundsInRoot() }
-                .clip(androidx.compose.foundation.shape.CircleShape)
-                .background(if (over) Palette.accentWash else if (dock.items.isEmpty()) Palette.bar.copy(alpha = 0.6f) else Palette.accent)
-                .border(BorderStroke(if (over) 2.dp else 1.dp, if (over || dock.items.isNotEmpty()) Palette.accent else Palette.borderStrong), androidx.compose.foundation.shape.CircleShape),
-            contentAlignment = Alignment.Center,
+        val top = dock.corner?.startsWith("top") == true
+        val shape = RoundedCornerShape(12.dp)
+        Column(
+            Modifier.width(CORNER_CELL).heightIn(min = CORNER_CELL).onGloballyPositioned { dockBounds[dock.key] = it.boundsInRoot() }
+                .clip(shape)
+                .background(if (over) Palette.accentWash else if (dock.items.isEmpty()) Palette.bar.copy(alpha = 0.6f) else Palette.surface2)
+                .border(BorderStroke(if (over) 2.dp else 1.dp, if (over) Palette.accent else Palette.borderStrong), shape),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            val item = dock.items.firstOrNull()
-            if (item == null) Text(dock.label.removeSuffix("の丸"), color = Palette.textMuted, fontSize = 10.sp)
-            else androidx.compose.runtime.CompositionLocalProvider(LocalChipCompact provides true) { Chip(item, dock, 0) }
+            if (dock.items.isEmpty()) Box(Modifier.size(CORNER_CELL).padding(4.dp), contentAlignment = Alignment.Center) {
+                Text(dock.label, color = Palette.textMuted, fontSize = 10.sp, lineHeight = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
+            else androidx.compose.runtime.CompositionLocalProvider(LocalChipCompact provides true) {
+                for (i in if (top) dock.items.indices else dock.items.indices.reversed()) Box(Modifier.size(CORNER_CELL), contentAlignment = Alignment.Center) { Chip(dock.items[i], dock, i) }
+            }
         }
     }
 
@@ -311,14 +333,32 @@ fun ChipDock(
                 }.clip(RoundedCornerShape(18.dp)).border(2.dp, Palette.borderStrong, RoundedCornerShape(18.dp)).background(Palette.base)) {
                     for (dk in docks.filter { !it.atBottom && it.corner == null }) DockBox(dk)
                     val corners = docks.filter { it.corner != null }
-                    Box(Modifier.fillMaxWidth()) {
-                        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    fun cornerOf(k: String) = corners.firstOrNull { it.corner == k }
+                    // 隅の箱の高さ(入っている数だけ伸びる)。左右で高い方に中身の高さを合わせる
+                    fun cells(k: String) = cornerOf(k)?.let { maxOf(1, it.items.size) } ?: 0
+                    fun sideHeight(side: String): androidx.compose.ui.unit.Dp {
+                        val keys = listOf("top" + side.replaceFirstChar { it.uppercase() }, side + "Up", side)
+                        val n = keys.count { cornerOf(it) != null }
+                        return CORNER_CELL * keys.sumOf { cells(it) } + 8.dp * maxOf(0, n - 1) + 24.dp
+                    }
+                    val minH = if (corners.isEmpty()) 0.dp else maxOf(sideHeight("start"), sideHeight("end")) + 16.dp
+                    Box(Modifier.fillMaxWidth().heightIn(min = minH)) {
+                        // 隅の箱にかからないように、左右を空ける
+                        val side = if (corners.isEmpty()) 14.dp else CORNER_CELL + 24.dp
+                        Column(Modifier.fillMaxWidth().padding(horizontal = side, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             for (w in listOf(0.9f, 0.6f, 0.8f)) Box(Modifier.fillMaxWidth(w).height(10.dp).clip(RoundedCornerShape(5.dp)).background(Palette.surface2))
                             Text(screenMock, color = Palette.textMuted, fontSize = 11.sp)
-                            // 丸い箱の分の高さ(中身の下の隅に置く)
-                            if (corners.isNotEmpty()) Spacer(Modifier.height(64.dp))
                         }
-                        for (dk in corners) Box(Modifier.align(if (dk.corner == "start") Alignment.BottomStart else Alignment.BottomEnd).padding(12.dp)) { CornerBox(dk) }
+                        for (start in listOf(true, false)) {
+                            val s = if (start) "start" else "end"
+                            // 上の隅(ヘッダーの下)
+                            cornerOf(if (start) "topStart" else "topEnd")?.let { dk -> Box(Modifier.align(if (start) Alignment.TopStart else Alignment.TopEnd).padding(12.dp)) { CornerBox(dk) } }
+                            // 下の隅(フッターの上)と、その 1 つ上
+                            Column(Modifier.align(if (start) Alignment.BottomStart else Alignment.BottomEnd).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                cornerOf(s + "Up")?.let { CornerBox(it) }
+                                cornerOf(s)?.let { CornerBox(it) }
+                            }
+                        }
                     }
                     for (dk in docks.filter { it.atBottom && it.corner == null }) DockBox(dk)
                 }

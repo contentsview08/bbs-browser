@@ -1,6 +1,12 @@
 package io.github.contentsview08.obb.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -14,6 +20,7 @@ import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.CollectionsBookmark
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.KeyboardDoubleArrowDown
 import androidx.compose.material.icons.filled.ManageSearch
 import androidx.compose.material.icons.filled.MarkEmailUnread
 import androidx.compose.material.icons.filled.RateReview
@@ -40,6 +47,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,15 +64,32 @@ import org.json.JSONObject
  * 設定「ツールバー設定」で、部品を掴んでヘッダー・フッターの箱に入れて並べる。箱にない部品は ︙ のメニューにだけ出る(︙ にはいつも全部出る)。
  * 「チャット欄」と「空き」は残りの幅を埋める(fills)。チャット欄をフッターに置かなければ、書き込みは「書き込む」のボタンや返信から
  * 画面いっぱいの書き込み画面(ReplyFullSheet)で行う。
- * 保存は Prefs.barLayout(JSON v2: {"v": 2, "thread": {"header": [id...], "footer": [id...]}, "list": {...}})
+ * 保存は Prefs.barLayout(JSON v2: {"v": 2, "thread": {"header": [id...], "footer": [id...], "fabEnd": [id...], ..., "known": [id...]}, "list": {...}})
+ * known は保存したときにあった部品。後の版で足した部品(known にないもの)は、既定の置き場に入れて見せる(NEW_PART_DEFAULTS)
  */
 enum class ToolbarBar(val key: String, val label: String) {
     HEADER("header", "ヘッダー"), FOOTER("footer", "フッター"),
-    /** スレ一覧の左下・右下の丸いボタン(1 つずつ。既定は右下に「スレを立てる」) */
-    FAB_START("fabStart", "左下の丸"), FAB_END("fabEnd", "右下の丸"),
+    /**
+     * 画面の隅に浮かぶボタン(いくつでも入る。隅から画面の中ほどへ縦に積む)。上はヘッダーの下、下はフッターの上。
+     * 「1 つ上」は下の隅の積みの、もう 1 つ上に出る。鍵は前の版のまま(fabStart・fabEnd)。既定はスレ一覧の右下に「スレを立てる」、スレ表示の右下に「いちばん下へ」
+     */
+    FAB_TOP_START("fabTopStart", "左上"), FAB_TOP_END("fabTopEnd", "右上"),
+    FAB_START_UP("fabStartUp", "左下の 1 つ上"), FAB_END_UP("fabEndUp", "右下の 1 つ上"),
+    FAB_START("fabStart", "左下"), FAB_END("fabEnd", "右下");
+
+    /** 浮かぶボタンの置き場 */
+    val fab: Boolean get() = this != HEADER && this != FOOTER
 }
 
-class ToolbarPartDef(val id: String, val name: String, val icon: ImageVector, /** 残りの幅を埋める(チャット欄・空き) */ val fills: Boolean = false, /** スレ一覧のタブ(並べ方・絞り込み)。フッターにだけ置ける */ val tab: Boolean = false)
+/** 浮かぶボタンの置き場 */
+val FAB_BARS = ToolbarBar.entries.filter { it.fab }
+
+class ToolbarPartDef(
+    val id: String, val name: String, val icon: ImageVector,
+    /** 残りの幅を埋める(チャット欄・空き) */ val fills: Boolean = false,
+    /** スレ一覧のタブ(並べ方・絞り込み)。フッターにだけ置ける */ val tab: Boolean = false,
+    /** 浮かぶボタンにだけ置ける(いちばん下へ: 出たり消えたりするので、帯に置くと並びが揺れる) */ val fabOnly: Boolean = false,
+)
 
 /**
  * どの画面のヘッダー・フッターにも置ける「開く」部品(左のメニューの項目と同じ行き先)。ジェスチャーにも同じ鍵で割り当てられる(NAV_GESTURES)
@@ -114,6 +141,8 @@ val THREAD_PARTS = listOf(
     ToolbarPartDef("autoScroll", "実況", Icons.Filled.LiveTv),
     ToolbarPartDef("top", "先頭へ", Icons.Filled.VerticalAlignTop),
     ToolbarPartDef("bottom", "一番下へ", Icons.Filled.VerticalAlignBottom),
+    // 一番下にいないときだけ出る(前の版の右下の「一番下へ」。いまは浮かぶボタンの部品の 1 つ)
+    ToolbarPartDef("jumpBottom", "いちばん下へ(一番下にいないときだけ出る)", Icons.Filled.KeyboardDoubleArrowDown, fabOnly = true),
     ToolbarPartDef("openBoard", "板に戻る", Icons.AutoMirrored.Filled.List),
     ToolbarPartDef("share", "共有", Icons.Filled.Share),
     ToolbarPartDef("openBrowser", "ブラウザ", Icons.AutoMirrored.Filled.OpenInNew),
@@ -143,24 +172,39 @@ fun toolbarPart(area: String, id: String): ToolbarPartDef? = toolbarPartsOf(area
 
 /** 既定の並び。スレ表示のフッターはチャット欄が幅を埋め、右端に更新 */
 private fun defaultLayout(area: String): ToolbarLayout =
-    if (area == "thread") ToolbarLayout(listOf("search"), listOf("replyField", "refresh")) else ToolbarLayout(listOf("search"), listOf("refresh"), fabEnd = defaultFabEnd(area))
+    if (area == "thread") ToolbarLayout(listOf("search"), listOf("replyField", "refresh"), fabEnd = defaultFabEnd(area)) else ToolbarLayout(listOf("search"), listOf("refresh"), fabEnd = defaultFabEnd(area))
 
-/** 右下の丸の既定(スレ一覧は「スレを立てる」。前の版の見え方のまま) */
-private fun defaultFabEnd(area: String) = if (area == "list") listOf("newThread") else emptyList()
+/** 右下の既定(スレ一覧は「スレを立てる」、スレ表示は「いちばん下へ」。前の版の見え方のまま) */
+private fun defaultFabEnd(area: String) = if (area == "list") listOf("newThread") else listOf("jumpBottom")
 
-class ToolbarLayout(val header: List<String>, val footer: List<String>, val fabStart: List<String> = emptyList(), val fabEnd: List<String> = emptyList()) {
-    fun of(bar: ToolbarBar) = when (bar) { ToolbarBar.HEADER -> header; ToolbarBar.FOOTER -> footer; ToolbarBar.FAB_START -> fabStart; ToolbarBar.FAB_END -> fabEnd }
-    fun with(bar: ToolbarBar, ids: List<String>) = when (bar) {
-        ToolbarBar.HEADER -> ToolbarLayout(ids, footer, fabStart, fabEnd)
-        ToolbarBar.FOOTER -> ToolbarLayout(header, ids, fabStart, fabEnd)
-        ToolbarBar.FAB_START -> ToolbarLayout(header, footer, ids, fabEnd)
-        ToolbarBar.FAB_END -> ToolbarLayout(header, footer, fabStart, ids)
+/** 後の版で足した部品と、その既定の置き場。保存した並びの known になければ(=その版より前に保存した並び)、どこにもなければここに入れる */
+private val NEW_PART_DEFAULTS = mapOf("thread" to listOf("jumpBottom" to ToolbarBar.FAB_END))
+
+class ToolbarLayout(
+    val header: List<String>, val footer: List<String>,
+    val fabStart: List<String> = emptyList(), val fabEnd: List<String> = emptyList(),
+    val fabTopStart: List<String> = emptyList(), val fabTopEnd: List<String> = emptyList(),
+    val fabStartUp: List<String> = emptyList(), val fabEndUp: List<String> = emptyList(),
+) {
+    fun of(bar: ToolbarBar) = when (bar) {
+        ToolbarBar.HEADER -> header; ToolbarBar.FOOTER -> footer
+        ToolbarBar.FAB_START -> fabStart; ToolbarBar.FAB_END -> fabEnd
+        ToolbarBar.FAB_TOP_START -> fabTopStart; ToolbarBar.FAB_TOP_END -> fabTopEnd
+        ToolbarBar.FAB_START_UP -> fabStartUp; ToolbarBar.FAB_END_UP -> fabEndUp
     }
+    fun with(bar: ToolbarBar, ids: List<String>) = map { b, l -> if (b == bar) ids else l }
+    /** 置き場ごとに並びを変えた新しい並び */
+    fun map(f: (ToolbarBar, List<String>) -> List<String>) = ToolbarLayout(
+        f(ToolbarBar.HEADER, header), f(ToolbarBar.FOOTER, footer), f(ToolbarBar.FAB_START, fabStart), f(ToolbarBar.FAB_END, fabEnd),
+        f(ToolbarBar.FAB_TOP_START, fabTopStart), f(ToolbarBar.FAB_TOP_END, fabTopEnd), f(ToolbarBar.FAB_START_UP, fabStartUp), f(ToolbarBar.FAB_END_UP, fabEndUp),
+    )
+    /** どこかの置き場に入っている */
+    fun placed(id: String) = ToolbarBar.entries.any { id in of(it) }
     /** 部品をどこからも外した並び */
-    fun without(id: String) = ToolbarLayout(header.filter { it != id }, footer.filter { it != id }, fabStart.filter { it != id }, fabEnd.filter { it != id })
+    fun without(id: String) = map { _, l -> l.filter { it != id } }
     /** どの箱にも入っていない部品(︙ にだけ出る)。空きは何度でも入れられるので、いつも出す */
     /** 境目(spacer)はフッターにいつも 1 つあるので、使える部品には出さない */
-    fun unplaced(area: String): List<ToolbarPartDef> = toolbarPartsOf(area).filter { it.id != "spacer" && it.id !in header && it.id !in footer && it.id !in fabStart && it.id !in fabEnd }
+    fun unplaced(area: String): List<ToolbarPartDef> = toolbarPartsOf(area).filter { it.id != "spacer" && !placed(it.id) }
 }
 
 /**
@@ -181,7 +225,7 @@ private fun withGap(area: String, footer: List<String>): List<String> {
 /** 保存してある並び。スレ一覧のタブは、出すかどうかとタブどうしの順を Prefs.listTabs(PC 版・スキン・同期と共通)に合わせ、ボタンとの並びはここで持つ */
 fun toolbarLayout(prefs: Prefs, area: String): ToolbarLayout {
     val l = toolbarLayoutRaw(prefs, area)
-    if (area != "list") return ToolbarLayout(l.header.filter { it != "spacer" }, withGap(area, l.footer), l.fabStart, l.fabEnd)
+    if (area != "list") return l.map { b, ids -> when (b) { ToolbarBar.HEADER -> ids.filter { it != "spacer" }; ToolbarBar.FOOTER -> withGap(area, ids); else -> ids } }
     val tabs = prefs.listTabs.split(',').filter { k -> ListTab.entries.any { it.key == k } }.map { "tab:$it" }
     // 並びの中のタブの枠に、listTabs のタブを順に入れる。余ったタブは最後のタブの後ろ(なければ左端)、足りなければ枠を減らす
     val out = ArrayList<String>()
@@ -193,46 +237,67 @@ fun toolbarLayout(prefs: Prefs, area: String): ToolbarLayout {
         val at = out.indexOfLast { it.startsWith("tab:") }.let { if (it < 0) 0 else it + 1 }
         out.addAll(at, tabs.subList(ti, tabs.size))
     }
-    return ToolbarLayout(l.header.filter { !it.startsWith("tab:") && it != "spacer" }, withGap(area, out), l.fabStart, l.fabEnd)
+    return l.map { b, ids -> when (b) { ToolbarBar.HEADER -> ids.filter { !it.startsWith("tab:") && it != "spacer" }; ToolbarBar.FOOTER -> withGap(area, out); else -> ids } }
 }
 
-private fun toolbarLayoutRaw(prefs: Prefs, area: String): ToolbarLayout {
-    val all = runCatching { JSONObject(prefs.barLayout) }.getOrNull() ?: return defaultLayout(area)
-    val known = toolbarPartsOf(area).map { it.id }.toSet()
-    fun ids(a: JSONArray?): List<String>? = a?.let { arr -> List(arr.length()) { arr.getString(it) }.filter { it in known } }
+private fun toolbarLayoutRaw(prefs: Prefs, area: String): ToolbarLayout = parseToolbarLayout(prefs.barLayout, area, prefs.showRefreshFab, prefs.replyChat)
+
+/** 保存してある並び(Prefs.barLayout の JSON)を読む。後の版で足した部品も入れる(NEW_PART_DEFAULTS)。テストから呼ぶので Prefs を通さない */
+internal fun parseToolbarLayout(json: String, area: String, showRefreshFab: Boolean = true, replyChat: Boolean = true): ToolbarLayout {
+    val all = runCatching { JSONObject(json) }.getOrNull() ?: return defaultLayout(area)
+    val parts = toolbarPartsOf(area).associateBy { it.id }
+    fun ids(a: JSONArray?): List<String>? = a?.let { arr -> List(arr.length()) { arr.optString(it) }.filter { it in parts } }
+    // 帯(ヘッダー・フッター)には浮かぶボタンだけの部品を置かない
+    fun bar(a: JSONArray?) = ids(a)?.filter { parts[it]?.fabOnly != true }
     if (all.optInt("v") == 2) {
         val o = all.optJSONObject(area) ?: return defaultLayout(area)
-        // 丸いボタンは 1 つずつ。まだ決めていなければ既定(前の版から上げた人も、右下に「スレを立てる」)
-        fun fab(k: String, def: List<String>) = (ids(o.optJSONArray(k)) ?: def).filter { !it.startsWith("tab:") && it != "spacer" }.take(1)
-        val header = ids(o.optJSONArray("header")) ?: emptyList()
-        val footer = ids(o.optJSONArray("footer")) ?: emptyList()
+        // 浮かぶボタンにはボタンだけ。まだ決めていなければ既定(前の版から上げた人も、右下に「スレを立てる」)
+        fun fab(k: String, def: List<String> = emptyList()) = (ids(o.optJSONArray(k)) ?: def).filter { !it.startsWith("tab:") && parts[it]?.fills != true }.distinct()
+        val header = bar(o.optJSONArray("header")) ?: emptyList()
+        val footer = bar(o.optJSONArray("footer")) ?: emptyList()
         // 前の版から上げた人: スレを立てるをもうヘッダー・フッターに置いていれば、右下の丸には足さない(同じ部品が 2 つの箱に入らないように)
         val fabDefault = defaultFabEnd(area).filter { it !in header && it !in footer }
-        return ToolbarLayout(header, footer, fab("fabStart", emptyList()), fab("fabEnd", fabDefault))
+        var l = ToolbarLayout(header, footer, fab("fabStart"), fab("fabEnd", fabDefault), fab("fabTopStart"), fab("fabTopEnd"), fab("fabStartUp"), fab("fabEndUp"))
+        // 同じ部品は 1 か所だけ(前にある置き場を残す)
+        val seen = HashSet<String>()
+        l = l.map { _, ids -> ids.filter { it == "spacer" || seen.add(it) } }
+        // 後の版で足した部品: 保存したときになかった(known にない)もので、どこにもなければ既定の置き場へ。外したあとは known にあるので戻さない
+        val known = o.optJSONArray("known")?.let { arr -> List(arr.length()) { arr.optString(it) }.toSet() } ?: emptySet()
+        for ((id, at) in NEW_PART_DEFAULTS[area].orEmpty()) if (id !in known && !l.placed(id)) l = l.with(at, l.of(at) + id)
+        return l
     }
     // v1 からの読み替え(0.1.14 のあとの試しの版だけ。置き場 header/footer と並び <area>_order)
     val places = all.optJSONObject(area) ?: return defaultLayout(area).let { d ->
-        if (area == "thread" && !prefs.showRefreshFab) ToolbarLayout(d.header, d.footer - "refresh") else d
+        if (area == "thread" && !showRefreshFab) d.with(ToolbarBar.FOOTER, d.footer - "refresh") else d
     }
-    val order = ids(all.optJSONArray("${area}_order")) ?: emptyList()
-    val ordered = order + toolbarPartsOf(area).map { it.id }.filter { it !in order }
-    fun placeOf(id: String): String = places.optString(id, "").ifEmpty { if (id == "search") "header" else if (id == "refresh") (if (area == "thread" && !prefs.showRefreshFab) "menu" else "footer") else "menu" }
+    val order = bar(all.optJSONArray("${area}_order")) ?: emptyList()
+    val ordered = order + toolbarPartsOf(area).filter { !it.fabOnly }.map { it.id }.filter { it !in order }
+    fun placeOf(id: String): String = places.optString(id, "").ifEmpty { if (id == "search") "header" else if (id == "refresh") (if (area == "thread" && !showRefreshFab) "menu" else "footer") else "menu" }
     val header = ordered.filter { it != "replyField" && it != "spacer" && placeOf(it) == "header" }
     val footer = ordered.filter { it != "replyField" && it != "spacer" && placeOf(it) == "footer" }
     // 右下の丸いボタンは、ヘッダー・フッターに置いていないものだけ(新しい形の読み方と同じ。2 か所に出ないように)
-    return ToolbarLayout(header, if (area == "thread" && prefs.replyChat) listOf("replyField") + footer else footer, fabEnd = defaultFabEnd(area).filter { it !in header && it !in footer })
+    return ToolbarLayout(header, if (area == "thread" && replyChat) listOf("replyField") + footer else footer, fabEnd = defaultFabEnd(area).filter { it !in header && it !in footer })
 }
 
 fun saveToolbarLayout(prefs: Prefs, area: String, layout: ToolbarLayout) {
     // スレ一覧のタブの並びは listTabs に(PC 版・スキン・同期と共通)
     if (area == "list") prefs.listTabs = layout.footer.filter { it.startsWith("tab:") }.joinToString(",") { it.removePrefix("tab:") }
-    val all = runCatching { JSONObject(prefs.barLayout).takeIf { it.optInt("v") == 2 } }.getOrNull() ?: JSONObject().put("v", 2)
+    prefs.barLayout = toolbarLayoutJson(prefs.barLayout, area, layout, prefs.showRefreshFab, prefs.replyChat)
+}
+
+/** 保存する JSON(area の並びを入れ替えたもの)。テストから呼ぶので Prefs を通さない */
+internal fun toolbarLayoutJson(json: String, area: String, layout: ToolbarLayout, showRefreshFab: Boolean = true, replyChat: Boolean = true): String {
+    val all = runCatching { JSONObject(json).takeIf { it.optInt("v") == 2 } }.getOrNull() ?: JSONObject().put("v", 2)
     // 両方の画面を v2 の形で持つ(片方だけ新しい形にならないように)
     for (a in listOf("thread", "list")) if (!all.has(a) || a == area) {
-        val l = if (a == area) layout else toolbarLayoutRaw(prefs, a)
-        all.put(a, JSONObject().put("header", JSONArray(l.header)).put("footer", JSONArray(l.footer)).put("fabStart", JSONArray(l.fabStart)).put("fabEnd", JSONArray(l.fabEnd)))
+        val l = if (a == area) layout else parseToolbarLayout(json, a, showRefreshFab, replyChat)
+        val o = JSONObject()
+        for (b in ToolbarBar.entries) o.put(b.key, JSONArray(l.of(b)))
+        // いまある部品を覚える(後の版で部品が増えたとき、外したものか新しいものかを見分ける)
+        o.put("known", JSONArray(toolbarPartsOf(a).map { it.id }))
+        all.put(a, o)
     }
-    prefs.barLayout = all.toString()
+    return all.toString()
 }
 
 /** 両方の画面の並びをまとめて保存(はじめの設定の「ボタンの配置」の候補) */
@@ -244,9 +309,9 @@ fun saveToolbarLayouts(prefs: Prefs, thread: ToolbarLayout, list: ToolbarLayout)
 /** 部品を箱に入れる(index の所。ほかの箱にあれば外してから)。空き以外は 1 つだけ */
 fun placeToolbarPart(prefs: Prefs, area: String, id: String, bar: ToolbarBar, index: Int) {
     if (id == "spacer") return
-    var l = toolbarLayout(prefs, area).without(id)
-    // 丸いボタンは 1 つだけ(入っていたものは使える部品に戻る)
-    if (bar == ToolbarBar.FAB_START || bar == ToolbarBar.FAB_END) { saveToolbarLayout(prefs, area, l.with(bar, listOf(id))); return }
+    val l = toolbarLayout(prefs, area).without(id)
+    // 浮かぶボタンだけの部品(いちばん下へ)は帯に入れない
+    if (!bar.fab && toolbarPart(area, id)?.fabOnly == true) return
     val ids = l.of(bar).toMutableList()
     val gap = ids.indexOf("spacer")
     // チャット欄は境目そのものになる(境目の所に入る)
@@ -300,4 +365,68 @@ fun ToolbarButton(def: ToolbarPartDef, prefs: Prefs, modifier: Modifier = Modifi
         Icon(def.icon, def.name, tint = tint, modifier = Modifier.size(icon.dp))
         if (label > 0) Text(def.name, color = tint, fontSize = label.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = (label + 2).sp)
     }
+}
+
+/** 浮かぶボタンの大きさと、積んだときの間 */
+val FAB_SIZE = 48.dp
+private val FAB_GAP = 8.dp
+
+/** 浮かぶボタン 1 つ(角の丸い四角。前の版のスレ表示の「一番下へ」と同じ見た目)。書き込む・スレを立てるは差し色 */
+@Composable
+fun FabButton(def: ToolbarPartDef, onClick: () -> Unit) {
+    val accent = def.id == "reply" || def.id == "newThread"
+    val shape = RoundedCornerShape(6.dp)
+    Box(
+        Modifier.size(FAB_SIZE).clip(shape).background(if (accent) Palette.accent else Palette.surface2)
+            .border(1.dp, if (accent) Palette.accent else Palette.borderStrong, shape).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(def.icon, def.name.substringBefore("("), tint = if (accent) Palette.accentText else Palette.textBody) }
+}
+
+/**
+ * 画面の隅に浮かぶボタン(設定 → ボタンの配置 の左上・右上・左下・右下・その 1 つ上)。親の Box の中に置く。
+ * 上の隅はヘッダーの下(top)、下の隅はフッターの上(bottom)。どちらも帯が隠れれば一緒に動く。
+ * 1 つの置き場に入れた部品は、隅から画面の中ほどへ縦に積む。「1 つ上」は下の隅の積みのさらに上
+ */
+@Composable
+fun BoxScope.FabSlots(
+    layout: ToolbarLayout,
+    area: String,
+    top: Density.() -> Float,
+    bottom: Density.() -> Float,
+    startPad: Dp,
+    /** 右の端の空き(縮図があればその幅も) */
+    endPad: Dp,
+    /** 0〜1。下の隅のボタンを画面の下へ沈めて消す割合(スレ一覧: フッターと一緒に隠す)。0 ならフッターの上に付いて動くだけ */
+    bottomSink: () -> Float = { 0f },
+    /** その部品をいま出すか(いちばん下へは、一番下にいないときだけ) */
+    shown: (String) -> Boolean = { true },
+    run: (String) -> Unit,
+) {
+    val step = FAB_SIZE + FAB_GAP
+    @Composable
+    fun stack(bar: ToolbarBar, start: Boolean, atTop: Boolean, lift: Int = 0) {
+        val defs = layout.of(bar).mapNotNull { toolbarPart(area, it) }.filter { !it.fills && !it.tab }
+        if (defs.isEmpty()) return
+        val side = Modifier.padding(start = if (start) startPad else 0.dp, end = if (start) 0.dp else endPad)
+        val place = if (atTop) Modifier.align(if (start) Alignment.TopStart else Alignment.TopEnd).barPadding(top = { top() + FAB_GAP.toPx() }).then(side)
+        else Modifier.align(if (start) Alignment.BottomStart else Alignment.BottomEnd).barPadding(bottom = { bottom() + lift * step.toPx() }).then(side)
+            .graphicsLayer {
+                val f = bottomSink()
+                if (f > 0f) { translationY = f * (bottom() + lift * step.toPx() + size.height + 40.dp.toPx()); alpha = 1f - f }
+            }
+        Column(place, verticalArrangement = Arrangement.spacedBy(FAB_GAP)) {
+            // 隅の側から中ほどへ積む(下の隅は下から上へ)。出ていない部品の所は空けておく(ほかのボタンが動かないように)
+            for (d in if (atTop) defs else defs.asReversed()) {
+                if (shown(d.id)) FabButton(d) { run(d.id) } else Spacer(Modifier.size(FAB_SIZE))
+            }
+        }
+    }
+    stack(ToolbarBar.FAB_TOP_START, start = true, atTop = true)
+    stack(ToolbarBar.FAB_TOP_END, start = false, atTop = true)
+    stack(ToolbarBar.FAB_START, start = true, atTop = false)
+    stack(ToolbarBar.FAB_END, start = false, atTop = false)
+    // 1 つ上: 下の隅に入れた数だけ上げる(空でも 1 つ分。出たり消えたりする部品があっても動かない)
+    stack(ToolbarBar.FAB_START_UP, start = true, atTop = false, lift = maxOf(1, layout.fabStart.size))
+    stack(ToolbarBar.FAB_END_UP, start = false, atTop = false, lift = maxOf(1, layout.fabEnd.size))
 }

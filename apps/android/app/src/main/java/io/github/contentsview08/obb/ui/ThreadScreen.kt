@@ -44,7 +44,6 @@ import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.KeyboardDoubleArrowDown
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.LocalFireDepartment
@@ -462,7 +461,7 @@ fun ThreadScreen(vm: AppViewModel, page: Page.Thread, modifier: Modifier = Modif
             "findNext" -> { vm.findNext(page); nextSheet = true }
             "autoScroll" -> if (ctl.liveOn) ctl.stopLive() else ctl.startLive()
             "top" -> scope.launch { listState.scrollToItem(0); bars.show() }
-            "bottom" -> { scroller.toBottom(); bars.show() }
+            "bottom", "jumpBottom" -> { scroller.toBottom(); bars.show() }
             "openBoard" -> vm.openBoardOf(page)
             "share" -> shareText(context, page.title, "${page.title}\n${TwoCh.webUrl(page.summary)}")
             "openBrowser" -> openExternal(context, TwoCh.webUrl(page.summary), false)
@@ -876,14 +875,14 @@ fun ThreadScreen(vm: AppViewModel, page: Page.Thread, modifier: Modifier = Modif
                 HorizontalDivider(color = Palette.border)
             }
 
-            if (!atBottom && index.posts.isNotEmpty()) {
-                Box(
-                    Modifier.align(Alignment.BottomEnd).barPadding(bottom = { 14.dp.toPx() + footerH * footerShown() }).padding(end = if (vm.prefs.showMinimap && rowCount > 1) MINIMAP_WIDTH + 16.dp else 16.dp).size(48.dp)
-                        .background(Palette.surface2, RoundedCornerShape(6.dp)).border(1.dp, Palette.borderStrong, RoundedCornerShape(6.dp))
-                        .clickable { scroller.toBottom(); bars.show() },
-                    contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Filled.KeyboardDoubleArrowDown, "一番下へ", tint = Palette.textBody) }
-            }
+            // 隅に浮かぶボタン(設定 → ボタンの配置)。既定は右下に「いちばん下へ」(一番下にいないときだけ出る)。右は縮図を避ける
+            FabSlots(
+                toolbar, "thread",
+                top = { bars.topHeight * (1f - bars.hidden) },
+                bottom = { 14.dp.toPx() + footerH * footerShown() },
+                startPad = 16.dp, endPad = if (vm.prefs.showMinimap && rowCount > 1) MINIMAP_WIDTH + 16.dp else 16.dp,
+                shown = { it != "jumpBottom" || (!atBottom && index.posts.isNotEmpty()) },
+            ) { runBarAction(it) }
 
             PullSpinner(topPull, 1, Modifier.align(Alignment.TopCenter).barPadding(top = { bars.topHeight * (1f - bars.hidden) }))
             PullSpinner(bottomPull, -1, Modifier.align(Alignment.BottomCenter).barPadding(bottom = { footerH * footerShown() }))

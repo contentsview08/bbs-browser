@@ -85,6 +85,8 @@ class DockSpec(
      * "topStart"・"topEnd" は左上・右上、"start"・"end" は左下・右下。並びの 1 つ目が隅にいちばん近い(下の隅は 1 つ目がいちばん下)
      */
     val corner: String? = null,
+    /** 隅の箱の部品を、どれも差し色の丸で描く(スレ一覧。実際の浮いたボタンと同じ) */
+    val round: Boolean = false,
 )
 
 private class DockDrag(val id: String, val from: String?, val fromIndex: Int, val size: IntSize) {
@@ -196,7 +198,9 @@ fun ChipDock(
                     ) { change, delta -> change.consume(); dragging?.let { it.pos += delta * (if (dock != null && screenMock != null) mockScale[0] else 1f) } }
                 },
         ) {
-            ChipFrame(item, placed = dock != null, plain = plainPlaced && dock != null, onClick = { menu = true }) { if (look != null) look(item, dock != null) else DefaultChipLook(item, placed = dock != null) }
+            // 隅の箱の中は、実際の浮いたボタンと同じ見た目(スレ一覧は差し色の丸、スレ表示は四角で書き込む・スレを立てるは差し色の丸)
+            if (dock?.corner != null) FabChipLook(item, dock.round) { menu = true }
+            else ChipFrame(item, placed = dock != null, plain = plainPlaced && dock != null, onClick = { menu = true }) { if (look != null) look(item, dock != null) else DefaultChipLook(item, placed = dock != null) }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 if (dock != null) {
                     // 隅の箱は縦に積む。前(隅の側)は、上の隅なら上、下の隅なら下
@@ -229,7 +233,8 @@ fun ChipDock(
         Column(
             Modifier.width(CORNER_CELL).heightIn(min = CORNER_CELL).onGloballyPositioned { dockBounds[dock.key] = it.boundsInRoot() }
                 .clip(shape)
-                .background(if (over) Palette.accentWash else if (dock.items.isEmpty()) Palette.bar.copy(alpha = 0.6f) else Palette.surface2)
+                // 部品が入っていれば地は出さない(置いたボタンだけが見える。実際の画面と同じ)
+                .background(if (over) Palette.accentWash else if (dock.items.isEmpty()) Palette.bar.copy(alpha = 0.6f) else androidx.compose.ui.graphics.Color.Transparent)
                 .border(BorderStroke(if (over) 2.dp else 1.dp, if (over) Palette.accent else Palette.borderStrong), shape),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -400,6 +405,18 @@ fun fitWidths(fixed: List<Float>, text: List<Float>, avail: Float): List<Float> 
         else { val level = rest / n; return fixed.zip(text) { f, t -> f + minOf(t, level) } }
     }
     return want
+}
+
+/** 隅の箱の部品: 実際の浮いたボタン(BarActions.kt の FabButton)と同じ形と色。round ならどれも差し色の丸 */
+@Composable
+private fun FabChipLook(item: DockItem, round: Boolean, onClick: () -> Unit) {
+    val accent = round || item.id == "reply" || item.id == "newThread"
+    val shape = if (accent) androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(6.dp)
+    Box(
+        Modifier.size(if (round) 52.dp else 46.dp).clip(shape).background(if (accent) Palette.accent else Palette.surface2)
+            .then(if (accent) Modifier else Modifier.border(1.dp, Palette.borderStrong, shape)).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { item.icon?.let { Icon(it, item.name, tint = if (accent) Palette.accentText else Palette.textBody) } }
 }
 
 /** 部品の枠。掴めることが分かるよう、左に ⋮⋮ の印。幅を埋めるものは横長の枠 */

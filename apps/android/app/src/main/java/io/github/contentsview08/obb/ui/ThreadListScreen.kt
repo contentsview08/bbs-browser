@@ -621,6 +621,7 @@ fun ThreadListScreen(vm: AppViewModel, page: Page.Threads, modifier: Modifier = 
             bottom = { bars.bottomHeight + 20.dp.toPx() },
             startPad = 20.dp, endPad = 20.dp,
             bottomSink = { bars.footerHidden },
+            round = true,
         ) { runListBarAction(it) }
         pinchLabel?.let {
             Text(

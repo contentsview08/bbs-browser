@@ -384,10 +384,21 @@ fun ToolbarButton(def: ToolbarPartDef, prefs: Prefs, modifier: Modifier = Modifi
 /** 浮かぶボタンの大きさと、積んだときの間 */
 val FAB_SIZE = 48.dp
 private val FAB_GAP = 8.dp
+/** スレ一覧の丸いボタンの大きさ(Android の FloatingActionButton と同じ) */
+private val FAB_ROUND_SIZE = 56.dp
 
 /** 浮かぶボタン 1 つ(角の丸い四角。前の版のスレ表示の「一番下へ」と同じ見た目)。書き込む・スレを立てるは差し色 */
 @Composable
-fun FabButton(def: ToolbarPartDef, onClick: () -> Unit) {
+fun FabButton(def: ToolbarPartDef, round: Boolean = false, onClick: () -> Unit) {
+    // スレ一覧の浮いたボタンは、前の版と同じく、どれも差し色の丸(Android のいつもの大きさ 56dp・影付き)
+    if (round) {
+        val circle = androidx.compose.foundation.shape.CircleShape
+        Box(
+            Modifier.size(FAB_ROUND_SIZE).shadow(6.dp, circle).clip(circle).background(Palette.accent).clickable(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) { Icon(def.icon, def.name.substringBefore("("), tint = Palette.accentText) }
+        return
+    }
     val accent = def.id == "reply" || def.id == "newThread"
     // 書き込む・スレを立てるは、前と同じ差し色の丸(影付き。Android のいつもの丸いボタン)。ほかは四角。大きさはそろえて積みの並びをずらさない
     val shape = if (accent) androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(6.dp)
@@ -416,6 +427,8 @@ fun BoxScope.FabSlots(
     bottomSink: () -> Float = { 0f },
     /** その部品をいま出すか(スレ表示の一番下へは一番下にいないときだけ、先頭へは先頭にいないときだけ) */
     shown: (String) -> Boolean = { true },
+    /** どれも差し色の丸にする(スレ一覧。前の版と同じ見た目) */
+    round: Boolean = false,
     run: (String) -> Unit,
 ) {
     @Composable
@@ -432,7 +445,7 @@ fun BoxScope.FabSlots(
         Column(place, verticalArrangement = Arrangement.spacedBy(FAB_GAP)) {
             // 隅の側から中ほどへ積む(下の隅は下から上へ)。出ていない部品の所は空けておく(ほかのボタンが動かないように)
             for (d in if (atTop) defs else defs.asReversed()) {
-                if (shown(d.id)) FabButton(d) { run(d.id) } else Spacer(Modifier.size(FAB_SIZE))
+                if (shown(d.id)) FabButton(d, round) { run(d.id) } else Spacer(Modifier.size(if (round) FAB_ROUND_SIZE else FAB_SIZE))
             }
         }
     }

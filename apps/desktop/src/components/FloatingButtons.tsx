@@ -42,6 +42,9 @@ export function FloatingButtons(props: {
         onClick={a.onClick}
         disabled={a.disabled}
         title={a.label}
+        // 隠れているときは Tab で届かず、読み上げにも出さない(見えないボタンに入らないように)
+        tabIndex={off ? -1 : undefined}
+        aria-hidden={off || undefined}
         className={`flex-shrink-0 ${round} flex items-center justify-center bg-c-surface border border-c-border shadow-lg text-c-text-body ${a.tint ? 'tint-hover' : 'hover:text-c-accent'} hover:border-c-accent transition-all duration-200 disabled:opacity-40 ${
           off ? `opacity-0 ${top ? '-translate-y-3' : 'translate-y-3'} pointer-events-none` : 'opacity-100 translate-y-0 pointer-events-auto'
         }`}
@@ -83,6 +86,7 @@ export function FloatingButtons(props: {
         className={`absolute left-1/2 -translate-x-1/2 z-20 flex items-center gap-0.5 p-1 rounded-full border border-c-border shadow-lg backdrop-blur transition-opacity duration-200 ${
           shown.length ? 'opacity-100' : 'opacity-0 pointer-events-none'
         }`}
+        aria-hidden={shown.length === 0 || undefined}
         // テーマの色は 16 進の文字列なので、Tailwind の /85 は効かない。color-mix で半透明にする
         style={{ background: 'color-mix(in srgb, var(--c-surface) 85%, transparent)', ...(top ? { top: inset.top } : { bottom: inset.bottom }) }}
       >
@@ -93,6 +97,7 @@ export function FloatingButtons(props: {
             onClick={a.onClick}
             disabled={a.disabled}
             title={a.label}
+            tabIndex={shown.length === 0 ? -1 : undefined}
             className={`w-9 h-9 rounded-full flex items-center justify-center text-c-text-body hover:bg-c-surface2 ${a.tint ? 'tint-hover' : 'hover:text-c-accent'} transition-colors disabled:opacity-40`}
             style={iconStyle(a)}
           >

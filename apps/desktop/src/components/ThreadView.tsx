@@ -2599,7 +2599,8 @@ export default function ThreadView(props: Props) {
           onChange={(v) => props.onUpdateSetting?.('liveScrollSpeed', v)}
           onPreview={setLiveSpeedPreview}
           // 右上に浮かせたボタンがあれば、その下に
-          style={{ top: (headerInScroll ? headerHeight : 0) + 8 + topRightRows * (fabSize(isMobile) + FAB_GAP), right: fabInset.right }}
+          // 右上のボタンと同じ所(fabInset.top)から数える(PC は余白 20px なので、決め打ちの 8px だと最後のボタンに重なった)
+          style={{ top: topRightRows > 0 ? fabInset.top + topRightRows * (fabSize(isMobile) + FAB_GAP) : (headerInScroll ? headerHeight : 0) + 8, right: fabInset.right }}
         />
       )}
       <div

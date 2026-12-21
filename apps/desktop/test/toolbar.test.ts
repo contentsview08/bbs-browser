@@ -117,11 +117,13 @@ describe('migrateBarLayout(一番下へを右下に浮かせる既定への読�
     expect(resolvePlacements('thread', migrateBarLayout({ thread: { search: 'footer' } }), true).bottom).toBe('fabBottomRight')
     expect(resolvePlacements('thread', migrateBarLayout({}), true).bottom).toBe('fabBottomRight')
   })
-  it('試しの版の jumpBottom を消し、スレ一覧・ほかの操作は変えない', () => {
+  it('試しの版の jumpBottom は、その置き場を一番下へに引き継いで消す。スレ一覧・ほかの操作は変えない', () => {
     expect(migrateBarLayout({ thread: { jumpBottom: 'fabTopLeft', top: 'menu' } as Record<string, never>, list: { top: 'menu', refresh: 'header' } })).toEqual({
-      thread: { top: 'menu' },
+      thread: { bottom: 'fabTopLeft', top: 'menu' },
       list: { top: 'menu', refresh: 'header' },
     })
+    // 一番下へをほかに置いていれば、そちらを残す
+    expect(migrateBarLayout({ thread: { jumpBottom: 'fabTopLeft', bottom: 'footer' } as Record<string, never> }).thread).toEqual({ bottom: 'footer' })
   })
   it('読み替えたあとに ︙ へ戻したものは、そのまま ︙(読み替えは 1 度だけ)', () => {
     const once = migrateBarLayout({ thread: { bottom: 'menu' } })

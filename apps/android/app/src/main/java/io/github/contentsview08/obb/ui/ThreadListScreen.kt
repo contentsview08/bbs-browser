@@ -1,5 +1,7 @@
 package io.github.contentsview08.obb.ui
 
+import androidx.compose.foundation.layout.navigationBars
+
 import androidx.compose.material.icons.filled.Sell
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -615,10 +617,12 @@ fun ThreadListScreen(vm: AppViewModel, page: Page.Threads, modifier: Modifier = 
 
         // 隅に浮かぶボタン(設定 → ボタンの配置 → スレッド一覧画面 で、ほかの部品と同じように入れ替え・外せる。既定は右下に「スレを立てる」)。
         // 下へスクロールしてフッターが隠れるときは、下の隅のボタンも一緒に画面の下へ沈めて消す
+        val navBottom = androidx.compose.foundation.layout.WindowInsets.navigationBars.getBottom(androidx.compose.ui.platform.LocalDensity.current).toFloat()
         FabSlots(
             listToolbar, "list",
             top = { bars.topHeight * (1f - bars.hidden) },
-            bottom = { bars.bottomHeight + 20.dp.toPx() },
+            // 前の版と同じ高さ(ナビゲーションバーの分も足していた)
+            bottom = { bars.bottomHeight + navBottom + 20.dp.toPx() },
             startPad = 20.dp, endPad = 20.dp,
             bottomSink = { bars.footerHidden },
             round = true,

@@ -620,7 +620,8 @@ fun ThreadScreen(vm: AppViewModel, page: Page.Thread, modifier: Modifier = Modif
             !listState.canScrollForward || (last != null && last.index >= info.totalItemsCount - 2)
         }
     }
-    val atTop by remember { derivedStateOf { !listState.canScrollBackward } }
+    // 浮いた「先頭へ」を出すきっかけ: 先頭から 1 画面ぶん以上離れたら(PC の showJumpTop と同じ。少し動かしただけで出たり消えたりしないように)
+    val atTop by remember { derivedStateOf { listState.firstVisibleItemIndex < maxOf(1, listState.layoutInfo.visibleItemsInfo.size) } }
 
     val prefs = vm.prefs
     val gestures = if (!prefs.gesturesEnabled) emptyMap()

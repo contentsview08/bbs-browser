@@ -221,6 +221,8 @@ export function migrateBarLayout(layout: BarLayout): BarLayout {
   for (const [area, rec] of Object.entries(layout) as [BarArea, Record<string, Placement> | undefined][]) {
     if (!rec) continue
     const next = { ...rec }
+    // 試しの版で jumpBottom を動かしていた人は、その置き場を一番下へに引き継ぐ(一番下へをほかに置いていなければ。Android の読み替えと同じ)
+    if (area === 'thread' && next.bottom === undefined && next.jumpBottom !== undefined) next.bottom = next.jumpBottom
     delete next.jumpBottom
     if (area === 'thread' && next.bottom === 'menu') delete next.bottom
     out[area] = next

@@ -394,8 +394,9 @@ export function ChipDock(props: {
             className={`flex gap-0.5 ${
               dock.stack === 'up' ? 'flex-col-reverse'
               : dock.stack === 'down' ? 'flex-col'
-              : dock.stack === 'left' ? 'flex-row-reverse flex-wrap justify-start'
-              : dock.stack === 'right' ? 'flex-row flex-wrap justify-start'
+              // 横に積む隅の箱は折り返さない(実際の画面も 1 行。折り返すと落とす位置の数え方が x だけでは合わなくなる)
+              : dock.stack === 'left' ? 'flex-row-reverse justify-start overflow-x-auto'
+              : dock.stack === 'right' ? 'flex-row justify-start overflow-x-auto'
               : 'flex-wrap justify-center'
             } ${align}`}
           >
